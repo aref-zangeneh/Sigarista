@@ -629,7 +629,9 @@ export function AccountingPage() {
               <div className="journal-entry-head">
                 <div>
                   <strong>{entry.referenceNumber}</strong>
-                  <span className="partner-chip">{entry.sourceType}</span>
+                  <span className="partner-chip">
+                    {entry.sourceType === 'InventoryWaste' ? 'ضایعات (Waste)' : entry.sourceType}
+                  </span>
                 </div>
                 <div>
                   <span>{gregorianIsoToShamsiLabel(entry.entryDate)}</span>

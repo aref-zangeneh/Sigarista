@@ -140,8 +140,33 @@ function affiliatePortalApp() {
       }
     },
 
+    formatSheba(raw) {
+      if (!raw) return '';
+      const latin = String(raw)
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+
+      let cleaned = '';
+      if (latin.startsWith('IR')) {
+        cleaned = 'IR' + latin.slice(2).replace(/\D/g, '').slice(0, 24);
+      } else if (latin === 'I') {
+        cleaned = 'I';
+      } else {
+        cleaned = latin.replace(/\D/g, '').slice(0, 24);
+      }
+
+      return cleaned.replace(/(.{4})(?=.)/g, '$1 ');
+    },
+
+    normalizeSheba(raw) {
+      return this.formatSheba(raw).replace(/\s+/g, '');
+    },
+
     async submitApplication() {
-      if (!this.applySheba.trim()) {
+      const cleanSheba = this.normalizeSheba(this.applySheba);
+      if (!cleanSheba) {
         this.notify('شماره شبا به نام خودتان الزامی است.', true);
         return;
       }
@@ -150,7 +175,7 @@ function affiliatePortalApp() {
         this.dashboard = await this.api('/affiliate-portal/apply', {
           method: 'POST',
           body: JSON.stringify({
-            shebaNumber: this.applySheba.trim(),
+            shebaNumber: cleanSheba,
             cardNumber: this.applyCard.trim() || null,
             preferredSlug: this.applySlug.trim() || null,
           }),

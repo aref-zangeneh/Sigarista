@@ -131,6 +131,7 @@ export function buildWalletTransactionsQueryString(filters = {}) {
   if (filters.customerId) params.set('customerId', filters.customerId)
   if (filters.type) params.set('type', filters.type)
   if (filters.direction && filters.direction !== 'all') params.set('direction', filters.direction)
+  if (filters.channel && filters.channel !== 'all') params.set('channel', filters.channel)
 
   const search = normalizeDigits(filters.search ?? '').trim()
   if (search) params.set('search', search)

@@ -66,6 +66,7 @@ public class AdminWalletsController : ApiControllerBase
         [FromQuery] DateTimeOffset? toDate = null,
         [FromQuery] decimal? minAmount = null,
         [FromQuery] decimal? maxAmount = null,
+        [FromQuery] string? channel = null,
         CancellationToken cancellationToken = default)
     {
         return Ok(await Mediator.Send(
@@ -79,7 +80,8 @@ public class AdminWalletsController : ApiControllerBase
                 fromDate,
                 toDate,
                 minAmount,
-                maxAmount),
+                maxAmount,
+                channel),
             cancellationToken));
     }
 

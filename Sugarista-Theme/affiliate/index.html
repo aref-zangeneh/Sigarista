@@ -104,7 +104,18 @@
               </div>
               <div class="aff-field">
                 <label>شماره شبا به نام خودتان (الزامی)</label>
-                <input type="text" dir="ltr" required placeholder="IR000000000000000000000000" x-model="applySheba">
+                <input
+                  type="text"
+                  dir="ltr"
+                  data-latin-digits="true"
+                  maxlength="32"
+                  autocomplete="off"
+                  required
+                  placeholder="IR00 0000 0000 0000 0000 0000 00"
+                  style="letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, monospace;"
+                  :value="applySheba"
+                  @input="applySheba = formatSheba($event.target.value); $event.target.value = applySheba"
+                >
                 <small>برای تسویه نقدی، شبا باید دقیقاً به نام صاحب شماره موبایل باشد.</small>
               </div>
               <div class="aff-field">
@@ -346,7 +357,13 @@
             </div>
             <div class="aff-field">
               <label>شماره شبا ثبت‌شده</label>
-              <input type="text" dir="ltr" readonly :value="dashboard.shebaNumber || 'ثبت نشده'">
+              <input
+                type="text"
+                dir="ltr"
+                readonly
+                style="letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, monospace;"
+                :value="dashboard.shebaNumber ? formatSheba(dashboard.shebaNumber) : 'ثبت نشده'"
+              >
             </div>
             <div class="aff-field">
               <label>مبلغ برداشت نقدی (تومان)</label>

@@ -47,6 +47,15 @@ public interface IAccountingService
         AffiliatePayout payout,
         string affiliateName,
         CancellationToken cancellationToken = default);
+
+    Task<Guid?> PostInventoryWasteAsync(
+        Guid sourceId,
+        string itemName,
+        decimal quantity,
+        decimal unitCost,
+        string? reason,
+        DateOnly? entryDate = null,
+        CancellationToken cancellationToken = default);
 }
 
 internal sealed class AccountingService : IAccountingService
@@ -186,6 +195,7 @@ internal sealed class AccountingService : IAccountingService
                         PosPaymentMethod.Cash => "دریافت نقدی صندوق",
                         PosPaymentMethod.Card => "دریافت کارت‌خوان (POS)",
                         PosPaymentMethod.CardToCard => "دریافت کارت به کارت",
+                        PosPaymentMethod.Wallet => "پرداخت از کیف پول مشتری",
                         _ => "Receipt of payment"
                     };
                     entry.AddLine(new JournalLine(entry.Id, targetAsset.Id, groupAmount, 0, lineMemo));
@@ -201,6 +211,7 @@ internal sealed class AccountingService : IAccountingService
                     PosPaymentMethod.Cash => "دریافت نقدی صندوق",
                     PosPaymentMethod.Card => "دریافت کارت‌خوان (POS)",
                     PosPaymentMethod.CardToCard => "دریافت کارت به کارت",
+                    PosPaymentMethod.Wallet => "پرداخت از کیف پول مشتری",
                     _ => "Receipt of payment"
                 };
                 entry.AddLine(new JournalLine(entry.Id, assetAccount.Id, order.TotalAmount, 0, lineMemo));
@@ -656,5 +667,69 @@ internal sealed class AccountingService : IAccountingService
 
             nextSeq++;
         }
+    }
+
+    public async Task<Guid?> PostInventoryWasteAsync(
+        Guid sourceId,
+        string itemName,
+        decimal quantity,
+        decimal unitCost,
+        string? reason,
+        DateOnly? entryDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        var totalLoss = Math.Round(quantity * unitCost, 2, MidpointRounding.AwayFromZero);
+        if (quantity <= 0m || unitCost <= 0m || totalLoss <= 0m)
+        {
+            return null;
+        }
+
+        if (sourceId != Guid.Empty &&
+            await AlreadyPostedAsync(JournalSourceType.InventoryWaste, sourceId, cancellationToken))
+        {
+            return null;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var wasteAccount = await GetAccountAsync(AccountingAccountCodes.WasteAndSpoilageExpense, cancellationToken);
+        var inventoryAccount = await GetAccountAsync(AccountingAccountCodes.Inventory, cancellationToken);
+
+        var tehranNow = _dateTime.UtcNow.ToOffset(TimeSpan.FromHours(3.5));
+        var resolvedDate = entryDate ?? DateOnly.FromDateTime(tehranNow.DateTime);
+        var reference = await NextReferenceAsync(resolvedDate, cancellationToken);
+
+        var safeName = string.IsNullOrWhiteSpace(itemName) ? "آیتم منو" : itemName.Trim();
+        var reasonSuffix = string.IsNullOrWhiteSpace(reason) ? string.Empty : $" — {reason.Trim()}";
+        var description = $"ضایعات / فساد: {safeName} × {quantity:0.##} (فی خرید: {unitCost:N0} ت){reasonSuffix}";
+        if (description.Length > 380)
+        {
+            description = description[..380];
+        }
+
+        var entry = new JournalEntry(
+            reference,
+            resolvedDate,
+            JournalSourceType.InventoryWaste,
+            description,
+            sourceId == Guid.Empty ? null : sourceId);
+
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            wasteAccount.Id,
+            totalLoss,
+            0m,
+            $"هزینه ضایعات و فساد (Waste) — {safeName}"));
+
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            inventoryAccount.Id,
+            0m,
+            totalLoss,
+            $"کاهش موجودی بابت ضایعات — {safeName}"));
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, resolvedDate, cancellationToken);
+        return entry.Id;
     }
 }

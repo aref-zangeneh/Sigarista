@@ -19,7 +19,9 @@ public record AdminGlobalWalletTransactionDto(
     Guid? OrderId,
     string? OrderTrackingCode,
     DateTimeOffset? ExpiresAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? OrderChannel = null,
+    string? CreatedBy = null);
 
 public record GetAdminWalletTransactionsQuery(
     int Page = 1,
@@ -31,7 +33,8 @@ public record GetAdminWalletTransactionsQuery(
     DateTimeOffset? FromDate = null,
     DateTimeOffset? ToDate = null,
     decimal? MinAmount = null,
-    decimal? MaxAmount = null) : IRequest<PaginatedList<AdminGlobalWalletTransactionDto>>;
+    decimal? MaxAmount = null,
+    string? Channel = null) : IRequest<PaginatedList<AdminGlobalWalletTransactionDto>>;
 
 public class GetAdminWalletTransactionsQueryHandler
     : IRequestHandler<GetAdminWalletTransactionsQuery, PaginatedList<AdminGlobalWalletTransactionDto>>
@@ -98,6 +101,12 @@ public class GetAdminWalletTransactionsQueryHandler
             query = query.Where(t => t.Amount <= maxAbs && t.Amount >= -maxAbs);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Channel) &&
+            Enum.TryParse<OrderChannel>(request.Channel, true, out var channelFilter))
+        {
+            query = query.Where(t => t.Order != null && t.Order.Channel == channelFilter);
+        }
+
         if (!string.IsNullOrWhiteSpace(pagination.Search))
         {
             var search = pagination.Search.Trim().ToLowerInvariant();
@@ -123,7 +132,9 @@ public class GetAdminWalletTransactionsQueryHandler
                 t.OrderId,
                 t.Order != null ? t.Order.TrackingCode : null,
                 t.ExpiresAt,
-                t.CreatedAt))
+                t.CreatedAt,
+                t.Order != null ? t.Order.Channel.ToString() : null,
+                t.CreatedBy))
             .ToPaginatedListAsync(pagination, cancellationToken);
     }
 }

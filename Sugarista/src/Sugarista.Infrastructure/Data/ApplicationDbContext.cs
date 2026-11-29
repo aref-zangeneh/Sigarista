@@ -292,6 +292,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ContentActivityLog> ContentActivityLogs => Set<ContentActivityLog>();
 
+    public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

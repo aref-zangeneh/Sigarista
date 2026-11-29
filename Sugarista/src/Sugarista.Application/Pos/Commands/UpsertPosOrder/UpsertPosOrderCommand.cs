@@ -24,6 +24,7 @@ public enum PosOrderAction
     PayCash,
     PayCard,
     PayCardToCard,
+    PayWallet,
     PaySplit,
     InternalUse,
     Complimentary
@@ -90,7 +91,7 @@ public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCo
             .WithMessage("Service type must be DineIn or TakeAway.");
         RuleFor(c => c.Action)
             .Must(value => Enum.TryParse<PosOrderAction>(value, true, out _))
-            .WithMessage("Action must be Hold, PayCash, PayCard, PayCardToCard, PaySplit, InternalUse, or Complimentary.");
+            .WithMessage("Action must be Hold, PayCash, PayCard, PayCardToCard, PayWallet, PaySplit, InternalUse, or Complimentary.");
         RuleFor(c => c.OrderKind)
             .Must(value => string.IsNullOrWhiteSpace(value) || Enum.TryParse<OrderKind>(value, true, out _))
             .WithMessage("OrderKind must be Standard, InternalUse, or Complimentary.");
@@ -125,7 +126,7 @@ public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCo
                 leg.RuleFor(l => l.Method)
                     .NotEmpty()
                     .Must(IsAllowedPosTenderMethod)
-                    .WithMessage("روش پرداخت باید نقدی (Cash)، کارت‌خوان (Card) یا کارت به کارت (CardToCard) باشد.");
+                    .WithMessage("روش پرداخت باید نقدی (Cash)، کارت‌خوان (Card)، کارت به کارت (CardToCard) یا کیف پول (Wallet) باشد.");
                 leg.RuleFor(l => l.Amount)
                     .GreaterThan(0m)
                     .WithMessage("مبلغ هر ردیف پرداخت ترکیبی باید بزرگ‌تر از صفر باشد.");
@@ -136,7 +137,7 @@ public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCo
 
     private static bool IsAllowedPosTenderMethod(string? method) =>
         Enum.TryParse<PosPaymentMethod>(method, true, out var parsed) &&
-        parsed is PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard;
+        parsed is PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.Wallet;
 }
 
 public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderCommand, UpsertPosOrderResultDto>
@@ -321,7 +322,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         }
 
         var isNonRevenueAction = action is PosOrderAction.InternalUse or PosOrderAction.Complimentary;
-        var isPaidRevenueAction = action is PosOrderAction.PayCash or PosOrderAction.PayCard or PosOrderAction.PayCardToCard or PosOrderAction.PaySplit;
+        var isPaidRevenueAction = action is PosOrderAction.PayCash or PosOrderAction.PayCard or PosOrderAction.PayCardToCard or PosOrderAction.PayWallet or PosOrderAction.PaySplit;
         var resolvedOrderKind = action switch
         {
             PosOrderAction.InternalUse => Domain.Entities.OrderKind.InternalUse,
@@ -735,10 +736,40 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 await DeductPosOrderInventoryAsync(order, cancellationToken);
                 break;
 
-            case PosOrderAction.PaySplit:
-                RecordSplitPosPayments(order, request.PaymentAllocations);
+            case PosOrderAction.PayWallet:
+            {
+                var cashierName = await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
+                await DebitCustomerWalletForPosAsync(
+                    order,
+                    customer,
+                    order.TotalAmount,
+                    isSplit: false,
+                    siteSettings,
+                    cashierName,
+                    cancellationToken);
+                RecordSinglePosPayment(order, PosPaymentMethod.Wallet, request.PaymentReference);
                 await DeductPosOrderInventoryAsync(order, cancellationToken);
                 break;
+            }
+
+            case PosOrderAction.PaySplit:
+            {
+                var walletSplitAmount = RecordSplitPosPayments(order, request.PaymentAllocations);
+                if (walletSplitAmount > 0m)
+                {
+                    var cashierName = await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
+                    await DebitCustomerWalletForPosAsync(
+                        order,
+                        customer,
+                        walletSplitAmount,
+                        isSplit: true,
+                        siteSettings,
+                        cashierName,
+                        cancellationToken);
+                }
+                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                break;
+            }
 
             case PosOrderAction.InternalUse:
             case PosOrderAction.Complimentary:
@@ -820,7 +851,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         _dbContext.OrderPayments.AddRange(created);
     }
 
-    private void RecordSplitPosPayments(Order order, IReadOnlyCollection<PosPaymentAllocationRequest>? allocations)
+    private decimal RecordSplitPosPayments(Order order, IReadOnlyCollection<PosPaymentAllocationRequest>? allocations)
     {
         if (allocations is null || allocations.Count == 0)
         {
@@ -831,22 +862,92 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         foreach (var item in allocations)
         {
             if (!Enum.TryParse<PosPaymentMethod>(item.Method, true, out var method) ||
-                method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard))
+                method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.Wallet))
             {
-                throw new DomainException("روش پرداخت نامعتبر است. فقط نقدی، کارت‌خوان یا کارت به کارت مجاز است.");
+                throw new DomainException("روش پرداخت نامعتبر است. فقط نقدی، کارت‌خوان، کارت به کارت یا کیف پول مجاز است.");
             }
 
             parsed.Add((method, item.Amount, item.Reference));
         }
 
+        var walletTotal = Math.Round(
+            parsed.Where(p => p.Method == PosPaymentMethod.Wallet).Sum(p => p.Amount),
+            2,
+            MidpointRounding.AwayFromZero);
+
         if (order.TotalAmount <= 0m)
         {
             order.PayAtPos(parsed[0].Method);
-            return;
+            return 0m;
         }
 
         var created = order.RecordPosPayments(parsed);
         _dbContext.OrderPayments.AddRange(created);
+        return walletTotal;
+    }
+
+    private async Task DebitCustomerWalletForPosAsync(
+        Order order,
+        Customer? customer,
+        decimal walletAmount,
+        bool isSplit,
+        Domain.Entities.SiteSettings? siteSettings,
+        string? cashierName,
+        CancellationToken cancellationToken)
+    {
+        var amount = Math.Round(walletAmount, 2, MidpointRounding.AwayFromZero);
+        if (amount <= 0m)
+        {
+            return;
+        }
+
+        if (siteSettings is { WalletEnabled: false })
+        {
+            throw new DomainException("کیف پول مشتریان در تنظیمات سیستم غیرفعال است.");
+        }
+
+        if (customer is null)
+        {
+            throw new DomainException("برای پرداخت از کیف پول، ابتدا باید مشتری را انتخاب کنید.");
+        }
+
+        var maxPercent = siteSettings?.WalletPaymentMaxPercent ?? 100m;
+        if (maxPercent > 0m && maxPercent < 100m && order.TotalAmount > 0m)
+        {
+            var maxAllowed = Math.Round(order.TotalAmount * maxPercent / 100m, 0, MidpointRounding.AwayFromZero);
+            if (amount > maxAllowed)
+            {
+                throw new DomainException(
+                    $"حداکثر {maxPercent:0.##}٪ مبلغ سفارش ({maxAllowed:N0} تومان) قابل پرداخت از کیف پول است.");
+            }
+        }
+
+        var wallet = await _dbContext.CustomerWallets
+            .FirstOrDefaultAsync(w => w.CustomerId == customer.Id, cancellationToken);
+
+        if (wallet is null || wallet.Balance < amount)
+        {
+            var available = wallet?.Balance ?? 0m;
+            throw new DomainException(
+                $"موجودی کیف پول مشتری کافی نیست (موجودی فعلی: {available:N0} تومان، مبلغ درخواستی: {amount:N0} تومان).");
+        }
+
+        wallet.Debit(amount);
+
+        var cashierSuffix = string.IsNullOrWhiteSpace(cashierName) ? string.Empty : $" — صندوقدار: {cashierName.Trim()}";
+        var description = isSplit
+            ? $"پرداخت ترکیبی سفارش صندوق (POS) — کد {order.TrackingCode}{cashierSuffix}"
+            : $"پرداخت سفارش صندوق (POS) — کد {order.TrackingCode}{cashierSuffix}";
+
+        var tx = new WalletTransaction(
+            wallet.Id,
+            WalletTransactionType.Purchase,
+            amount: -amount,
+            balanceAfter: wallet.Balance,
+            description: description,
+            orderId: order.Id);
+
+        _dbContext.WalletTransactions.Add(tx);
     }
 
     private async Task DeductPosOrderInventoryAsync(Order order, CancellationToken cancellationToken)

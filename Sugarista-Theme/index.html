@@ -902,6 +902,7 @@
             <a href="/mag">مجله قهوه</a>
           </template>
           <a x-show="settings.contactPhone" :href="callHref()" x-text="settings.footerCallLabel"></a>
+          <a href="/supplier-apply/" style="opacity: 0.78; font-size: 0.85em;">همکاری تأمین‌کنندگان</a>
         </div>
       </div>
     </footer>
@@ -2805,6 +2806,25 @@
                   </div>
                 </div>
 
+                <!-- دکمه مشاهده تاریخچه سفارش‌ها -->
+                <button
+                  type="button"
+                  class="profile-orders-trigger"
+                  @click="openOrderHistory()"
+                >
+                  <span class="profile-orders-trigger-icon" aria-hidden="true">
+                    <i class="bi bi-receipt-cutoff"></i>
+                  </span>
+                  <span class="profile-orders-trigger-copy">
+                    <strong>تاریخچه سفارش‌های من</strong>
+                    <small>مشاهده جزئیات فاکتور، آیتم‌ها و مبالغ</small>
+                  </span>
+                  <span class="profile-orders-trigger-meta">
+                    <span class="profile-orders-count" x-text="toPersianNumber(profile.paidOrders)"></span>
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                  </span>
+                </button>
+
                 <!-- سطح عضویت -->
                 <div class="profile-tier-box" x-show="profile.membership">
                   <div class="profile-tier-head">
@@ -3063,6 +3083,132 @@
             </template>
           </div>
         </template>
+      </div>
+    </div>
+
+    <!-- مودال مدرن تاریخچه سفارش‌های مشتری -->
+    <div
+      class="order-history-overlay"
+      x-show="orderHistoryOpen"
+      x-cloak
+      @click.self="closeOrderHistory()"
+      @keydown.escape.window="if (orderHistoryOpen) closeOrderHistory()"
+    >
+      <div class="order-history-sheet" role="dialog" aria-modal="true" aria-labelledby="oh-modal-title">
+        <div class="oh-header">
+          <div>
+            <h2 id="oh-modal-title" class="oh-title">تاریخچه سفارش‌های من</h2>
+            <p class="oh-subtitle">تمام سفارش‌های حضوری و آنلاین شما با جزئیات کامل</p>
+          </div>
+          <button type="button" class="oh-close-btn" aria-label="بستن تاریخچه سفارش‌ها" @click="closeOrderHistory()">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="oh-summary-bento">
+          <div class="oh-bento-card">
+            <span>سفارش‌های موفق</span>
+            <strong x-text="toPersianNumber(orderHistoryTotalPaid) + ' سفارش'"></strong>
+          </div>
+          <div class="oh-bento-card">
+            <span>مجموع خرید شما</span>
+            <strong x-text="formatPrice(orderHistoryTotalSpent)"></strong>
+          </div>
+        </div>
+
+        <div class="oh-filters" role="tablist">
+          <button type="button" class="oh-filter-pill" :class="{ 'is-active': orderHistoryStatusFilter === 'all' }" @click="setOrderHistoryFilter('all')">همه</button>
+          <button type="button" class="oh-filter-pill" :class="{ 'is-active': orderHistoryStatusFilter === 'paid' }" @click="setOrderHistoryFilter('paid')">پرداخت‌شده</button>
+          <button type="button" class="oh-filter-pill" :class="{ 'is-active': orderHistoryStatusFilter === 'pending' }" @click="setOrderHistoryFilter('pending')">در انتظار</button>
+          <button type="button" class="oh-filter-pill" :class="{ 'is-active': orderHistoryStatusFilter === 'cancelled' }" @click="setOrderHistoryFilter('cancelled')">لغوشده</button>
+        </div>
+
+        <div class="oh-body">
+          <div class="oh-error" x-show="orderHistoryError" x-text="orderHistoryError"></div>
+
+          <div class="oh-loading" x-show="orderHistoryLoading && orderHistoryItems.length === 0">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            <span>در حال دریافت سفارش‌های شما...</span>
+          </div>
+
+          <div class="oh-empty" x-show="!orderHistoryLoading && !orderHistoryError && orderHistoryItems.length === 0">
+            <i class="bi bi-bag-heart" aria-hidden="true"></i>
+            <strong>هنوز سفارشی در این دسته ثبت نشده است</strong>
+            <p>به محض ثبت اولین سفارش، فاکتور کامل آن اینجا نمایش داده می‌شود.</p>
+          </div>
+
+          <div class="oh-list" x-show="orderHistoryItems.length > 0">
+            <template x-for="ord in orderHistoryItems" :key="ord.id">
+              <article class="oh-card" :class="{ 'is-expanded': expandedOrderIds[ord.id] }">
+                <button type="button" class="oh-card-head" @click="toggleOrderHistoryCard(ord.id)">
+                  <div class="oh-card-head-main">
+                    <div class="oh-card-top-row">
+                      <span class="oh-tracking" dir="ltr" x-text="'#' + ord.trackingCode"></span>
+                      <span class="oh-status-badge" :class="'is-' + ord.statusTone" x-text="ord.statusLabel"></span>
+                    </div>
+                    <div class="oh-card-meta">
+                      <span x-text="toPersianNumber(ord.jalaliDate) + ' • ' + toPersianNumber(ord.timeLabel)"></span>
+                      <span class="oh-meta-dot">•</span>
+                      <span x-text="ord.channelLabel"></span>
+                      <span class="oh-meta-dot">•</span>
+                      <span x-text="toPersianNumber(ord.itemCount) + ' قلم'"></span>
+                    </div>
+                  </div>
+                  <div class="oh-card-head-price">
+                    <strong x-text="formatPrice(ord.totalAmount)"></strong>
+                    <i class="bi oh-chevron" :class="expandedOrderIds[ord.id] ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
+                  </div>
+                </button>
+
+                <div class="oh-card-detail" x-show="expandedOrderIds[ord.id]" x-transition>
+                  <div class="oh-lines">
+                    <template x-for="line in ord.lines" :key="line.id">
+                      <div class="oh-line-row">
+                        <div class="oh-line-thumb">
+                          <img x-show="line.imageUrl" :src="line.imageUrl" :alt="line.persianName" loading="lazy" />
+                          <i x-show="!line.imageUrl" class="bi bi-cup-hot" aria-hidden="true"></i>
+                        </div>
+                        <div class="oh-line-info">
+                          <div class="oh-line-name">
+                            <span x-text="line.persianName"></span>
+                            <span class="oh-line-qty" x-text="'× ' + toPersianNumber(line.quantity)"></span>
+                          </div>
+                          <div class="oh-line-sub" x-show="line.sizeLabel || (line.modifierLabels && line.modifierLabels.length) || (line.optionLabels && line.optionLabels.length)">
+                            <span x-show="line.sizeLabel" x-text="line.sizeLabel"></span>
+                            <span x-show="line.modifierLabels && line.modifierLabels.length" x-text="(line.modifierLabels || []).join('، ')"></span>
+                            <span x-show="line.optionLabels && line.optionLabels.length" x-text="(line.optionLabels || []).join('، ')"></span>
+                          </div>
+                        </div>
+                        <div class="oh-line-price" x-text="formatPrice(line.lineTotal)"></div>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div class="oh-receipt-foot">
+                    <div class="oh-foot-row" x-show="ord.discountTotal > 0">
+                      <span>تخفیف اعمال‌شده</span>
+                      <strong class="oh-discount-val" x-text="'− ' + formatPrice(ord.discountTotal)"></strong>
+                    </div>
+                    <div class="oh-foot-row">
+                      <span>روش پرداخت</span>
+                      <strong x-text="ord.paymentMethodLabel"></strong>
+                    </div>
+                    <div class="oh-foot-row oh-foot-total">
+                      <span>مبلغ نهایی</span>
+                      <strong x-text="formatPrice(ord.totalAmount)"></strong>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </template>
+          </div>
+
+          <div class="oh-more-wrap" x-show="orderHistoryHasMore">
+            <button type="button" class="oh-more-btn" :disabled="orderHistoryLoading" @click="loadMoreOrderHistory()">
+              <span x-text="orderHistoryLoading ? 'در حال بارگذاری...' : 'مشاهده سفارش‌های قدیمی‌تر'"></span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 

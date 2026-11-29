@@ -18,6 +18,7 @@ public static class AccountingAccountCodes
     public const string CostOfGoodsSold = "5010";
     public const string InternalConsumptionExpense = "5020";
     public const string ComplimentaryHospitalityExpense = "5030";
+    public const string WasteAndSpoilageExpense = "5040";
     public const string OperatingExpense = "5100";
     public const string AffiliateCommissionExpense = "5110";
 
@@ -37,6 +38,7 @@ public static class AccountingAccountCodes
         (CostOfGoodsSold, "Cost of Goods Sold", "بهای تمام‌شده", AccountType.Expense),
         (InternalConsumptionExpense, "Internal Consumption", "مصرف داخلی پرسنل", AccountType.Expense),
         (ComplimentaryHospitalityExpense, "Complimentary & Hospitality", "پذیرایی و سفارش‌های مهمان (رایگان)", AccountType.Expense),
+        (WasteAndSpoilageExpense, "Waste & Spoilage Loss", "ضایعات، فساد و انقضا (Waste)", AccountType.Expense),
         (OperatingExpense, "Operating Expenses", "هزینه‌های جاری", AccountType.Expense),
         (AffiliateCommissionExpense, "Affiliate Commission Expense", "هزینه پورسانت همکاری در فروش", AccountType.Expense),
     ];

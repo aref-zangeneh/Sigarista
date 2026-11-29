@@ -2,6 +2,7 @@ export const POS_TENDER_METHODS = [
   { key: 'Cash', label: 'نقدی', icon: '💵' },
   { key: 'Card', label: 'کارت‌خوان (POS)', icon: '💳' },
   { key: 'CardToCard', label: 'کارت به کارت', icon: '📲' },
+  { key: 'Wallet', label: 'کیف پول', icon: '👛' },
 ]
 
 export function formatPrice(value) {
@@ -55,6 +56,7 @@ export function computeSplitPaymentSummary(payableTotal, rawAllocations = {}) {
   const cardToCardAmount = Math.round(
     parseNumericInput(rawAllocations.CardToCard ?? rawAllocations.cardToCard),
   )
+  const walletAmount = Math.round(parseNumericInput(rawAllocations.Wallet ?? rawAllocations.wallet))
   const cardToCardReference = (rawAllocations.cardToCardReference ?? '').toString().trim() || null
   const cardReference = (rawAllocations.cardReference ?? '').toString().trim() || null
 
@@ -78,8 +80,16 @@ export function computeSplitPaymentSummary(payableTotal, rawAllocations = {}) {
       reference: cardToCardReference,
     })
   }
+  if (walletAmount > 0) {
+    legs.push({
+      method: 'Wallet',
+      label: 'کیف پول',
+      amount: walletAmount,
+      reference: null,
+    })
+  }
 
-  const allocatedTotal = cashAmount + cardAmount + cardToCardAmount
+  const allocatedTotal = cashAmount + cardAmount + cardToCardAmount + walletAmount
   const diff = target - allocatedTotal
   const remainingAmount = Math.max(0, diff)
   const excessAmount = Math.max(0, -diff)
@@ -90,6 +100,7 @@ export function computeSplitPaymentSummary(payableTotal, rawAllocations = {}) {
     cashAmount,
     cardAmount,
     cardToCardAmount,
+    walletAmount,
     allocatedTotal,
     remainingAmount,
     excessAmount,

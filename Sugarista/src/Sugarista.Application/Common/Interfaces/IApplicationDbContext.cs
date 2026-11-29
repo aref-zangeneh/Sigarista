@@ -283,5 +283,7 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.ContentActivityLog> ContentActivityLogs { get; }
 
+    DbSet<Sugarista.Domain.Entities.SupplierProposal> SupplierProposals { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

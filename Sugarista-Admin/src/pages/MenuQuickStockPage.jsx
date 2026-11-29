@@ -98,6 +98,15 @@ export function MenuQuickStockPage() {
   const [lotBusyKey, setLotBusyKey] = useState('')
   const [orderListBusyId, setOrderListBusyId] = useState('')
   const [orderListFlashed, setOrderListFlashed] = useState({})
+  const [wasteModalItem, setWasteModalItem] = useState(null)
+  const [wasteForm, setWasteForm] = useState({
+    quantity: '1',
+    lotId: '',
+    unitCost: '',
+    reason: 'انقضای تاریخ مصرف / خرابی',
+    saveUnitCostToItem: false,
+  })
+  const [wasteBusy, setWasteBusy] = useState(false)
 
   const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
   const canAddToOrderList = hasPermission(session, PERMISSIONS['order-list']?.create)
@@ -387,7 +396,11 @@ export function MenuQuickStockPage() {
 
   const handleDiscardLot = async (item, lot) => {
     if (!session?.token || !canUpdate) return
-    if (!window.confirm(`آیا پارت ${toPersianNumber(lot.remainingQuantity)} عددی «${item.persianName}» به عنوان ضایعات/منقضی ثبت و از موجودی کسر شود؟`)) {
+    const unitCost = Number(item.purchasePrice) || 0
+    const lossHint = unitCost > 0
+      ? `\nمبلغ ${toPersianNumber(Math.round(lot.remainingQuantity * unitCost))} تومان در حسابداری (۵۰۴۰ - ضایعات / Waste) سند می‌خورد.`
+      : '\nتوجه: قیمت خرید برای این آیتم ثبت نشده است، بنابراین فقط از موجودی کسر می‌شود.'
+    if (!window.confirm(`آیا پارت ${toPersianNumber(lot.remainingQuantity)} عددی «${item.persianName}» به عنوان ضایعات ثبت و از موجودی کسر شود؟${lossHint}`)) {
       return
     }
 
@@ -399,16 +412,74 @@ export function MenuQuickStockPage() {
         `/admin/menu-quick-stock/${item.id}/lots/${lot.id}/discard`,
         {
           method: 'POST',
-          body: { reason: lot.status === 'expired' ? 'انقضای تاریخ مصرف' : 'ضایعات یخچال' },
+          body: {
+            reason: lot.status === 'expired' ? 'انقضای تاریخ مصرف' : 'ضایعات یخچال',
+            recordAccountingWaste: true,
+          },
           token: session.token,
         },
       )
       syncItemIntoBoard(updated)
-      setMessage(`پارت از موجودی «${item.persianName}» کسر و به عنوان ضایعات ثبت شد.`)
+      setMessage(
+        unitCost > 0
+          ? `پارت از موجودی «${item.persianName}» کسر و مبلغ ${toPersianNumber(Math.round(lot.remainingQuantity * unitCost))} تومان در حسابداری (ضایعات / Waste) ثبت شد.`
+          : `پارت از موجودی «${item.persianName}» کسر و به عنوان ضایعات ثبت شد.`,
+      )
     } catch (err) {
       setError(getReadableError(err))
     } finally {
       setLotBusyKey('')
+    }
+  }
+
+  const openWasteModal = (item) => {
+    const draftCost = drafts[item.id]?.purchasePrice
+    const initialCost = draftCost && Number(parseNumber(draftCost)) > 0
+      ? String(parseNumber(draftCost))
+      : (item.purchasePrice ? String(item.purchasePrice) : '')
+    setWasteModalItem(item)
+    setWasteForm({
+      quantity: '1',
+      lotId: '',
+      unitCost: initialCost,
+      reason: 'انقضای تاریخ مصرف / خرابی',
+      saveUnitCostToItem: !item.purchasePrice,
+    })
+  }
+
+  const handleSubmitWaste = async (e) => {
+    e.preventDefault()
+    if (!session?.token || !wasteModalItem || !canUpdate) return
+    const qty = parseNumber(wasteForm.quantity)
+    const unitCost = wasteForm.unitCost ? parseNumber(wasteForm.unitCost) : null
+    if (!qty || qty <= 0) {
+      setError('تعداد ضایعات باید بزرگ‌تر از صفر باشد.')
+      return
+    }
+    setWasteBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const res = await apiRequest(`/admin/menu-quick-stock/${wasteModalItem.id}/waste`, {
+        method: 'POST',
+        token: session.token,
+        body: {
+          quantity: qty,
+          lotId: wasteForm.lotId || null,
+          unitCost: unitCost && unitCost > 0 ? unitCost : null,
+          reason: wasteForm.reason?.trim() || 'ضایعات / خرابی',
+          saveUnitCostToItem: Boolean(wasteForm.saveUnitCostToItem),
+        },
+      })
+      if (res?.item) {
+        syncItemIntoBoard(res.item)
+      }
+      setMessage(res?.message || 'ضایعات ثبت شد.')
+      setWasteModalItem(null)
+    } catch (err) {
+      setError(getReadableError(err))
+    } finally {
+      setWasteBusy(false)
     }
   }
 
@@ -765,6 +836,17 @@ export function MenuQuickStockPage() {
                               : '+ لیست سفارش'}
                         </button>
                       ) : null}
+                      {canUpdate ? (
+                        <button
+                          type="button"
+                          className="qs-sub-btn"
+                          style={{ color: '#b91c1c', borderColor: 'rgba(185, 28, 28, 0.25)' }}
+                          onClick={() => openWasteModal(item)}
+                          title="ثبت ضایعات / خرابی و کسر از موجودی با سند حسابداری (Waste)"
+                        >
+                          ثبت ضایعات
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -1061,6 +1143,148 @@ export function MenuQuickStockPage() {
           </div>
         )}
       </section>
+
+      {wasteModalItem ? (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.36)',
+            backdropFilter: 'blur(2px)',
+            zIndex: 1200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => !wasteBusy && setWasteModalItem(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSubmitWaste}
+            style={{
+              width: 'min(440px, 100%)',
+              background: 'var(--surface, #fff)',
+              borderRadius: '16px',
+              border: '1px solid var(--border, rgba(0,0,0,0.08))',
+              padding: '1.2rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.8rem',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.16)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.98rem' }}>ثبت ضایعات / خرابی (Waste)</h3>
+                <small style={{ color: 'var(--muted)' }}>
+                  {wasteModalItem.persianName} • موجودی فعلی: {toPersianNumber(wasteModalItem.currentQuantity)}
+                </small>
+              </div>
+              <button type="button" className="ghost-button" onClick={() => setWasteModalItem(null)} disabled={wasteBusy}>
+                بستن
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem' }}>
+                <span>تعداد ضایعات *</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  dir="ltr"
+                  required
+                  value={wasteForm.quantity}
+                  onChange={(e) => setWasteForm((f) => ({ ...f, quantity: e.target.value }))}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem' }}>
+                <span>قیمت خرید هر واحد (تومان)</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  placeholder="مثلاً ۱۰۰۰۰۰"
+                  value={wasteForm.unitCost}
+                  onChange={(e) => setWasteForm((f) => ({ ...f, unitCost: e.target.value }))}
+                />
+              </label>
+            </div>
+
+            {wasteModalItem.lots?.length > 0 ? (
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem' }}>
+                <span>کسر از پارت مشخص (اختیاری)</span>
+                <select
+                  value={wasteForm.lotId}
+                  onChange={(e) => setWasteForm((f) => ({ ...f, lotId: e.target.value }))}
+                >
+                  <option value="">خودکار (از نزدیک‌ترین تاریخ انقضا - FEFO)</option>
+                  {wasteModalItem.lots.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.batchLabel || 'پارت'} — باقیمانده: {toPersianNumber(l.remainingQuantity)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem' }}>
+              <span>علت ضایعات</span>
+              <input
+                type="text"
+                maxLength={180}
+                value={wasteForm.reason}
+                onChange={(e) => setWasteForm((f) => ({ ...f, reason: e.target.value }))}
+                placeholder="انقضای تاریخ، فساد، آسیب فیزیکی..."
+              />
+            </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem' }}>
+              <input
+                type="checkbox"
+                checked={wasteForm.saveUnitCostToItem}
+                onChange={(e) => setWasteForm((f) => ({ ...f, saveUnitCostToItem: e.target.checked }))}
+              />
+              <span>ذخیره این قیمت خرید روی آیتم برای دفعات بعد</span>
+            </label>
+
+            {(() => {
+              const q = parseNumber(wasteForm.quantity) || 0
+              const c = parseNumber(wasteForm.unitCost) || 0
+              const totalLoss = Math.round(q * c)
+              return (
+                <div
+                  style={{
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    background: totalLoss > 0 ? 'rgba(185, 28, 28, 0.07)' : 'var(--surface-soft, rgba(0,0,0,0.03))',
+                    fontSize: '0.79rem',
+                  }}
+                >
+                  {totalLoss > 0 ? (
+                    <>
+                      مبلغ <strong style={{ color: '#b91c1c' }}>{toPersianNumber(totalLoss)} تومان</strong> به‌صورت خودکار در حسابداری به سرفصل <strong>۵۰۴۰ (ضایعات / Waste)</strong> بدهکار و از موجودی کالا (۱۱۰۰) کسر می‌شود.
+                    </>
+                  ) : (
+                    <span style={{ color: 'var(--muted)' }}>
+                      اگر قیمت خرید وارد نشود، فقط از موجودی کسر می‌شود و سند خسارت در حسابداری ثبت نمی‌گردد.
+                    </span>
+                  )}
+                </div>
+              )
+            })()}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem' }}>
+              <button type="button" className="ghost-button" onClick={() => setWasteModalItem(null)} disabled={wasteBusy}>
+                انصراف
+              </button>
+              <button type="submit" className="primary-button" style={{ background: '#b91c1c' }} disabled={wasteBusy}>
+                {wasteBusy ? 'در حال ثبت...' : 'تأیید و ثبت ضایعات'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   )
 }

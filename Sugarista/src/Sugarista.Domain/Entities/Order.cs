@@ -555,6 +555,7 @@ public class Order : BaseAuditableEntity
         PosPaymentMethod.Card => "کارت‌خوان (پوز)",
         PosPaymentMethod.CardToCard => "کارت به کارت",
         PosPaymentMethod.Split => "پرداخت ترکیبی",
+        PosPaymentMethod.Wallet => "کیف پول",
         PosPaymentMethod.OnlineGateway => "درگاه اینترنتی",
         PosPaymentMethod.Complimentary => "رایگان",
         _ => method.ToString()
@@ -591,9 +592,9 @@ public class Order : BaseAuditableEntity
         var roundedTotal = Math.Round(TotalAmount, 2, MidpointRounding.AwayFromZero);
         foreach (var leg in allocations)
         {
-            if (leg.Method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard))
+            if (leg.Method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.Wallet))
             {
-                throw new DomainException("روش پرداخت در تسویه صندوق فقط می‌تواند نقدی، کارت‌خوان یا کارت به کارت باشد.");
+                throw new DomainException("روش پرداخت در تسویه صندوق فقط می‌تواند نقدی، کارت‌خوان، کارت به کارت یا کیف پول باشد.");
             }
 
             if (leg.Amount < 0m || (roundedTotal > 0m && leg.Amount <= 0m))

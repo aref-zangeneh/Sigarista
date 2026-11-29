@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
+using Sugarista.Application.Accounting.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Inventory.Services;
 using Sugarista.Domain.Constants;
@@ -17,10 +18,14 @@ public class AdminMenuQuickStockController : ApiControllerBase
     private const int DefaultExpiringSoonDays = 2;
     private static readonly TimeSpan TehranOffset = TimeSpan.FromHours(3.5);
     private readonly IApplicationDbContext _dbContext;
+    private readonly IAccountingService _accountingService;
 
-    public AdminMenuQuickStockController(IApplicationDbContext dbContext)
+    public AdminMenuQuickStockController(
+        IApplicationDbContext dbContext,
+        IAccountingService accountingService)
     {
         _dbContext = dbContext;
+        _accountingService = accountingService;
     }
 
     [HttpGet]
@@ -404,7 +409,9 @@ public class AdminMenuQuickStockController : ApiControllerBase
             return NotFound(new { detail = "پارت موجودی یافت نشد." });
         }
 
-        lot.Discard(request?.Reason ?? "ضایعات / انقضا");
+        var discardedQty = lot.RemainingQuantity;
+        var reason = string.IsNullOrWhiteSpace(request?.Reason) ? "ضایعات / انقضا" : request!.Reason!.Trim();
+        lot.Discard(reason);
 
         var remainingActiveLots = await _dbContext.MenuItemStockLots
             .Where(l => l.MenuItemId == menuItemId && !l.IsDiscarded && l.RemainingQuantity > 0 && l.Id != lotId)
@@ -417,7 +424,141 @@ public class AdminMenuQuickStockController : ApiControllerBase
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        if (discardedQty > 0m && (request?.RecordAccountingWaste ?? true))
+        {
+            var unitCost = await ResolveItemUnitCostAsync(item, request?.UnitCost, cancellationToken);
+            if (unitCost > 0m)
+            {
+                var lotLabelSuffix = string.IsNullOrWhiteSpace(lot.BatchLabel) ? string.Empty : $" (پارت: {lot.BatchLabel})";
+                await _accountingService.PostInventoryWasteAsync(
+                    sourceId: lot.Id,
+                    itemName: item.PersianName,
+                    quantity: discardedQty,
+                    unitCost: unitCost,
+                    reason: $"{reason}{lotLabelSuffix}",
+                    cancellationToken: cancellationToken);
+            }
+        }
+
         return Ok(BuildItemDto(item, stock, MenuItemStockService.OrderLotsFefo(remainingActiveLots), DateTimeOffset.UtcNow, DefaultExpiringSoonDays));
+    }
+
+    [HttpPost("{menuItemId:guid}/waste")]
+    [RequirePermission(AdminPermissions.QuickStock.Update)]
+    public async Task<ActionResult<QuickStockWasteResultDto>> RecordWaste(
+        Guid menuItemId,
+        [FromBody] RecordQuickStockWasteRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null || request.Quantity <= 0m)
+        {
+            return BadRequest(new { detail = "تعداد ضایعات باید بزرگ‌تر از صفر باشد." });
+        }
+
+        var item = await _dbContext.MenuItems
+            .Include(m => m.Category)
+            .FirstOrDefaultAsync(m => m.Id == menuItemId, cancellationToken);
+
+        if (item is null)
+        {
+            return NotFound(new { detail = "آیتم منو یافت نشد." });
+        }
+
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? "ضایعات / خرابی" : request.Reason.Trim();
+        var activeLots = await _dbContext.MenuItemStockLots
+            .Where(l => l.MenuItemId == menuItemId && !l.IsDiscarded && l.RemainingQuantity > 0)
+            .ToListAsync(cancellationToken);
+
+        var orderedLots = MenuItemStockService.OrderLotsFefo(activeLots);
+        var stock = await _dbContext.MenuItemStocks
+            .FirstOrDefaultAsync(s => s.MenuItemId == menuItemId, cancellationToken);
+
+        var wasteQty = Math.Round(request.Quantity, 3, MidpointRounding.AwayFromZero);
+
+        if (request.LotId.HasValue)
+        {
+            var targetLot = orderedLots.FirstOrDefault(l => l.Id == request.LotId.Value);
+            if (targetLot is null)
+            {
+                return NotFound(new { detail = "پارت انتخاب‌شده یافت نشد یا موجودی آن صفر است." });
+            }
+
+            if (wasteQty > targetLot.RemainingQuantity)
+            {
+                return BadRequest(new { detail = $"موجودی این پارت فقط {targetLot.RemainingQuantity:0.##} عدد است." });
+            }
+
+            targetLot.Consume(wasteQty);
+            if (targetLot.RemainingQuantity <= 0m)
+            {
+                targetLot.Discard(reason);
+            }
+
+            var remainingAfter = orderedLots.Where(l => !l.IsDiscarded && l.RemainingQuantity > 0).ToList();
+            stock = EnsureAndSyncStockFromLots(menuItemId, stock, remainingAfter);
+            orderedLots = MenuItemStockService.OrderLotsFefo(remainingAfter);
+        }
+        else if (orderedLots.Count > 0)
+        {
+            var totalLotsQty = orderedLots.Sum(l => l.RemainingQuantity);
+            if (wasteQty > totalLotsQty)
+            {
+                return BadRequest(new { detail = $"تعداد ضایعات ({wasteQty:0.##}) از کل موجودی پارت‌ها ({totalLotsQty:0.##}) بیشتر است." });
+            }
+
+            var remainingToDeduct = wasteQty;
+            foreach (var lot in orderedLots)
+            {
+                if (remainingToDeduct <= 0m) break;
+                var taken = lot.Consume(remainingToDeduct);
+                remainingToDeduct -= taken;
+                if (lot.RemainingQuantity <= 0m)
+                {
+                    lot.Discard(reason);
+                }
+            }
+
+            var remainingAfter = orderedLots.Where(l => !l.IsDiscarded && l.RemainingQuantity > 0).ToList();
+            stock = EnsureAndSyncStockFromLots(menuItemId, stock, remainingAfter);
+            orderedLots = MenuItemStockService.OrderLotsFefo(remainingAfter);
+        }
+        else if (stock is not null)
+        {
+            if (wasteQty > stock.CurrentQuantity)
+            {
+                return BadRequest(new { detail = $"تعداد ضایعات ({wasteQty:0.##}) از موجودی فعلی ({stock.CurrentQuantity:0.##}) بیشتر است." });
+            }
+
+            stock.SetStock(Math.Max(0m, stock.CurrentQuantity - wasteQty), stock.MinAlertQuantity);
+        }
+
+        var unitCost = await ResolveItemUnitCostAsync(item, request.UnitCost, cancellationToken);
+        if (request.SaveUnitCostToItem && unitCost > 0m)
+        {
+            item.SetPurchasePrice(unitCost);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        Guid? journalEntryId = null;
+        var totalLoss = Math.Round(wasteQty * unitCost, 2, MidpointRounding.AwayFromZero);
+        if (totalLoss > 0m)
+        {
+            journalEntryId = await _accountingService.PostInventoryWasteAsync(
+                sourceId: Guid.NewGuid(),
+                itemName: item.PersianName,
+                quantity: wasteQty,
+                unitCost: unitCost,
+                reason: reason,
+                cancellationToken: cancellationToken);
+        }
+
+        var dto = BuildItemDto(item, stock, orderedLots, DateTimeOffset.UtcNow, DefaultExpiringSoonDays);
+        var message = journalEntryId.HasValue
+            ? $"ضایعات «{item.PersianName}» ({wasteQty:0.##} عدد) ثبت شد و مبلغ {totalLoss:N0} تومان در سرفصل ۵۰۴۰ (ضایعات / Waste) حسابداری سند خورد."
+            : $"ضایعات «{item.PersianName}» ({wasteQty:0.##} عدد) از موجودی کسر شد (بدون سند حسابداری به دلیل نبود قیمت خرید).";
+
+        return Ok(new QuickStockWasteResultDto(dto, wasteQty, unitCost, totalLoss, journalEntryId, message));
     }
 
     [HttpDelete("{menuItemId:guid}/lots/{lotId:guid}")]
@@ -464,6 +605,39 @@ public class AdminMenuQuickStockController : ApiControllerBase
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    private async Task<decimal> ResolveItemUnitCostAsync(
+        MenuItem item,
+        decimal? overrideUnitCost,
+        CancellationToken cancellationToken)
+    {
+        if (overrideUnitCost.HasValue && overrideUnitCost.Value > 0m)
+        {
+            return Math.Round(overrideUnitCost.Value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        if (item.PurchasePrice.HasValue && item.PurchasePrice.Value > 0m)
+        {
+            return Math.Round(item.PurchasePrice.Value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var recipeLines = await _dbContext.RecipeItems
+            .AsNoTracking()
+            .Include(r => r.Ingredient)
+            .Where(r => r.MenuItemId == item.Id)
+            .ToListAsync(cancellationToken);
+
+        if (recipeLines.Count > 0)
+        {
+            var recipeCost = recipeLines.Sum(r => r.Quantity * r.Ingredient.UnitCost);
+            if (recipeCost > 0m)
+            {
+                return Math.Round(recipeCost, 2, MidpointRounding.AwayFromZero);
+            }
+        }
+
+        return 0m;
+    }
 
     private MenuItemStock EnsureAndSyncStockFromLots(
         Guid menuItemId,
@@ -698,4 +872,22 @@ public record UpsertStockLotRequest(
     bool ClearExpiry = false,
     bool PreserveExistingStock = true);
 
-public record DiscardStockLotRequest(string? Reason = null);
+public record DiscardStockLotRequest(
+    string? Reason = null,
+    decimal? UnitCost = null,
+    bool RecordAccountingWaste = true);
+
+public record RecordQuickStockWasteRequest(
+    decimal Quantity,
+    Guid? LotId = null,
+    decimal? UnitCost = null,
+    string? Reason = null,
+    bool SaveUnitCostToItem = false);
+
+public record QuickStockWasteResultDto(
+    QuickStockItemDto Item,
+    decimal WastedQuantity,
+    decimal UnitCost,
+    decimal TotalLossAmount,
+    Guid? JournalEntryId,
+    string Message);

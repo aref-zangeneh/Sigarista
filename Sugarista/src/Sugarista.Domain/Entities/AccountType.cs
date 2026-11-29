@@ -19,7 +19,8 @@ public enum JournalSourceType
     ProfitDistribution,
     OperatingExpense,
     AffiliateCommission,
-    AffiliatePayout
+    AffiliatePayout,
+    InventoryWaste
 }
 
 public enum PartnerCapitalTransactionType

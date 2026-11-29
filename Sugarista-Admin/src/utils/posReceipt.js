@@ -9,6 +9,8 @@ const PAYMENT_LABELS = {
   PayCard: 'کارت‌خوان (پوز)',
   CardToCard: 'کارت به کارت',
   PayCardToCard: 'کارت به کارت',
+  Wallet: 'کیف پول مشتری',
+  PayWallet: 'کیف پول مشتری',
   Split: 'پرداخت ترکیبی',
   PaySplit: 'پرداخت ترکیبی',
   OnlineGateway: 'درگاه پرداخت آنلاین',
@@ -20,6 +22,7 @@ const SHORT_LEG_LABELS = {
   Cash: 'نقدی',
   Card: 'کارت‌خوان (پوز)',
   CardToCard: 'کارت به کارت',
+  Wallet: 'کیف پول',
 }
 
 const SERVICE_LABELS = {

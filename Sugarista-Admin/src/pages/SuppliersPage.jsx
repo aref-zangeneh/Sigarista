@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
+import { SupplierProposalsPanel } from '../components/SupplierProposalsPanel.jsx'
 
 const emptySupplierForm = {
   id: '',
@@ -28,6 +29,8 @@ export function SuppliersPage() {
   const [suppliers, setSuppliers] = useState([])
   const [loading, setLoading] = useState(true)
   const [includeInactive, setIncludeInactive] = useState(true)
+  const [activeTab, setActiveTab] = useState('active')
+  const [newProposalsCount, setNewProposalsCount] = useState(0)
 
   const setPhoneRow = (index, value) => {
     setSupplierForm((currentForm) => ({
@@ -69,6 +72,13 @@ export function SuppliersPage() {
     loadSuppliers()
   }, [loadSuppliers])
 
+  useEffect(() => {
+    if (!session?.token) return
+    apiRequest('/admin/supplier-proposals?pageSize=1', { token: session.token })
+      .then((res) => setNewProposalsCount(res?.counts?.New ?? 0))
+      .catch(() => {})
+  }, [session?.token, apiRequest])
+
   const handleDelete = async (supplier) => {
     if (!window.confirm(`حذف تامین‌کننده «${supplier.persianName}»؟\nارتباطش با اقلام حذف می‌شود اما خریدهای ثبت‌شده حفظ می‌شوند.`)) {
       return
@@ -89,7 +99,80 @@ export function SuppliersPage() {
   }
 
   return (
-    <section className="two-column-layout">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      <div
+        style={{
+          display: 'inline-flex',
+          gap: '0.25rem',
+          padding: '0.25rem',
+          borderRadius: '11px',
+          background: 'var(--surface-soft, rgba(0,0,0,0.035))',
+          border: '1px solid var(--border, rgba(0,0,0,0.08))',
+          alignSelf: 'flex-start',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab('active')}
+          style={{
+            border: 'none',
+            borderRadius: '8px',
+            padding: '0.42rem 0.9rem',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            background: activeTab === 'active' ? 'var(--surface, #fff)' : 'transparent',
+            color: 'var(--heading, #18181b)',
+            boxShadow: activeTab === 'active' ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
+          }}
+        >
+          تأمین‌کنندگان فعال ({suppliers.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('proposals')}
+          style={{
+            border: 'none',
+            borderRadius: '8px',
+            padding: '0.42rem 0.9rem',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            background: activeTab === 'proposals' ? 'var(--surface, #fff)' : 'transparent',
+            color: 'var(--heading, #18181b)',
+            boxShadow: activeTab === 'proposals' ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
+          }}
+        >
+          <span>بانک تأمین‌کنندگان جدید (پیشنهادها)</span>
+          {newProposalsCount > 0 ? (
+            <span
+              style={{
+                background: '#2563eb',
+                color: '#fff',
+                borderRadius: '999px',
+                fontSize: '0.7rem',
+                padding: '0.05rem 0.45rem',
+              }}
+            >
+              {newProposalsCount}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {activeTab === 'proposals' ? (
+        <SupplierProposalsPanel
+          session={session}
+          apiRequest={apiRequest}
+          getReadableError={getReadableError}
+          onConvertedSupplier={loadSuppliers}
+          onNewCountChange={setNewProposalsCount}
+        />
+      ) : (
+        <section className="two-column-layout">
       <form
         className="panel form-panel"
         onSubmit={async (event) => {
@@ -314,5 +397,7 @@ export function SuppliersPage() {
         )}
       </section>
     </section>
+      )}
+    </div>
   )
 }

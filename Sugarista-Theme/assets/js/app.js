@@ -181,6 +181,17 @@ document.addEventListener("alpine:init", () => {
     checkoutWalletLoading: false,
     birthdayDraft: "",
     birthdaySaving: false,
+    orderHistoryOpen: false,
+    orderHistoryLoading: false,
+    orderHistoryError: "",
+    orderHistoryItems: [],
+    orderHistoryPage: 1,
+    orderHistoryHasMore: false,
+    orderHistoryTotalCount: 0,
+    orderHistoryTotalPaid: 0,
+    orderHistoryTotalSpent: 0,
+    orderHistoryStatusFilter: "all",
+    expandedOrderIds: {},
     cartProgress: null,
     cartProgressTimer: null,
     pickupSchedule: null,
@@ -1398,6 +1409,67 @@ document.addEventListener("alpine:init", () => {
         this.profileError = error.message || "ثبت تاریخ تولد انجام نشد.";
       } finally {
         this.birthdaySaving = false;
+      }
+    },
+    async openOrderHistory() {
+      this.orderHistoryOpen = true;
+      this.orderHistoryStatusFilter = "all";
+      this.orderHistoryPage = 1;
+      this.orderHistoryItems = [];
+      this.expandedOrderIds = {};
+      await this.fetchOrderHistory(1, false);
+    },
+    closeOrderHistory() {
+      this.orderHistoryOpen = false;
+    },
+    async setOrderHistoryFilter(status) {
+      if (this.orderHistoryStatusFilter === status) return;
+      this.orderHistoryStatusFilter = status;
+      this.orderHistoryPage = 1;
+      this.orderHistoryItems = [];
+      this.expandedOrderIds = {};
+      await this.fetchOrderHistory(1, false);
+    },
+    async loadMoreOrderHistory() {
+      if (this.orderHistoryLoading || !this.orderHistoryHasMore) return;
+      await this.fetchOrderHistory(this.orderHistoryPage + 1, true);
+    },
+    toggleOrderHistoryCard(orderId) {
+      this.expandedOrderIds = {
+        ...this.expandedOrderIds,
+        [orderId]: !this.expandedOrderIds[orderId]
+      };
+    },
+    async fetchOrderHistory(page = 1, append = false) {
+      this.orderHistoryLoading = true;
+      this.orderHistoryError = "";
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "12",
+          status: this.orderHistoryStatusFilter || "all"
+        });
+        const response = await fetch(`${this.apiBaseUrl}/customers/my-orders?${params.toString()}`, {
+          credentials: "include"
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(payload.message || payload.detail || "خطا در دریافت تاریخچه سفارش‌ها.");
+        }
+        const incoming = Array.isArray(payload.orders) ? payload.orders : [];
+        this.orderHistoryItems = append ? [...this.orderHistoryItems, ...incoming] : incoming;
+        this.orderHistoryPage = payload.page || page;
+        this.orderHistoryHasMore = Boolean(payload.hasMore);
+        this.orderHistoryTotalCount = payload.totalCount ?? this.orderHistoryItems.length;
+        this.orderHistoryTotalPaid = payload.totalPaidOrders ?? 0;
+        this.orderHistoryTotalSpent = payload.totalSpent ?? 0;
+        if (!append && incoming.length > 0) {
+          this.expandedOrderIds = { [incoming[0].id]: true };
+        }
+      } catch (err) {
+        this.orderHistoryError = err.message || "خطا در دریافت تاریخچه سفارش‌ها.";
+      } finally {
+        this.orderHistoryLoading = false;
       }
     },
     async loadProfile() {

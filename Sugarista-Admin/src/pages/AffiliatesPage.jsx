@@ -18,6 +18,26 @@ const PAYOUT_STATUS_LABELS = {
   Rejected: 'رد شده',
 }
 
+function formatSheba(raw) {
+  if (!raw) return ''
+  const latin = String(raw)
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+
+  let cleaned = ''
+  if (latin.startsWith('IR')) {
+    cleaned = 'IR' + latin.slice(2).replace(/\D/g, '').slice(0, 24)
+  } else if (latin === 'I') {
+    cleaned = 'I'
+  } else {
+    cleaned = latin.replace(/\D/g, '').slice(0, 24)
+  }
+
+  return cleaned.replace(/(.{4})(?=.)/g, '$1 ')
+}
+
 export function AffiliatesPage() {
   const { session, setMessage, setError } = useAdmin()
   const canManage = hasPermission(session, PERMISSIONS.affiliates.update)
@@ -171,7 +191,7 @@ export function AffiliatesPage() {
           customerName: createForm.customerName.trim() || null,
           tierId: createForm.tierId || null,
           customCommissionRate: createForm.customCommissionRate !== '' ? Number(createForm.customCommissionRate) : null,
-          shebaNumber: createForm.shebaNumber.trim() || null,
+          shebaNumber: createForm.shebaNumber.replace(/\s+/g, '').trim() || null,
           preferredSlug: createForm.preferredSlug.trim() || null,
           initialCouponCode: createForm.initialCouponCode.trim() || null,
           initialCouponPercent: createForm.initialCouponCode.trim() ? Number(createForm.initialCouponPercent) || 10 : null,
@@ -519,7 +539,7 @@ export function AffiliatesPage() {
                       <td>
                         <strong>{aff.customerName}</strong>
                         <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }} dir="ltr">{aff.phoneNumber}</div>
-                        {aff.shebaNumber ? <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }} dir="ltr">{aff.shebaNumber}</div> : null}
+                        {aff.shebaNumber ? <div style={{ fontSize: '0.72rem', color: 'var(--muted)', letterSpacing: '0.03em' }} dir="ltr">{formatSheba(aff.shebaNumber)}</div> : null}
                       </td>
                       <td><span className={`aff-status-chip aff-status-chip--${st.cls}`}>{st.label}</span></td>
                       <td>
@@ -684,7 +704,7 @@ export function AffiliatesPage() {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.affiliateName}</strong>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }} dir="ltr">{p.shebaNumber || p.phoneNumber}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)', letterSpacing: '0.03em' }} dir="ltr">{p.shebaNumber ? formatSheba(p.shebaNumber) : p.phoneNumber}</div>
                     </td>
                     <td>{p.payoutType === 'WalletCredit' ? 'اعتبار کافه' : 'واریز بانکی'}</td>
                     <td style={{ fontWeight: 700 }}>{toPersianNumber(p.amount)} ت</td>
@@ -792,6 +812,18 @@ export function AffiliatesPage() {
             <div className="aff-admin-field">
               <label>نرخ پورسانت VIP ثابت (٪ — اختیاری)</label>
               <input type="number" step="0.1" min="0" max="100" value={createForm.customCommissionRate} onChange={(e) => setCreateForm((p) => ({ ...p, customCommissionRate: e.target.value }))} />
+            </div>
+            <div className="aff-admin-field">
+              <label>شماره شبا (اختیاری)</label>
+              <input
+                dir="ltr"
+                data-latin-digits="true"
+                maxLength={32}
+                placeholder="IR00 0000 0000 0000 0000 0000 00"
+                style={{ letterSpacing: '0.04em', fontFamily: 'ui-monospace, SFMono-Regular, monospace' }}
+                value={createForm.shebaNumber}
+                onChange={(e) => setCreateForm((p) => ({ ...p, shebaNumber: formatSheba(e.target.value) }))}
+              />
             </div>
             <div className="aff-admin-field">
               <label>کد تخفیف اولیه (مثلاً ALI15 — اختیاری)</label>
@@ -903,7 +935,7 @@ export function AffiliatesPage() {
           <form className="aff-admin-modal" onSubmit={handleCompletePayout}>
             <h2 style={{ margin: 0 }}>تکمیل تسویه بانکی — {payoutModal.affiliateName}</h2>
             <p style={{ margin: 0, fontSize: '0.85rem' }}>
-              مبلغ: <strong>{toPersianNumber(payoutModal.amount)} تومان</strong> • شبا: <span dir="ltr">{payoutModal.shebaNumber}</span>
+              مبلغ: <strong>{toPersianNumber(payoutModal.amount)} تومان</strong> • شبا: <span dir="ltr" style={{ letterSpacing: '0.03em' }}>{formatSheba(payoutModal.shebaNumber)}</span>
             </p>
             <div className="aff-admin-field">
               <label>کد رهگیری بانکی</label>

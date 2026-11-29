@@ -19,7 +19,8 @@ public enum PosPaymentMethod
     OnlineGateway,
     Complimentary,
     CardToCard,
-    Split
+    Split,
+    Wallet
 }
 
 public enum OrderKind

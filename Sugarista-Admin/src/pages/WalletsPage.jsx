@@ -31,6 +31,7 @@ const INITIAL_TX_FILTERS = {
   customerId: '',
   type: '',
   direction: 'all',
+  channel: 'all',
   search: '',
   fromDate: '',
   toDate: '',
@@ -684,6 +685,14 @@ export function WalletsPage() {
               <option value="in">واریزی (+)</option>
               <option value="out">برداشتی (−)</option>
             </select>
+            <select
+              value={txFilters.channel}
+              onChange={(e) => setTxFilters((prev) => ({ ...prev, channel: e.target.value, page: 1 }))}
+            >
+              <option value="all">همه کانال‌ها</option>
+              <option value="Pos">صندوق فروش (POS)</option>
+              <option value="Online">سفارش آنلاین</option>
+            </select>
             <ShamsiDatePicker
               value={txFilters.fromDate}
               onChange={(val) => setTxFilters((prev) => ({ ...prev, fromDate: val, page: 1 }))}
@@ -701,7 +710,7 @@ export function WalletsPage() {
               value={txFilters.minAmount}
               onChange={(e) => setTxFilters((prev) => ({ ...prev, minAmount: e.target.value, page: 1 }))}
             />
-            {(txFilters.search || txFilters.type || txFilters.direction !== 'all' || txFilters.fromDate || txFilters.toDate || txFilters.minAmount) && (
+            {(txFilters.search || txFilters.type || txFilters.direction !== 'all' || txFilters.channel !== 'all' || txFilters.fromDate || txFilters.toDate || txFilters.minAmount) && (
               <button
                 type="button"
                 className="ghost-button"
@@ -759,11 +768,27 @@ export function WalletsPage() {
                         </td>
                         <td>
                           <div>{tx.description}</div>
-                          {tx.orderTrackingCode ? (
-                            <small style={{ color: 'var(--muted, #64748b)' }}>
-                              سفارش: {tx.orderTrackingCode}
-                            </small>
-                          ) : null}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', marginTop: '3px' }}>
+                            {tx.orderChannel === 'Pos' ? (
+                              <span className="wallets-tx-badge wallets-tx-badge--info" style={{ fontSize: '0.7rem', padding: '1px 7px' }}>
+                                صندوق (POS)
+                              </span>
+                            ) : tx.orderChannel === 'Online' ? (
+                              <span className="wallets-tx-badge wallets-tx-badge--neutral" style={{ fontSize: '0.7rem', padding: '1px 7px' }}>
+                                سفارش آنلاین
+                              </span>
+                            ) : null}
+                            {tx.orderTrackingCode ? (
+                              <small style={{ color: 'var(--muted, #64748b)', fontWeight: 600 }}>
+                                سفارش: {tx.orderTrackingCode}
+                              </small>
+                            ) : null}
+                            {tx.createdBy ? (
+                              <small style={{ color: 'var(--muted, #64748b)' }}>
+                                • ثبت: {tx.createdBy}
+                              </small>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     )

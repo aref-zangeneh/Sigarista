@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>همکاری و معرفی محصول تأمین‌کنندگان | کافه شوگاریستا</title>
+  <link rel="stylesheet" href="../assets/vendor/vazirmatn/Vazirmatn-font-face.css" />
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --surface: #ffffff;
+      --surface-soft: #f4f1ec;
+      --border: rgba(36, 27, 21, 0.1);
+      --text: #241b15;
+      --muted: #71675f;
+      --accent: #8f5c28;
+      --accent-dark: #241b15;
+      --danger: #b91c1c;
+      --success: #15803d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1rem 3.5rem;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--text);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .back-link {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .back-link:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .hero {
+      margin-bottom: 1.4rem;
+    }
+
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(143, 92, 40, 0.09);
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      margin-bottom: 0.55rem;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .hero p {
+      margin: 0.45rem 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.35rem 1.4rem;
+      box-shadow: 0 8px 30px rgba(36, 27, 21, 0.04);
+    }
+
+    .section-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 0.85rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-block + .section-block {
+      margin-top: 1.35rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .grid-2 .field {
+      margin-bottom: 0;
+    }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .req { color: var(--danger); }
+
+    input[type="text"],
+    input[type="tel"],
+    input[type="email"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.86rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 0.58rem 0.78rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(143, 92, 40, 0.1);
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .ltr {
+      direction: ltr;
+      text-align: left;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: 11px;
+      background: var(--surface-soft);
+      font-size: 0.83rem;
+      cursor: pointer;
+      margin-top: 0.4rem;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent-dark);
+    }
+
+    .submit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .submit-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .btn-submit {
+      border: none;
+      background: var(--accent-dark);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 0.7rem 1.5rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-submit:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .alert-error {
+      background: rgba(185, 28, 28, 0.08);
+      color: var(--danger);
+      border: 1px solid rgba(185, 28, 28, 0.2);
+      border-radius: 11px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .success-box {
+      text-align: center;
+      padding: 2rem 1.2rem;
+      display: none;
+    }
+
+    .success-code {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 0.45rem 1rem;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px dashed var(--accent);
+      color: var(--text);
+      margin: 0.75rem 0 1.2rem;
+    }
+
+    .hp {
+      position: absolute;
+      left: -9999px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .card { padding: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top-bar">
+      <a href="/" class="brand">کافه شوگاریستا</a>
+      <a href="/" class="back-link">بازگشت به منو</a>
+    </header>
+
+    <div class="hero">
+      <span class="hero-eyebrow">تأمین‌کنندگان و همکاران تجاری</span>
+      <h1>فرم معرفی محصول و پیشنهاد همکاری</h1>
+      <p>
+        اگر محصول، مواد اولیه، دانه قهوه، شیرینی، بسته‌بندی یا تجهیزاتی برای عرضه به کافه شوگاریستا دارید،
+        اطلاعات و معرفی محصول خود را در فرم زیر ثبت کنید تا تیم خرید ما بررسی کند.
+      </p>
+    </div>
+
+    <div class="card">
+      <div id="errorBox" class="alert-error" role="alert"></div>
+
+      <form id="pitchForm" novalidate>
+        <input class="hp" type="text" name="websiteTrap" tabindex="-1" autocomplete="off" />
+
+        <div class="section-block">
+          <h2 class="section-title">۱. اطلاعات تأمین‌کننده و تماس</h2>
+          <div class="grid-2" style="margin-bottom: 0.8rem;">
+            <div class="field">
+              <label for="companyOrBrandName">نام برند، شرکت یا فروشگاه <span class="req">*</span></label>
+              <input id="companyOrBrandName" name="companyOrBrandName" type="text" required maxlength="200" placeholder="مثلاً برشته‌کاری قهوه ..." />
+            </div>
+            <div class="field">
+              <label for="contactName">نام و نام خانوادگی رابط <span class="req">*</span></label>
+              <input id="contactName" name="contactName" type="text" required maxlength="160" placeholder="نام مسئول فروش یا نماینده" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom: 0.8rem;">
+            <div class="field">
+              <label for="phoneNumber">شماره تماس اصلی <span class="req">*</span></label>
+              <input id="phoneNumber" name="phoneNumber" type="tel" class="ltr" required maxlength="40" placeholder="09123456789" />
+            </div>
+            <div class="field">
+              <label for="secondaryPhone">شماره واتساپ یا تماس دوم (اختیاری)</label>
+              <input id="secondaryPhone" name="secondaryPhone" type="tel" class="ltr" maxlength="40" placeholder="09..." />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="city">شهر / محدوده فعالیت</label>
+              <input id="city" name="city" type="text" maxlength="100" placeholder="مثلاً تهران" />
+            </div>
+            <div class="field">
+              <label for="websiteOrInstagram">صفحه اینستاگرام یا وب‌سایت</label>
+              <input id="websiteOrInstagram" name="websiteOrInstagram" type="text" class="ltr" maxlength="300" placeholder="@brand یا https://..." />
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <h2 class="section-title">۲. معرفی و پرزنت محصول</h2>
+          <div class="grid-2" style="margin-bottom: 0.8rem;">
+            <div class="field">
+              <label for="productCategory">دسته‌بندی محصول <span class="req">*</span></label>
+              <select id="productCategory" name="productCategory" required>
+                <option value="دانه قهوه و برشته‌کاری">دانه قهوه و برشته‌کاری</option>
+                <option value="شیر و لبنیات">شیر و لبنیات</option>
+                <option value="سیروپ، سس و پوره">سیروپ، سس و پوره</option>
+                <option value="کیک، شیرینی و بیکری">کیک، شیرینی و بیکری</option>
+                <option value="چای، ماچا و دمنوش">چای، ماچا و دمنوش</option>
+                <option value="بسته‌بندی و لیوان">بسته‌بندی و لیوان</option>
+                <option value="مواد اولیه و مصرفی">مواد اولیه و مصرفی</option>
+                <option value="تجهیزات و اکسسوری کافه">تجهیزات و اکسسوری کافه</option>
+                <option value="سایر">سایر</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="productTitle">عنوان محصول / محصولات <span class="req">*</span></label>
+              <input id="productTitle" name="productTitle" type="text" required maxlength="240" placeholder="مثلاً دانه عربیکا تک‌خاستگاه / کروسان کره‌ای" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="productPresentation">توضیحات، کیفیت و مزیت رقابتی محصول <span class="req">*</span></label>
+            <textarea id="productPresentation" name="productPresentation" required maxlength="4000" placeholder="لطفاً مشخصات محصول، تازگی/کیفیت، برند، تنوع و هر نکته‌ای که برای انتخاب محصول مهم است را توضیح دهید..."></textarea>
+          </div>
+
+          <div class="grid-2" style="margin-bottom: 0.8rem;">
+            <div class="field">
+              <label for="priceRangeOrUnitPrice">حدود قیمت عمده / لیست قیمت</label>
+              <input id="priceRangeOrUnitPrice" name="priceRangeOrUnitPrice" type="text" maxlength="300" placeholder="مثلاً کیلویی ... تومان یا شروع قیمت از ..." />
+            </div>
+            <div class="field">
+              <label for="minimumOrderQuantity">حداقل سفارش (MOQ)</label>
+              <input id="minimumOrderQuantity" name="minimumOrderQuantity" type="text" maxlength="200" placeholder="مثلاً ۵ کیلوگرم / ۱ کارتن" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom: 0.5rem;">
+            <div class="field">
+              <label for="deliveryTerms">شرایط و زمان ارسال</label>
+              <input id="deliveryTerms" name="deliveryTerms" type="text" maxlength="500" placeholder="مثلاً ارسال رایگان ۲۴ ساعته در تهران" />
+            </div>
+            <div class="field">
+              <label for="catalogOrSampleLink">لینک کاتالوگ / لیست قیمت / نمونه کار</label>
+              <input id="catalogOrSampleLink" name="catalogOrSampleLink" type="url" class="ltr" maxlength="600" placeholder="https://..." />
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="sampleAvailable" name="sampleAvailable" type="checkbox" checked />
+            <span>امکان ارسال نمونه تست (Sample) برای بررسی کیفیت وجود دارد</span>
+          </label>
+        </div>
+
+        <div class="submit-row">
+          <span class="submit-hint">اطلاعات شما به‌صورت محرمانه در بانک تأمین‌کنندگان شوگاریستا ثبت می‌شود.</span>
+          <button id="submitBtn" type="submit" class="btn-submit">ثبت معرفی محصول</button>
+        </div>
+      </form>
+
+      <div id="successBox" class="success-box">
+        <div style="font-size: 1.8rem; color: var(--success);">✓</div>
+        <h2 style="margin: 0.35rem 0 0.25rem; font-size: 1.15rem;">پیشنهاد شما با موفقیت ثبت شد</h2>
+        <p id="successMsg" style="margin: 0; font-size: 0.86rem; color: var(--muted);"></p>
+        <div id="trackingCodeBox" class="success-code" dir="ltr"></div>
+        <div>
+          <a href="/" class="back-link">بازگشت به منوی شوگاریستا</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/js/config.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('pitchForm');
+      const errorBox = document.getElementById('errorBox');
+      const successBox = document.getElementById('successBox');
+      const successMsg = document.getElementById('successMsg');
+      const trackingCodeBox = document.getElementById('trackingCodeBox');
+      const submitBtn = document.getElementById('submitBtn');
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.style.display = 'block';
+        errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        errorBox.style.display = 'none';
+
+        const fd = new FormData(form);
+        const payload = {
+          companyOrBrandName: String(fd.get('companyOrBrandName') || '').trim(),
+          contactName: String(fd.get('contactName') || '').trim(),
+          phoneNumber: String(fd.get('phoneNumber') || '').trim(),
+          secondaryPhone: String(fd.get('secondaryPhone') || '').trim() || null,
+          city: String(fd.get('city') || '').trim() || null,
+          websiteOrInstagram: String(fd.get('websiteOrInstagram') || '').trim() || null,
+          productCategory: String(fd.get('productCategory') || '').trim(),
+          productTitle: String(fd.get('productTitle') || '').trim(),
+          productPresentation: String(fd.get('productPresentation') || '').trim(),
+          priceRangeOrUnitPrice: String(fd.get('priceRangeOrUnitPrice') || '').trim() || null,
+          minimumOrderQuantity: String(fd.get('minimumOrderQuantity') || '').trim() || null,
+          deliveryTerms: String(fd.get('deliveryTerms') || '').trim() || null,
+          catalogOrSampleLink: String(fd.get('catalogOrSampleLink') || '').trim() || null,
+          sampleAvailable: document.getElementById('sampleAvailable').checked,
+          websiteTrap: String(fd.get('websiteTrap') || '').trim() || null,
+        };
+
+        if (!payload.companyOrBrandName || !payload.contactName || !payload.phoneNumber || !payload.productTitle || payload.productPresentation.length < 10) {
+          showError('لطفاً تمام فیلدهای ستاره‌دار را تکمیل کرده و توضیح مختصری درباره محصول بنویسید.');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'در حال ثبت...';
+
+        try {
+          const base = (window.SUGARISTA_API_BASE_URL || '/api').replace(/\/+$/, '');
+          const res = await fetch(base + '/public/supplier-proposals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.message || 'خطایی هنگام ثبت اطلاعات رخ داد. لطفاً دوباره تلاش کنید.');
+          }
+          form.style.display = 'none';
+          successMsg.textContent = data.message || 'اطلاعات شما ثبت شد.';
+          trackingCodeBox.textContent = data.trackingCode || '';
+          successBox.style.display = 'block';
+        } catch (err) {
+          showError(err.message || 'خطا در برقراری ارتباط با سرور.');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'ثبت معرفی محصول';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

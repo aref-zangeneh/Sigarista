@@ -726,13 +726,24 @@ function PosPrintModal({ bundle, onClose, onPrinted }) {
   )
 }
 
-function PosSplitPaymentModal({ payableTotal, submitting, onClose, onConfirm }) {
+function PosSplitPaymentModal({
+  payableTotal,
+  walletEnabled = false,
+  walletBalance = 0,
+  initialWalletAmount = '',
+  submitting,
+  onClose,
+  onConfirm,
+}) {
   const [cashInput, setCashInput] = useState('')
   const [cardInput, setCardInput] = useState('')
   const [cardToCardInput, setCardToCardInput] = useState('')
   const [cardToCardRef, setCardToCardRef] = useState('')
+  const [walletInput, setWalletInput] = useState(initialWalletAmount ? String(initialWalletAmount) : '')
 
   useEscapeKey(!submitting, onClose)
+
+  const availableWallet = walletEnabled ? Math.max(0, Math.floor(Number(walletBalance) || 0)) : 0
 
   const summary = useMemo(
     () =>
@@ -740,32 +751,40 @@ function PosSplitPaymentModal({ payableTotal, submitting, onClose, onConfirm }) 
         Cash: cashInput,
         Card: cardInput,
         CardToCard: cardToCardInput,
+        Wallet: walletInput,
         cardToCardReference: cardToCardRef,
       }),
-    [payableTotal, cashInput, cardInput, cardToCardInput, cardToCardRef],
+    [payableTotal, cashInput, cardInput, cardToCardInput, walletInput, cardToCardRef],
   )
+
+  const walletExceedsBalance = summary.walletAmount > availableWallet
 
   function fillRemainingFor(method) {
     const cashVal = Math.round(parseNumericInput(cashInput))
     const cardVal = Math.round(parseNumericInput(cardInput))
     const c2cVal = Math.round(parseNumericInput(cardToCardInput))
+    const walletVal = Math.round(parseNumericInput(walletInput))
     const target = Math.max(0, Math.round(Number(payableTotal) || 0))
 
     if (method === 'Cash') {
-      const rem = Math.max(0, target - cardVal - c2cVal)
+      const rem = Math.max(0, target - cardVal - c2cVal - walletVal)
       setCashInput(rem > 0 ? String(rem) : '')
     } else if (method === 'Card') {
-      const rem = Math.max(0, target - cashVal - c2cVal)
+      const rem = Math.max(0, target - cashVal - c2cVal - walletVal)
       setCardInput(rem > 0 ? String(rem) : '')
     } else if (method === 'CardToCard') {
-      const rem = Math.max(0, target - cashVal - cardVal)
+      const rem = Math.max(0, target - cashVal - cardVal - walletVal)
       setCardToCardInput(rem > 0 ? String(rem) : '')
+    } else if (method === 'Wallet') {
+      const rem = Math.max(0, target - cashVal - cardVal - c2cVal)
+      const capped = Math.min(rem, availableWallet)
+      setWalletInput(capped > 0 ? String(capped) : '')
     }
   }
 
   function handleSubmit(event) {
     event.preventDefault()
-    if (!summary.isExactMatch || submitting) return
+    if (!summary.isExactMatch || walletExceedsBalance || submitting) return
     onConfirm(summary.legs)
   }
 
@@ -888,6 +907,41 @@ function PosSplitPaymentModal({ payableTotal, submitting, onClose, onConfirm }) 
                 />
               ) : null}
             </div>
+
+            {walletEnabled && availableWallet > 0 ? (
+              <div className="pos-split-pay-row">
+                <div className="pos-split-pay-row-head">
+                  <label htmlFor="pos-split-wallet">
+                    👛 کیف پول مشتری <small style={{ opacity: 0.75 }}>(موجودی: {formatPrice(availableWallet)} ت)</small>
+                  </label>
+                  <div className="pos-split-pay-quick">
+                    <button type="button" onClick={() => fillRemainingFor('Wallet')}>
+                      حداکثر موجودی
+                    </button>
+                    {walletInput ? (
+                      <button type="button" className="is-clear" onClick={() => setWalletInput('')}>
+                        پاک
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <input
+                  id="pos-split-wallet"
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
+                  className="pos-meta-input ltr-input"
+                  placeholder="مبلغ برداشت از کیف پول به تومان..."
+                  value={walletInput}
+                  onChange={(event) => setWalletInput(event.target.value)}
+                />
+                {walletExceedsBalance ? (
+                  <small style={{ color: '#dc2626', fontSize: '0.74rem' }}>
+                    مبلغ واردشده از موجودی کیف پول ({formatPrice(availableWallet)} تومان) بیشتر است.
+                  </small>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div
@@ -930,7 +984,7 @@ function PosSplitPaymentModal({ payableTotal, submitting, onClose, onConfirm }) 
             <button
               type="submit"
               className="pos-primary-button"
-              disabled={!summary.isExactMatch || submitting}
+              disabled={!summary.isExactMatch || walletExceedsBalance || submitting}
             >
               {submitting ? 'در حال ثبت پرداخت...' : 'ثبت نهایی پرداخت ترکیبی'}
             </button>
@@ -1045,6 +1099,7 @@ export function PosPage() {
   const [productModal, setProductModal] = useState(null)
   const [printModal, setPrintModal] = useState(null)
   const [splitPaymentModalOpen, setSplitPaymentModalOpen] = useState(false)
+  const [splitPaymentInitialWallet, setSplitPaymentInitialWallet] = useState('')
   const [managerNoteModalOrder, setManagerNoteModalOrder] = useState(null)
   const [expandedLineNoteKey, setExpandedLineNoteKey] = useState(null)
   const [orderExtrasOpen, setOrderExtrasOpen] = useState(false)
@@ -3114,8 +3169,45 @@ export function PosPage() {
 
                   <button
                     type="button"
+                    className="pos-primary-button pos-pay-btn pos-pay-wallet-btn"
+                    onClick={() => {
+                      const available = customerLookup?.walletEnabled ? Math.floor(Number(customerLookup?.walletBalance) || 0) : 0
+                      if (!customerLookup?.exists || available <= 0) {
+                        setError('برای پرداخت با کیف پول، ابتدا مشتری دارای موجودی کیف پول انتخاب کنید.')
+                        return
+                      }
+                      if (available >= effectivePayableTotal) {
+                        submitOrder('PayWallet')
+                      } else {
+                        setSplitPaymentInitialWallet(String(available))
+                        setSplitPaymentModalOpen(true)
+                      }
+                    }}
+                    disabled={
+                      submitting ||
+                      !cart.length ||
+                      !customerLookup?.exists ||
+                      !customerLookup?.walletEnabled ||
+                      (Number(customerLookup?.walletBalance) || 0) <= 0
+                    }
+                    title={
+                      customerLookup?.exists && customerLookup?.walletEnabled && (Number(customerLookup?.walletBalance) || 0) > 0
+                        ? (Number(customerLookup.walletBalance) >= effectivePayableTotal
+                          ? `پرداخت کامل از کیف پول (موجودی: ${formatPrice(customerLookup.walletBalance)} تومان)`
+                          : `پرداخت بخشی از کیف پول (${formatPrice(customerLookup.walletBalance)} تومان) + الباقی نقدی/کارت`)
+                        : 'ابتدا مشتری دارای موجودی کیف پول انتخاب کنید'
+                    }
+                  >
+                    <span>👛 کیف پول</span>
+                  </button>
+
+                  <button
+                    type="button"
                     className="pos-secondary-button pos-pay-btn pos-pay-split-btn"
-                    onClick={() => setSplitPaymentModalOpen(true)}
+                    onClick={() => {
+                      setSplitPaymentInitialWallet('')
+                      setSplitPaymentModalOpen(true)
+                    }}
                     disabled={submitting || !cart.length || effectivePayableTotal <= 0}
                   >
                     <span>⚖️ پرداخت ترکیبی</span>
@@ -3306,8 +3398,14 @@ export function PosPage() {
       {splitPaymentModalOpen ? (
         <PosSplitPaymentModal
           payableTotal={effectivePayableTotal}
+          walletEnabled={Boolean(customerLookup?.exists && customerLookup?.walletEnabled)}
+          walletBalance={Number(customerLookup?.walletBalance) || 0}
+          initialWalletAmount={splitPaymentInitialWallet}
           submitting={submitting}
-          onClose={() => setSplitPaymentModalOpen(false)}
+          onClose={() => {
+            setSplitPaymentModalOpen(false)
+            setSplitPaymentInitialWallet('')
+          }}
           onConfirm={(legs) => submitOrder('PaySplit', { paymentAllocations: legs })}
         />
       ) : null}

@@ -83,6 +83,8 @@ public static class DependencyInjection
         services.AddHttpClient<Sugarista.Infrastructure.Backups.S3V4CloudUploader>();
         services.AddSingleton<Sugarista.Infrastructure.Backups.BackupExecutionService>();
         services.AddHostedService<Sugarista.Infrastructure.Backups.BackupSchedulerHostedService>();
+        services.AddScoped<Sugarista.Application.ContentPlanning.ContentReminderEngine>();
+        services.AddHostedService<ContentReminderWorkerService>();
         services.AddScoped<LoggingSmsService>();
         services.AddScoped<LoggingMaintenanceSmsService>();
         services.AddScoped<LoggingMaintenanceEmailService>();

@@ -270,6 +270,28 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<AffiliateMediaAsset> AffiliateMediaAssets => Set<AffiliateMediaAsset>();
 
+    public DbSet<ContentModuleSetting> ContentModuleSettings => Set<ContentModuleSetting>();
+
+    public DbSet<OccasionCategory> OccasionCategories => Set<OccasionCategory>();
+
+    public DbSet<ContentTypeDefinition> ContentTypeDefinitions => Set<ContentTypeDefinition>();
+
+    public DbSet<Occasion> Occasions => Set<Occasion>();
+
+    public DbSet<MarketingCampaign> MarketingCampaigns => Set<MarketingCampaign>();
+
+    public DbSet<ContentPlanItem> ContentPlanItems => Set<ContentPlanItem>();
+
+    public DbSet<ContentTask> ContentTasks => Set<ContentTask>();
+
+    public DbSet<ContentSmsTemplate> ContentSmsTemplates => Set<ContentSmsTemplate>();
+
+    public DbSet<ContentReminderRule> ContentReminderRules => Set<ContentReminderRule>();
+
+    public DbSet<ContentScheduledReminder> ContentScheduledReminders => Set<ContentScheduledReminder>();
+
+    public DbSet<ContentActivityLog> ContentActivityLogs => Set<ContentActivityLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

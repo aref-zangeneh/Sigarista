@@ -348,6 +348,22 @@ public static class AdminPermissions
         public const string CancelCampaign = "admin.sms.cancel-campaign";
     }
 
+    public static class ContentCalendar
+    {
+        public const string View = "admin.content-calendar.view";
+        public const string OccasionsCreate = "admin.content-calendar.occasions-create";
+        public const string OccasionsUpdate = "admin.content-calendar.occasions-update";
+        public const string OccasionsDelete = "admin.content-calendar.occasions-delete";
+        public const string CampaignsManage = "admin.content-calendar.campaigns-manage";
+        public const string ContentCreate = "admin.content-calendar.content-create";
+        public const string ContentUpdate = "admin.content-calendar.content-update";
+        public const string ContentApprove = "admin.content-calendar.content-approve";
+        public const string TasksManage = "admin.content-calendar.tasks-manage";
+        public const string ReportsView = "admin.content-calendar.reports-view";
+        public const string SettingsManage = "admin.content-calendar.settings-manage";
+        public const string SmsManage = "admin.content-calendar.sms-manage";
+    }
+
     public static readonly IReadOnlyList<AdminPermissionDefinition> Catalog =
     [
         // ── ۱. اصلی ─────────────────────────────────────────────────────────
@@ -505,6 +521,20 @@ public static class AdminPermissions
         new(Sms.ManageProviders, "sms", "manage-providers", "مدیریت پیامک", "سرویس‌دهندگان", "sms", "مدیریت پیامک"),
         new(Sms.ManageSettings, "sms", "manage-settings", "مدیریت پیامک", "تنظیمات پیامک", "sms", "مدیریت پیامک"),
         new(Sms.CancelCampaign, "sms", "cancel-campaign", "مدیریت پیامک", "لغو کمپین گروهی", "sms", "مدیریت پیامک"),
+
+        // ── ۷.۵. تقویم محتوایی و بازاریابی ───────────────────────────────────
+        new(ContentCalendar.View, "content-calendar", "view", "تقویم محتوایی", "مشاهده تقویم و داشبورد", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.OccasionsCreate, "content-calendar", "occasions-create", "تقویم محتوایی", "ایجاد مناسبت", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.OccasionsUpdate, "content-calendar", "occasions-update", "تقویم محتوایی", "ویرایش مناسبت", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.OccasionsDelete, "content-calendar", "occasions-delete", "تقویم محتوایی", "حذف مناسبت", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.CampaignsManage, "content-calendar", "campaigns-manage", "تقویم محتوایی", "مدیریت کمپین‌ها", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.ContentCreate, "content-calendar", "content-create", "تقویم محتوایی", "ایجاد برنامه محتوا", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.ContentUpdate, "content-calendar", "content-update", "تقویم محتوایی", "ویرایش برنامه محتوا", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.ContentApprove, "content-calendar", "content-approve", "تقویم محتوایی", "تأیید و اصلاح نهایی محتوا", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.TasksManage, "content-calendar", "tasks-manage", "تقویم محتوایی", "مدیریت وظایف محتوایی", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.ReportsView, "content-calendar", "reports-view", "تقویم محتوایی", "مشاهده گزارش‌ها و تاریخچه", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.SettingsManage, "content-calendar", "settings-manage", "تقویم محتوایی", "مدیریت تنظیمات ماژول", "marketing", "بازاریابی و محتوا"),
+        new(ContentCalendar.SmsManage, "content-calendar", "sms-manage", "تقویم محتوایی", "مدیریت یادآوری و پیامک‌ها", "marketing", "بازاریابی و محتوا"),
 
         // ── ۸. سیستم و تنظیمات ──────────────────────────────────────────────
         new(SiteSettings.View, "site-settings", "view", "تنظیمات سایت", "مشاهده", "system", "سیستم و تنظیمات"),

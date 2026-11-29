@@ -93,6 +93,18 @@ public static class DefaultRolePermissions
         AdminPermissions.ActivityLogs.Delete,
         AdminPermissions.SystemLogs.View,
         AdminPermissions.SystemLogs.Delete,
+        AdminPermissions.ContentCalendar.View,
+        AdminPermissions.ContentCalendar.OccasionsCreate,
+        AdminPermissions.ContentCalendar.OccasionsUpdate,
+        AdminPermissions.ContentCalendar.OccasionsDelete,
+        AdminPermissions.ContentCalendar.CampaignsManage,
+        AdminPermissions.ContentCalendar.ContentCreate,
+        AdminPermissions.ContentCalendar.ContentUpdate,
+        AdminPermissions.ContentCalendar.ContentApprove,
+        AdminPermissions.ContentCalendar.TasksManage,
+        AdminPermissions.ContentCalendar.ReportsView,
+        AdminPermissions.ContentCalendar.SettingsManage,
+        AdminPermissions.ContentCalendar.SmsManage,
     ];
 
     /// <summary>Sales floor: POS, orders, own dashboard. No finance, no HR, no inventory.</summary>

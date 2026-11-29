@@ -65,6 +65,7 @@ import { IncidentsPage } from './pages/IncidentsPage.jsx'
 import { CustomerDemandsPage } from './pages/CustomerDemandsPage.jsx'
 import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
+import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
 import './App.css'
 
 const pageComponents = {
@@ -73,6 +74,7 @@ const pageComponents = {
   salon: SalonStatePage,
   incidents: IncidentsPage,
   'customer-demands': CustomerDemandsPage,
+  'content-calendar': ContentCalendarPage,
   categories: CategoryPage,
   'menu-items': MenuItemsPage,
   'quick-stock': MenuQuickStockPage,

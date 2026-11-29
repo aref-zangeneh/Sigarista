@@ -261,5 +261,27 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.AffiliateMediaAsset> AffiliateMediaAssets { get; }
 
+    DbSet<Sugarista.Domain.Entities.ContentModuleSetting> ContentModuleSettings { get; }
+
+    DbSet<Sugarista.Domain.Entities.OccasionCategory> OccasionCategories { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentTypeDefinition> ContentTypeDefinitions { get; }
+
+    DbSet<Sugarista.Domain.Entities.Occasion> Occasions { get; }
+
+    DbSet<Sugarista.Domain.Entities.MarketingCampaign> MarketingCampaigns { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentPlanItem> ContentPlanItems { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentTask> ContentTasks { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentSmsTemplate> ContentSmsTemplates { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentReminderRule> ContentReminderRules { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentScheduledReminder> ContentScheduledReminders { get; }
+
+    DbSet<Sugarista.Domain.Entities.ContentActivityLog> ContentActivityLogs { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

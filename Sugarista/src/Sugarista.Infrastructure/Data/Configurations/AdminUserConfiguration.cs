@@ -27,6 +27,9 @@ public class AdminUserConfiguration : IEntityTypeConfiguration<AdminUser>
             .HasMaxLength(50)
             .IsRequired();
 
+        builder.Property(user => user.PhoneNumber)
+            .HasMaxLength(32);
+
         builder.Property(user => user.IsSuperAdmin)
             .HasDefaultValue(false);
     }

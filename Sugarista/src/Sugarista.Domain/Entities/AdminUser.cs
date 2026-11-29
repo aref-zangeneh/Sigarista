@@ -24,11 +24,18 @@ public class AdminUser : BaseAuditableEntity
 
     public string Role { get; private set; } = RoleNames.Admin;
 
+    public string? PhoneNumber { get; private set; }
+
     public bool IsActive { get; private set; } = true;
 
     public bool IsSuperAdmin { get; private set; }
 
     public ICollection<AdminUserPermission> Permissions { get; private set; } = [];
+
+    public void SetPhoneNumber(string? phoneNumber)
+    {
+        PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
+    }
 
     public void UpdateProfile(string username, string displayName, string role, bool isActive, bool isSuperAdmin = false)
     {

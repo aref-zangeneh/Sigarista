@@ -294,7 +294,10 @@ document.addEventListener("alpine:init", () => {
     themePref: null,
     seasonalThemeKey: "default",
     seasonalRibbonText: "",
-    seasonalRibbonIcon: "",
+    seasonalCrestLabel: "",
+    seasonalPrimarySvg: "",
+    seasonalSecondarySvg: "",
+    seasonalOrnamentSvg: "",
     seasonalParticlesEnabled: true,
     seasonalParticles: [],
     themeTimer: null,
@@ -390,29 +393,65 @@ document.addEventListener("alpine:init", () => {
       this.startThemeClock();
     },
     applySeasonalTheme() {
+      // Bespoke, fine-line artisan vector badges & ornaments (zero emojis/stickers)
+      const SVG = {
+        pomegranate: `<svg viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11 6.2 12.4 3.5l1.6 1.7 1.6-1.7 1.4 2.7" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6.5c5.2 0 8.8 3.9 8.8 9.2 0 5-3.8 8.8-8.8 8.8s-8.8-3.8-8.8-8.8c0-5.3 3.6-9.2 8.8-9.2Z" fill="#9f1239" stroke="#fda4af" stroke-width="1.3"/><path d="M14 9.6c-2.6 1.1-4.3 3.5-4.3 6.2 0 2.5 1.8 4.4 4.3 4.4" stroke="#fbbf24" stroke-width="1.15" stroke-linecap="round" opacity="0.85"/><circle cx="14.5" cy="13.2" r="1.15" fill="#fecdd3"/><circle cx="17.2" cy="15.1" r="1.05" fill="#fbbf24"/><circle cx="15.2" cy="17.6" r="1.15" fill="#fecdd3"/><circle cx="12.5" cy="15.5" r="0.95" fill="#fda4af"/></svg>`,
+        watermelon: `<svg viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 16.8A11.5 11.5 0 0 0 23.5 16.8L14 7.3 4.5 16.8Z" fill="#be123c"/><path d="M3.2 17.5A12.8 12.8 0 0 0 24.8 17.5" stroke="#15803d" stroke-width="2.6" stroke-linecap="round"/><path d="M4.6 16.5A11.2 11.2 0 0 0 23.4 16.5" stroke="#fef2f2" stroke-width="1.1" stroke-linecap="round" opacity="0.9"/><ellipse cx="11.4" cy="14.2" rx="0.7" ry="1.1" transform="rotate(-18 11.4 14.2)" fill="#1c1917"/><ellipse cx="14" cy="12.5" rx="0.7" ry="1.1" fill="#1c1917"/><ellipse cx="16.6" cy="14.2" rx="0.7" ry="1.1" transform="rotate(18 16.6 14.2)" fill="#1c1917"/><ellipse cx="14" cy="16.1" rx="0.65" ry="1" fill="#1c1917"/></svg>`,
+        sabzeh: `<svg viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 22.5h13l-1.4-4.2H8.9l-1.4 4.2Z" fill="#0f766e" stroke="#99f6e4" stroke-width="1.1" stroke-linejoin="round"/><path d="M10.5 18.2C9.5 13.5 8 10 6.5 7.5M12.7 18.2C12.3 12.8 11.8 8.8 11.2 5.2M14.8 18.2c.2-5.4.9-9.5 1.9-12.7M17 18.2c1-4.4 2.4-7.8 4.2-10.2" stroke="#4ade80" stroke-width="1.55" stroke-linecap="round"/><path d="M8.7 15.6c3.2 1 7.4 1 10.6 0" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/><circle cx="14" cy="16.3" r="1.4" fill="#fbbf24"/></svg>`,
+        blossom: `<svg viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg"><g transform="translate(14 14)"><path d="M0-2.5C-2.4-6.2-1.8-10 0-10.5c1.8.5 2.4 4.3 0 8Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="0.9"/><path d="M0-2.5C-2.4-6.2-1.8-10 0-10.5c1.8.5 2.4 4.3 0 8Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="0.9" transform="rotate(72)"/><path d="M0-2.5C-2.4-6.2-1.8-10 0-10.5c1.8.5 2.4 4.3 0 8Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="0.9" transform="rotate(144)"/><path d="M0-2.5C-2.4-6.2-1.8-10 0-10.5c1.8.5 2.4 4.3 0 8Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="0.9" transform="rotate(216)"/><path d="M0-2.5C-2.4-6.2-1.8-10 0-10.5c1.8.5 2.4 4.3 0 8Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="0.9" transform="rotate(288)"/><circle cx="0" cy="0" r="2.3" fill="#fbbf24"/></g></svg>`,
+        pine: `<svg viewBox="0 0 28 28" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 4.5 9.2 11h2.4L7.4 17h3.2L6.5 22h15l-4.1-5h3.2l-4.2-6h2.4L14 4.5Z" fill="#166534" stroke="#86efac" stroke-width="1.2" stroke-linejoin="round"/><path d="M14 22v2.8" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/><circle cx="14" cy="4" r="1.6" fill="#fbbf24"/></svg>`,
+        snowflake: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke="#e0f2fe" stroke-width="1.45" stroke-linecap="round"><path d="M14 4v20M5.3 9l17.4 10M22.7 9 5.3 19"/><path d="M11.8 6.4 14 8.4l2.2-2M11.8 21.6 14 19.6l2.2 2"/></g><circle cx="14" cy="14" r="2" fill="#fbbf24"/></svg>`,
+        heartLine: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 22.8s-8-4.9-8-10.6C6 8.8 8.5 6.5 11.2 6.5c1.6 0 2.8.9 2.8 2.1 0-1.2 1.2-2.1 2.8-2.1 2.7 0 5.2 2.3 5.2 5.7 0 5.7-8 10.6-8 10.6Z" fill="rgba(251,113,133,0.28)" stroke="#fecdd3" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+        roseStem: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="14" cy="10.2" r="4.8" fill="rgba(225,29,72,0.35)" stroke="#fda4af" stroke-width="1.4"/><path d="M12.2 10.2c0-1.3 1.2-2.2 2.3-1.7 1 .4 1.2 1.9.1 2.6-1 .6-2.8.1-3-1.4" stroke="#fef2f2" stroke-width="1.2" stroke-linecap="round"/><path d="M14 15v8.5M14 19c-2.6-.2-4.3-1.4-4.8-3.1 2-.2 3.8.7 4.8 3.1Z" stroke="#86efac" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        // Particle micro-SVGs
+        pSeed: `<svg viewBox="0 0 14 14" width="11" height="11"><path d="M7 1.5C9.4 4.2 10.5 6.8 10.5 8.8a3.5 3.5 0 1 1-7 0C3.5 6.8 4.6 4.2 7 1.5Z" fill="currentColor"/></svg>`,
+        pStar8: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 1l1.7 4.2L14 3.5l-1.7 4.3L16 9.5l-4.2 1.7L13.5 15 9.2 13.3 8 16l-1.2-2.7L2.5 15l1.7-3.8L0 9.5l3.7-1.7L2 3.5l4.3 1.7L8 1Z" fill="currentColor"/></svg>`,
+        pPetal: `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2c3.2 1.6 5.2 4.6 4.2 7.8-.9 2.7-3.4 4.2-4.2 4.2s-3.3-1.5-4.2-4.2C2.8 6.6 4.8 3.6 8 2Z" fill="currentColor" opacity="0.85"/></svg>`,
+        pLeaf: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 13C3 6.5 7.5 3 13 3c0 5.5-3.5 10-10 10Z" fill="#10b981" opacity="0.72"/></svg>`,
+        pSnow: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.8l11.2 6.4M13.6 4.8 2.4 11.2"/></svg>`,
+        pHeart: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 13.4S2.5 9.9 2.5 6.1C2.5 4 4.1 2.5 5.9 2.5c1.1 0 2.1.6 2.1 1.5 0-.9 1-1.5 2.1-1.5 1.8 0 3.4 1.5 3.4 3.6 0 3.8-5.5 7.3-5.5 7.3Z"/></svg>`,
+        // Subtle luxury header corner watermarks
+        yaldaOrnament: `<svg viewBox="0 0 180 120" width="180" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 98c24-28 52-42 94-44" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M74 26l4-7 4.5 5 4.5-5 4 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="82.5" cy="52" r="24" stroke="currentColor" stroke-width="1.6"/><circle cx="76" cy="48" r="2.2" fill="currentColor"/><circle cx="84" cy="44" r="2" fill="currentColor"/><circle cx="89" cy="53" r="2.2" fill="currentColor"/><circle cx="80" cy="58" r="2" fill="currentColor"/><path d="M116 86A28 28 0 0 0 166 86L141 61 116 86Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M112 89A32 32 0 0 0 170 89" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="136" cy="79" r="1.5" fill="currentColor"/><circle cx="144" cy="75" r="1.5" fill="currentColor"/><circle cx="148" cy="82" r="1.5" fill="currentColor"/></svg>`,
+        nowruzOrnament: `<svg viewBox="0 0 180 120" width="180" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M22 100c34-34 78-54 134-60" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><g transform="translate(82 54)"><circle cx="0" cy="-10" r="6" stroke="currentColor" stroke-width="1.3"/><circle cx="9.5" cy="-3" r="6" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/><circle cx="-6" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/><circle cx="-9.5" cy="-3" r="6" stroke="currentColor" stroke-width="1.3"/><circle cx="0" cy="0" r="3" fill="currentColor"/></g><g transform="translate(132 38) scale(0.75)"><circle cx="0" cy="-10" r="6" stroke="currentColor" stroke-width="1.4"/><circle cx="9.5" cy="-3" r="6" stroke="currentColor" stroke-width="1.4"/><circle cx="6" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><circle cx="-6" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><circle cx="-9.5" cy="-3" r="6" stroke="currentColor" stroke-width="1.4"/><circle cx="0" cy="0" r="3" fill="currentColor"/></g><path d="M36 96c-3-16-8-28-14-36M44 96c-1-18-3-32-6-42M52 96c1-17 4-30 9-39M60 96c4-14 9-24 15-31" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M32 82c11 4 22 4 33 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+        christmasOrnament: `<svg viewBox="0 0 180 120" width="180" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M128 18v72M97 36l62 36M159 36 97 72" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="128" cy="54" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M62 28 44 54h10L38 78h13L36 98h52L73 78h13L70 54h10L62 28Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+        valentineOrnament: `<svg viewBox="0 0 180 120" width="180" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M116 94S74 68 74 39c0-15 11-26 24-26 9 0 15 5 18 11 3-6 9-11 18-11 13 0 24 11 24 26 0 29-42 55-42 55Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M52 96S32 83 32 69c0-7 5-12 11-12 4 0 7 2 9 5 2-3 5-5 9-5 6 0 11 5 11 12 0 14-20 27-20 27Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+      };
+
       const presets = {
         yalda: {
-          icon: "🍉",
-          defaultText: "یلداتون مبارک! بلندترین شب سال با عطر قهوه و شیرینی‌های تازه شوگاریستا",
-          glyphs: ["✦", "✧", "❖", "✦"],
-          count: 10,
-        },
-        christmas: {
-          icon: "🎄",
-          defaultText: "کریسمس و سال نو میلادی مبارک! لحظه‌های گرم زمستانی در کافه شوگاریستا",
-          glyphs: ["❄", "❅", "✦"],
-          count: 12,
-        },
-        valentine: {
-          icon: "💝",
-          defaultText: "روز عشق مبارک! طعم شیرین لحظه‌های دونفره در کافه شوگاریستا",
-          glyphs: ["♡", "♥", "✦"],
+          crestLabel: "ویژه شب یلدا",
+          defaultText: "یلداتون مبارک؛ بلندترین شب سال با عطر قهوه و شیرینی‌های تازه شوگاریستا",
+          primarySvg: SVG.pomegranate,
+          secondarySvg: SVG.watermelon,
+          ornamentSvg: SVG.yaldaOrnament,
+          particleSvgs: [SVG.pSeed, SVG.pStar8],
           count: 10,
         },
         nowruz: {
-          icon: "🌸",
-          defaultText: "نوروزتان پیروز! سالی سرشار از عطر بهار، لبخند و قهوه‌های ناب در شوگاریستا",
-          glyphs: ["✿", "❀", "🌸"],
+          crestLabel: "ویژه بهار و نوروز",
+          defaultText: "نوروزتان پیروز؛ سالی سرشار از طراوت بهار، لبخند و قهوه‌های ناب در شوگاریستا",
+          primarySvg: SVG.sabzeh,
+          secondarySvg: SVG.blossom,
+          ornamentSvg: SVG.nowruzOrnament,
+          particleSvgs: [SVG.pPetal, SVG.pLeaf],
+          count: 11,
+        },
+        christmas: {
+          crestLabel: "ویژه کریسمس و سال نو",
+          defaultText: "کریسمس و سال نو میلادی مبارک؛ لحظه‌های گرم زمستانی در کافه شوگاریستا",
+          primarySvg: SVG.pine,
+          secondarySvg: SVG.snowflake,
+          ornamentSvg: SVG.christmasOrnament,
+          particleSvgs: [SVG.pSnow],
+          count: 12,
+        },
+        valentine: {
+          crestLabel: "ویژه روز عشق",
+          defaultText: "روز عشق مبارک؛ طعم شیرین لحظه‌های دونفره در کافه شوگاریستا",
+          primarySvg: SVG.heartLine,
+          secondarySvg: SVG.roseStem,
+          ornamentSvg: SVG.valentineOrnament,
+          particleSvgs: [SVG.pHeart],
           count: 10,
         },
       };
@@ -423,14 +462,20 @@ document.addEventListener("alpine:init", () => {
       if (!preset) {
         this.seasonalThemeKey = "default";
         this.seasonalRibbonText = "";
-        this.seasonalRibbonIcon = "";
+        this.seasonalCrestLabel = "";
+        this.seasonalPrimarySvg = "";
+        this.seasonalSecondarySvg = "";
+        this.seasonalOrnamentSvg = "";
         this.seasonalParticles = [];
         delete document.documentElement.dataset.seasonalTheme;
         return;
       }
 
       this.seasonalThemeKey = key;
-      this.seasonalRibbonIcon = preset.icon;
+      this.seasonalCrestLabel = preset.crestLabel;
+      this.seasonalPrimarySvg = preset.primarySvg;
+      this.seasonalSecondarySvg = preset.secondarySvg;
+      this.seasonalOrnamentSvg = preset.ornamentSvg;
       this.seasonalRibbonText = (this.settings.seasonalThemeBannerText || "").trim() || preset.defaultText;
       this.seasonalParticlesEnabled = this.settings.seasonalThemeParticlesEnabled !== false;
       document.documentElement.dataset.seasonalTheme = key;
@@ -440,19 +485,18 @@ document.addEventListener("alpine:init", () => {
         return;
       }
 
-      // Deterministic lightweight CSS-only particles (zero JS animation frame cost)
+      // Deterministic lightweight CSS-only vector particles (zero JS animation frame cost)
       this.seasonalParticles = Array.from({ length: preset.count }, (_, idx) => {
         const left = ((idx * 17 + 7) % 92) + 4;
         const delay = ((idx * 1.35) % 9).toFixed(2);
         const duration = (11 + (idx % 5) * 2.4).toFixed(1);
-        const size = 11 + (idx % 4) * 3;
         const opacity = (0.28 + (idx % 3) * 0.12).toFixed(2);
         const sway = (idx % 2 === 0 ? 1 : -1) * (14 + (idx % 4) * 7);
         const top = 6 + ((idx * 13) % 34);
         return {
           id: `${key}-${idx}`,
-          glyph: preset.glyphs[idx % preset.glyphs.length],
-          style: `left:${left}%;--sp-top:${top}%;font-size:${size}px;--sp-opacity:${opacity};--sp-sway:${sway}px;animation-delay:${delay}s;animation-duration:${duration}s;`,
+          svg: preset.particleSvgs[idx % preset.particleSvgs.length],
+          style: `left:${left}%;--sp-top:${top}%;--sp-opacity:${opacity};--sp-sway:${sway}px;animation-delay:${delay}s;animation-duration:${duration}s;`,
         };
       });
     },

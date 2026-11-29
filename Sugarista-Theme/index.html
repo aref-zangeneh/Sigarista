@@ -49,7 +49,7 @@
       <span
         class="seasonal-particle"
         :style="p.style"
-        x-text="p.glyph"
+        x-html="p.svg"
       ></span>
     </template>
   </div>
@@ -60,13 +60,30 @@
       x-cloak
       role="status"
     >
-      <span class="seasonal-ribbon-icon" aria-hidden="true" x-text="seasonalRibbonIcon"></span>
-      <span x-text="seasonalRibbonText"></span>
+      <span class="seasonal-ribbon-badge" aria-hidden="true" x-html="seasonalPrimarySvg"></span>
+      <span class="seasonal-ribbon-copy" x-text="seasonalRibbonText"></span>
+      <span class="seasonal-ribbon-badge" aria-hidden="true" x-html="seasonalSecondarySvg"></span>
     </div>
     <header class="menu-page-header">
+      <div
+        class="seasonal-header-ornament"
+        x-show="seasonalThemeKey && seasonalThemeKey !== 'default' && seasonalOrnamentSvg"
+        x-cloak
+        aria-hidden="true"
+        x-html="seasonalOrnamentSvg"
+      ></div>
       <div class="container">
         <div class="menu-page-header-inner">
           <div class="menu-page-brand">
+            <div
+              class="seasonal-brand-crest"
+              x-show="seasonalThemeKey && seasonalThemeKey !== 'default' && seasonalCrestLabel"
+              x-cloak
+            >
+              <span class="seasonal-crest-emblem" aria-hidden="true" x-html="seasonalPrimarySvg"></span>
+              <span class="seasonal-crest-label" x-text="seasonalCrestLabel"></span>
+              <span class="seasonal-crest-emblem" aria-hidden="true" x-html="seasonalSecondarySvg"></span>
+            </div>
             <p class="menu-page-eyebrow" x-show="settings.eyebrow" x-text="settings.eyebrow"></p>
             <h1 class="menu-page-title" x-text="settings.brandTitle"></h1>
             <p class="menu-page-subtitle" x-show="settings.brandSubtitle" x-text="settings.brandSubtitle"></p>

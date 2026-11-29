@@ -4,8 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>همکاری و معرفی محصول تأمین‌کنندگان | کافه شوگاریستا</title>
-  <link rel="stylesheet" href="../assets/vendor/vazirmatn/Vazirmatn-font-face.css" />
   <style>
+    @font-face {
+      font-family: 'YekanBakh';
+      src: url('/assets/fonts/YekanBakh-Regular.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
     :root {
       --bg: #faf8f5;
       --surface: #ffffff;
@@ -23,7 +29,7 @@
 
     body {
       margin: 0;
-      font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      font-family: 'YekanBakh', 'Vazirmatn', system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.7;
@@ -400,7 +406,7 @@
     </div>
   </div>
 
-  <script src="../assets/js/config.js"></script>
+  <script src="/assets/js/config.js"></script>
   <script>
     (function () {
       const form = document.getElementById('pitchForm');

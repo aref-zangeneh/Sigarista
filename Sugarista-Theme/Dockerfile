@@ -4,3 +4,4 @@ COPY index.html /usr/share/nginx/html/
 COPY robots.txt /usr/share/nginx/html/
 COPY assets /usr/share/nginx/html/assets
 COPY affiliate /usr/share/nginx/html/affiliate
+COPY supplier-apply /usr/share/nginx/html/supplier-apply

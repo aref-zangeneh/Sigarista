@@ -21,7 +21,8 @@ logs/
 *.log
 .pos-receipts/
 scripts/pos-print.env
-backups/
+/backups/
+!Sugarista/src/Sugarista.Infrastructure/Backups/
 
 .idea/
 .vs/

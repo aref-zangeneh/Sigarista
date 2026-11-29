@@ -445,8 +445,29 @@
           websiteTrap: String(fd.get('websiteTrap') || '').trim() || null,
         };
 
-        if (!payload.companyOrBrandName || !payload.contactName || !payload.phoneNumber || !payload.productTitle || payload.productPresentation.length < 10) {
-          showError('لطفاً تمام فیلدهای ستاره‌دار را تکمیل کرده و توضیح مختصری درباره محصول بنویسید.');
+        if (!payload.companyOrBrandName) {
+          showError('لطفاً نام برند، شرکت یا فروشگاه را وارد کنید.');
+          document.getElementById('companyOrBrandName')?.focus();
+          return;
+        }
+        if (!payload.contactName) {
+          showError('لطفاً نام و نام خانوادگی رابط را وارد کنید.');
+          document.getElementById('contactName')?.focus();
+          return;
+        }
+        if (!payload.phoneNumber) {
+          showError('لطفاً شماره تماس اصلی را وارد کنید.');
+          document.getElementById('phoneNumber')?.focus();
+          return;
+        }
+        if (!payload.productTitle) {
+          showError('لطفاً عنوان محصول یا محصولات را وارد کنید.');
+          document.getElementById('productTitle')?.focus();
+          return;
+        }
+        if (!payload.productPresentation) {
+          showError('لطفاً توضیحات محصول را وارد کنید.');
+          document.getElementById('productPresentation')?.focus();
           return;
         }
 

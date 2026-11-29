@@ -50,8 +50,8 @@ public sealed class SupplierProposalsController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(req.ProductTitle))
             return BadRequest(new { message = "عنوان محصول یا محصولات پیشنهادی الزامی است." });
-        if (string.IsNullOrWhiteSpace(req.ProductPresentation) || req.ProductPresentation.Trim().Length < 10)
-            return BadRequest(new { message = "لطفاً توضیحات کوتاهی درباره محصول، کیفیت و شرایط همکاری بنویسید." });
+        if (string.IsNullOrWhiteSpace(req.ProductPresentation))
+            return BadRequest(new { message = "لطفاً توضیحات محصول را وارد کنید." });
 
         var trackingCode = await GenerateTrackingCodeAsync(ct);
 

@@ -6132,6 +6132,36 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("SeasonalThemeBannerText")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasDefaultValue("");
+
+                    b.Property<bool>("SeasonalThemeEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset?>("SeasonalThemeEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SeasonalThemeKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("default");
+
+                    b.Property<bool>("SeasonalThemeParticlesEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTimeOffset?>("SeasonalThemeStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("StampCardEnabled")
                         .HasColumnType("boolean");
 

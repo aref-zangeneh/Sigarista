@@ -418,4 +418,22 @@ public class SiteSettings : BaseAuditableEntity
 
     /// <summary>Gemini model id used for draft content generation (e.g. "gemini-2.5-flash").</summary>
     public string GeminiModel { get; set; } = "gemini-2.5-flash";
+
+    /// <summary>Selected seasonal/occasion customer menu theme: "default", "yalda", "christmas", "valentine", "nowruz".</summary>
+    public string SeasonalThemeKey { get; set; } = "default";
+
+    /// <summary>Master switch for the seasonal customer menu theme.</summary>
+    public bool SeasonalThemeEnabled { get; set; }
+
+    /// <summary>Optional schedule start (UTC) for activating the seasonal menu theme.</summary>
+    public DateTimeOffset? SeasonalThemeStartsAt { get; set; }
+
+    /// <summary>Optional schedule end (UTC); once passed, the menu automatically reverts to default.</summary>
+    public DateTimeOffset? SeasonalThemeEndsAt { get; set; }
+
+    /// <summary>Optional custom Persian ribbon greeting displayed at the top of the seasonal menu.</summary>
+    public string SeasonalThemeBannerText { get; set; } = string.Empty;
+
+    /// <summary>Whether subtle CSS-only ambient particles (snow/petals/sparkles) are shown for the seasonal theme.</summary>
+    public bool SeasonalThemeParticlesEnabled { get; set; } = true;
 }

@@ -292,6 +292,11 @@ document.addEventListener("alpine:init", () => {
     },
     // --- theme (light/dark by café time, manual override persisted) ---
     themePref: null,
+    seasonalThemeKey: "default",
+    seasonalRibbonText: "",
+    seasonalRibbonIcon: "",
+    seasonalParticlesEnabled: true,
+    seasonalParticles: [],
     themeTimer: null,
     themeIsDark: false,
     // --- search box typewriter placeholder ---
@@ -354,6 +359,7 @@ document.addEventListener("alpine:init", () => {
         this.syncMenuTooltips();
         this.applyPageMetadata();
         this.setupTheme();
+        this.applySeasonalTheme();
         this.initSearchTypewriter();
         await this.loadSplitOrderFromRoute();
         this.flashSale = menuData.flashSale || null;
@@ -382,6 +388,73 @@ document.addEventListener("alpine:init", () => {
 
       this.applyTheme();
       this.startThemeClock();
+    },
+    applySeasonalTheme() {
+      const presets = {
+        yalda: {
+          icon: "🍉",
+          defaultText: "یلداتون مبارک! بلندترین شب سال با عطر قهوه و شیرینی‌های تازه شوگاریستا",
+          glyphs: ["✦", "✧", "❖", "✦"],
+          count: 10,
+        },
+        christmas: {
+          icon: "🎄",
+          defaultText: "کریسمس و سال نو میلادی مبارک! لحظه‌های گرم زمستانی در کافه شوگاریستا",
+          glyphs: ["❄", "❅", "✦"],
+          count: 12,
+        },
+        valentine: {
+          icon: "💝",
+          defaultText: "روز عشق مبارک! طعم شیرین لحظه‌های دونفره در کافه شوگاریستا",
+          glyphs: ["♡", "♥", "✦"],
+          count: 10,
+        },
+        nowruz: {
+          icon: "🌸",
+          defaultText: "نوروزتان پیروز! سالی سرشار از عطر بهار، لبخند و قهوه‌های ناب در شوگاریستا",
+          glyphs: ["✿", "❀", "🌸"],
+          count: 10,
+        },
+      };
+
+      const key = String(this.settings.activeSeasonalThemeKey || "default").toLowerCase();
+      const preset = presets[key];
+
+      if (!preset) {
+        this.seasonalThemeKey = "default";
+        this.seasonalRibbonText = "";
+        this.seasonalRibbonIcon = "";
+        this.seasonalParticles = [];
+        delete document.documentElement.dataset.seasonalTheme;
+        return;
+      }
+
+      this.seasonalThemeKey = key;
+      this.seasonalRibbonIcon = preset.icon;
+      this.seasonalRibbonText = (this.settings.seasonalThemeBannerText || "").trim() || preset.defaultText;
+      this.seasonalParticlesEnabled = this.settings.seasonalThemeParticlesEnabled !== false;
+      document.documentElement.dataset.seasonalTheme = key;
+
+      if (!this.seasonalParticlesEnabled) {
+        this.seasonalParticles = [];
+        return;
+      }
+
+      // Deterministic lightweight CSS-only particles (zero JS animation frame cost)
+      this.seasonalParticles = Array.from({ length: preset.count }, (_, idx) => {
+        const left = ((idx * 17 + 7) % 92) + 4;
+        const delay = ((idx * 1.35) % 9).toFixed(2);
+        const duration = (11 + (idx % 5) * 2.4).toFixed(1);
+        const size = 11 + (idx % 4) * 3;
+        const opacity = (0.28 + (idx % 3) * 0.12).toFixed(2);
+        const sway = (idx % 2 === 0 ? 1 : -1) * (14 + (idx % 4) * 7);
+        const top = 6 + ((idx * 13) % 34);
+        return {
+          id: `${key}-${idx}`,
+          glyph: preset.glyphs[idx % preset.glyphs.length],
+          style: `left:${left}%;--sp-top:${top}%;font-size:${size}px;--sp-opacity:${opacity};--sp-sway:${sway}px;animation-delay:${delay}s;animation-duration:${duration}s;`,
+        };
+      });
     },
     loadThemePref() {
       try {

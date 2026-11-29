@@ -71,5 +71,9 @@ public class SiteSettingsConfiguration : IEntityTypeConfiguration<SiteSettings>
         builder.Property(settings => settings.BlogSettingsJson).HasMaxLength(16000);
         builder.Property(settings => settings.GeminiApiKey).HasMaxLength(256).HasDefaultValue(string.Empty).IsRequired();
         builder.Property(settings => settings.GeminiModel).HasMaxLength(80).HasDefaultValue("gemini-2.5-flash").IsRequired();
+        builder.Property(settings => settings.SeasonalThemeKey).HasMaxLength(32).HasDefaultValue("default").IsRequired();
+        builder.Property(settings => settings.SeasonalThemeEnabled).HasDefaultValue(false).IsRequired();
+        builder.Property(settings => settings.SeasonalThemeBannerText).HasMaxLength(240).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(settings => settings.SeasonalThemeParticlesEnabled).HasDefaultValue(true).IsRequired();
     }
 }

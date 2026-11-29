@@ -4,6 +4,7 @@ import { settingsSections } from '../constants/adminForms'
 import { ReceiptLayoutPanel } from '../components/ReceiptLayoutPanel'
 import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
+import { SeasonalThemePanel } from '../components/SeasonalThemePanel.jsx'
 import { uploadImage, validateImageFile } from '../utils/imageUpload'
 import {
   ALERT_SOUND_INTERVAL_PRESETS,
@@ -2096,6 +2097,13 @@ export function SiteSettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* ---------- تم‌های مناسبتی منوی مشتری (یلدا، کریسمس، ولنتاین، نوروز) ---------- */}
+      <SeasonalThemePanel
+        session={session}
+        apiRequest={apiRequest}
+        getReadableError={getReadableError}
+      />
 
       {/* ---------- کارت‌های بانکی ادمین (کارت به کارت POS) ---------- */}
       <AdminBankCardsPanel

@@ -138,6 +138,14 @@ public record SiteSettingsDto
     public bool OrderAlertSoundEnabled { get; init; } = true;
     public int OrderAlertSoundIntervalSeconds { get; init; } = 10;
     public bool IsBlogEnabled { get; init; } = true;
+    public string SeasonalThemeKey { get; init; } = "default";
+    public bool SeasonalThemeEnabled { get; init; }
+    public DateTimeOffset? SeasonalThemeStartsAt { get; init; }
+    public DateTimeOffset? SeasonalThemeEndsAt { get; init; }
+    public string SeasonalThemeBannerText { get; init; } = string.Empty;
+    public bool SeasonalThemeParticlesEnabled { get; init; } = true;
+    /// <summary>Server-evaluated effective theme key ("default" when disabled or outside scheduled window).</summary>
+    public string ActiveSeasonalThemeKey { get; init; } = "default";
     public ResolvedReceiptLayout? ReceiptLayout { get; init; }
     public IReadOnlyDictionary<string, string> MenuTooltips { get; init; } = new Dictionary<string, string>();
 }
@@ -279,7 +287,13 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
                 AbandonedCartEmailTemplate = settings.AbandonedCartEmailTemplate,
                 OrderAlertSoundEnabled = settings.OrderAlertSoundEnabled,
                 OrderAlertSoundIntervalSeconds = settings.OrderAlertSoundIntervalSeconds,
-                IsBlogEnabled = settings.IsBlogEnabled
+                IsBlogEnabled = settings.IsBlogEnabled,
+                SeasonalThemeKey = settings.SeasonalThemeKey,
+                SeasonalThemeEnabled = settings.SeasonalThemeEnabled,
+                SeasonalThemeStartsAt = settings.SeasonalThemeStartsAt,
+                SeasonalThemeEndsAt = settings.SeasonalThemeEndsAt,
+                SeasonalThemeBannerText = settings.SeasonalThemeBannerText,
+                SeasonalThemeParticlesEnabled = settings.SeasonalThemeParticlesEnabled
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -287,6 +301,17 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
         {
             throw new InvalidOperationException("Site settings were not found.");
         }
+
+        var nowUtc = DateTimeOffset.UtcNow;
+        var isSeasonalActive =
+            settings.SeasonalThemeEnabled &&
+            !string.IsNullOrWhiteSpace(settings.SeasonalThemeKey) &&
+            !string.Equals(settings.SeasonalThemeKey, "default", StringComparison.OrdinalIgnoreCase) &&
+            (!settings.SeasonalThemeStartsAt.HasValue || nowUtc >= settings.SeasonalThemeStartsAt.Value) &&
+            (!settings.SeasonalThemeEndsAt.HasValue || nowUtc <= settings.SeasonalThemeEndsAt.Value);
+        var activeSeasonalKey = isSeasonalActive
+            ? settings.SeasonalThemeKey.Trim().ToLowerInvariant()
+            : "default";
 
         var menuTooltips = await _dbContext.AdminTooltips
             .AsNoTracking()
@@ -305,6 +330,7 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
 
         return settings with
         {
+            ActiveSeasonalThemeKey = activeSeasonalKey,
             IsOnlineOrderingAvailable = PaymentAvailability.IsOnlinePaymentConfigured(_paymentOptions),
             ReceiptLayout = ReceiptLayoutJsonParser.Parse(receiptLayoutJson),
             MenuTooltips = menuTooltips

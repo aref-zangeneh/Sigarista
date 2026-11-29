@@ -35,10 +35,34 @@
   <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="preload" href="assets/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/seasonal-themes.css">
 </head>
 <body x-data="cafeMenu()" x-init="init()" :class="{ 'has-cart': !salesClosed && cartCount > 0, 'has-notes': notesCount > 0 }">
   <a class="skip-link" href="#menu">رفتن به منو</a>
+  <div
+    class="seasonal-ambient-layer"
+    x-show="seasonalThemeKey && seasonalThemeKey !== 'default' && seasonalParticlesEnabled"
+    x-cloak
+    aria-hidden="true"
+  >
+    <template x-for="p in seasonalParticles" :key="p.id">
+      <span
+        class="seasonal-particle"
+        :style="p.style"
+        x-text="p.glyph"
+      ></span>
+    </template>
+  </div>
   <div class="page-shell">
+    <div
+      class="seasonal-ribbon"
+      x-show="seasonalThemeKey && seasonalThemeKey !== 'default' && seasonalRibbonText"
+      x-cloak
+      role="status"
+    >
+      <span class="seasonal-ribbon-icon" aria-hidden="true" x-text="seasonalRibbonIcon"></span>
+      <span x-text="seasonalRibbonText"></span>
+    </div>
     <header class="menu-page-header">
       <div class="container">
         <div class="menu-page-header-inner">

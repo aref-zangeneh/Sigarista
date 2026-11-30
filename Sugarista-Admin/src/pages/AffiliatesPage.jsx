@@ -545,14 +545,14 @@ export function AffiliatesPage() {
                       <td>
                         <div><strong>{aff.tierName}</strong> ({toPersianNumber(aff.effectiveCommissionPercentage)}٪)</div>
                         {aff.customCommissionRate != null ? (
-                          <small style={{ color: '#4f46e5', fontWeight: 700 }}>نرخ VIP ثابت: {toPersianNumber(aff.customCommissionRate)}٪</small>
+                          <small style={{ color: 'var(--info-ink)', fontWeight: 700 }}>نرخ VIP ثابت: {toPersianNumber(aff.customCommissionRate)}٪</small>
                         ) : null}
                       </td>
                       <td style={{ fontSize: '0.78rem' }}>
                         <div>{toPersianNumber(aff.totalClicks)} کلیک • {toPersianNumber(aff.ordersCount)} سفارش</div>
                         <div style={{ color: 'var(--muted)' }}>فروش: {toPersianNumber(aff.approvedSales)} ت</div>
                       </td>
-                      <td style={{ fontWeight: 700, color: '#059669', whiteSpace: 'nowrap' }}>
+                      <td style={{ fontWeight: 700, color: 'var(--ok)', whiteSpace: 'nowrap' }}>
                         {toPersianNumber(aff.cashBalance)} ت
                         <div style={{ fontSize: '0.74rem', color: 'var(--muted)', fontWeight: 400 }}>معلق: {toPersianNumber(aff.pendingCommission)} ت</div>
                       </td>
@@ -952,7 +952,7 @@ export function AffiliatesPage() {
                   if (url) setPayoutReceiptUrl(url)
                 }}
               />
-              {payoutReceiptUrl && <small style={{ color: '#059669' }}>فیش آپلود شد: {payoutReceiptUrl}</small>}
+              {payoutReceiptUrl && <small style={{ color: 'var(--ok)' }}>فیش آپلود شد: {payoutReceiptUrl}</small>}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button type="button" className="ghost-button" onClick={() => setPayoutModal(null)}>انصراف</button>

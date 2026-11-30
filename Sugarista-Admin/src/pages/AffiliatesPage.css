@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: 1.05rem;
   min-width: 0;
+  color: var(--text);
 }
 
 .aff-admin-head {
@@ -17,12 +18,13 @@
   margin: 0;
   font-size: 1.32rem;
   font-weight: 700;
+  color: var(--heading);
 }
 
 .aff-admin-head p {
   margin: 0.2rem 0 0;
   font-size: 0.84rem;
-  color: var(--muted, #64748b);
+  color: var(--muted);
 }
 
 .aff-admin-kpis {
@@ -40,58 +42,74 @@
 }
 
 .aff-admin-kpi {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, #e2e8f0);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 0.95rem 1.05rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  box-shadow: var(--card-shadow);
 }
 
 .aff-admin-kpi span {
   font-size: 0.79rem;
-  color: var(--muted, #64748b);
+  color: var(--muted);
 }
 
 .aff-admin-kpi strong {
   font-size: 1.28rem;
   font-weight: 800;
+  color: var(--heading);
 }
 
 .aff-admin-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  border-bottom: 1px solid var(--border, #e2e8f0);
+  border-bottom: 1px solid var(--border);
   padding-bottom: 0.6rem;
 }
 
 .aff-admin-tab {
   border: 1px solid transparent;
   background: transparent;
-  color: var(--muted, #64748b);
+  color: var(--muted);
   padding: 0.46rem 0.9rem;
   border-radius: 10px;
   font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.aff-admin-tab--active {
-  background: var(--accent, #6366f1);
-  color: #fff;
+.aff-admin-tab:hover {
+  background: var(--tint);
+  color: var(--heading);
+}
+
+.aff-admin-tab--active,
+.aff-admin-tab--active:hover {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
 }
 
 .aff-admin-panel {
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, #e2e8f0);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+
+.aff-admin-panel h2,
+.aff-admin-panel h3 {
+  color: var(--heading);
 }
 
 .aff-admin-filters {
@@ -106,10 +124,14 @@
   min-height: 38px;
   padding: 0.4rem 0.7rem;
   border-radius: 9px;
-  border: 1px solid var(--border, #cbd5e1);
-  background: var(--surface, #fff);
-  color: var(--text, #0f172a);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.85rem;
+}
+
+.aff-admin-filters input::placeholder {
+  color: var(--muted);
 }
 
 .aff-admin-table-wrap {
@@ -121,21 +143,31 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.84rem;
+  color: var(--text);
 }
 
 .aff-admin-table th {
   text-align: right;
   font-size: 0.77rem;
-  color: var(--muted, #64748b);
+  color: var(--muted);
   padding: 0.6rem 0.55rem;
-  border-bottom: 1px solid var(--border, #e2e8f0);
+  border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .aff-admin-table td {
   padding: 0.68rem 0.55rem;
-  border-bottom: 1px solid var(--border, #f1f5f9);
+  border-bottom: 1px solid var(--border-soft, var(--border));
   vertical-align: middle;
+  color: var(--text);
+}
+
+.aff-admin-table td strong {
+  color: var(--heading);
+}
+
+.aff-admin-table tbody tr:hover td {
+  background: var(--tint);
 }
 
 .aff-status-chip {
@@ -147,32 +179,38 @@
   white-space: nowrap;
 }
 
-.aff-status-chip--active { background: rgba(16, 185, 129, 0.12); color: #059669; }
-.aff-status-chip--pending { background: rgba(245, 158, 11, 0.14); color: #b45309; }
-.aff-status-chip--suspended { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+.aff-status-chip--active { background: var(--ok-soft); color: var(--ok); }
+.aff-status-chip--pending { background: var(--warn-soft); color: var(--warn-ink); }
+.aff-status-chip--suspended { background: var(--bad-soft); color: var(--bad); }
 
 .aff-btn-xs {
   padding: 0.3rem 0.58rem;
   font-size: 0.76rem;
   border-radius: 8px;
-  border: 1px solid var(--border, #cbd5e1);
-  background: var(--surface, #fff);
-  color: var(--text, #0f172a);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.aff-btn-xs:hover {
+  background: var(--tint-strong);
+  border-color: var(--tint-border);
 }
 
 .aff-btn-xs--ok {
-  border-color: rgba(16, 185, 129, 0.35);
-  background: rgba(16, 185, 129, 0.1);
-  color: #059669;
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 .aff-btn-xs--danger {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.08);
-  color: #dc2626;
+  border-color: var(--bad-border);
+  background: var(--bad-soft);
+  color: var(--bad);
 }
 
 .aff-admin-form-grid {
@@ -182,8 +220,8 @@
   align-items: end;
   padding: 0.85rem;
   border-radius: 12px;
-  background: var(--surface-soft, #f8fafc);
-  border: 1px dashed var(--border, #cbd5e1);
+  background: var(--surface-soft);
+  border: 1px dashed var(--border);
 }
 
 .aff-admin-field {
@@ -195,6 +233,7 @@
 .aff-admin-field label {
   font-size: 0.79rem;
   font-weight: 600;
+  color: var(--heading);
 }
 
 .aff-admin-field input,
@@ -203,16 +242,22 @@
   min-height: 36px;
   padding: 0.4rem 0.65rem;
   border-radius: 9px;
-  border: 1px solid var(--border, #cbd5e1);
-  background: var(--surface, #fff);
-  color: var(--text, #0f172a);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.84rem;
+}
+
+.aff-admin-field input::placeholder,
+.aff-admin-field textarea::placeholder {
+  color: var(--muted);
 }
 
 .aff-admin-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--veil, rgba(15, 23, 42, 0.55));
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -225,13 +270,19 @@
   max-width: 520px;
   max-height: 88vh;
   overflow-y: auto;
-  background: var(--surface, #fff);
-  border: 1px solid var(--border, #e2e8f0);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 15px;
   padding: 1.15rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  box-shadow: var(--shadow);
+}
+
+.aff-admin-modal h2 {
+  color: var(--heading);
 }
 
 .aff-media-admin-grid {
@@ -241,13 +292,18 @@
 }
 
 .aff-media-admin-card {
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  background: var(--surface-soft, #fafafa);
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.aff-media-admin-card strong {
+  color: var(--heading);
 }
 
 .aff-media-admin-card img {

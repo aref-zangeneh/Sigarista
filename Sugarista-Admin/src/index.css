@@ -63,6 +63,7 @@
 
   --background: #f4f6f9;
   --surface: #ffffff;
+  --surface-soft: #f8fafc;
   --panel: #ffffff;
   --border: #e5e8ee;
   --heading: #182230;
@@ -128,6 +129,7 @@
 
   --background: #0b1120;
   --surface: #121b30;
+  --surface-soft: #17223a;
   --panel: #111a2e;
   --border: #22304a;
   --heading: #eef3fa;

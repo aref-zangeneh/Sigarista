@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { formatPhoneNumber } from '../utils/adminFormatters'
 import { useAdmin } from '../context/AdminContext'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
@@ -246,7 +247,9 @@ export function OrdersPage() {
                   </td>
                   <td>
                     {order.customerName}
-                    <div className="table-subtext ltr-text">{toPersianNumber(order.customerPhone)}</div>
+                    <div className="table-subtext ltr-text" dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+                      {formatPhoneNumber(order.customerPhone)}
+                    </div>
                   </td>
                   <td>
                     {toPersianNumber(order.totalAmount)} تومان

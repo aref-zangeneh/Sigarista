@@ -11,6 +11,25 @@ export function toPersianNumber(value) {
   return new Intl.NumberFormat('fa-IR').format(normalized)
 }
 
+const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+
+/**
+ * Formats a phone number for RTL Persian UI without stripping leading zeros
+ * or inserting thousand-separator commas.
+ */
+export function formatPhoneNumber(value) {
+  if (value === null || value === undefined) return '—'
+  const raw = String(value).trim()
+  if (!raw || raw.toUpperCase() === 'POS') return '—'
+  let ascii = toEnglishDigits(raw).replace(/[\s-]+/g, '')
+  if (/^\+?989\d{9}$/.test(ascii)) {
+    ascii = '0' + ascii.replace(/^\+?98/, '')
+  } else if (/^9\d{9}$/.test(ascii)) {
+    ascii = '0' + ascii
+  }
+  return ascii.replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)])
+}
+
 export function formatDuration(minutes) {
   if (!minutes) {
     return 'کمتر از ۱ دقیقه'

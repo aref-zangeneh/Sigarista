@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { formatPhoneNumber } from '../utils/adminFormatters'
 import { useAdmin } from '../context/AdminContext'
 import { formatPrice } from '../utils/posCart'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
@@ -377,7 +378,7 @@ export function CustomersPage() {
             <div>
               <h3>پرونده مشتری: {detail.persianName}</h3>
               <p>
-                {toPersianNumber(detail.phoneNumber)} — {channelLabel(detail.firstChannel)} تا {channelLabel(detail.lastChannel)}
+                <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{formatPhoneNumber(detail.phoneNumber)}</span> — {channelLabel(detail.firstChannel)} تا {channelLabel(detail.lastChannel)}
               </p>
             </div>
             <button type="button" className="ghost-button" onClick={() => setDetail(null)}>
@@ -738,7 +739,9 @@ export function CustomersPage() {
               {customers.map((customer) => (
                 <tr key={customer.id} className={customer.isActive ? '' : 'row-muted'}>
                   <td>{customer.persianName}</td>
-                  <td>{toPersianNumber(customer.phoneNumber)}</td>
+                  <td dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'right' }}>
+                    {formatPhoneNumber(customer.phoneNumber)}
+                  </td>
                   <td>
                     {channelLabel(customer.firstChannel)}
                     {customer.lastChannel !== customer.firstChannel ? ` → ${channelLabel(customer.lastChannel)}` : ''}

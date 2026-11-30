@@ -446,10 +446,19 @@ public class AdminSupplierOrderListController : ApiControllerBase
             return BadRequest(new { message = "قلم قابل تحویلی پیدا نشد." });
         }
 
+        var adjustmentsById = (request.Adjustments ?? [])
+            .GroupBy(a => a.Id)
+            .ToDictionary(g => g.Key, g => g.Last());
+
         var nowUtc = DateTime.UtcNow;
+        var nowUtcOffset = DateTimeOffset.UtcNow;
+        var tehranOffset = TimeSpan.FromHours(3.5);
         var restockedCount = 0;
+        var receivedCount = 0;
+        var notDeliveredCount = 0;
 
         Dictionary<Guid, MenuItemStock>? stocksByMenuId = null;
+        HashSet<Guid> menuIdsWithActiveLots = [];
         if (request.RestockMenuItems)
         {
             var menuIds = items
@@ -461,25 +470,126 @@ public class AdminSupplierOrderListController : ApiControllerBase
             stocksByMenuId = await _dbContext.MenuItemStocks
                 .Where(s => menuIds.Contains(s.MenuItemId))
                 .ToDictionaryAsync(s => s.MenuItemId, cancellationToken);
+
+            if (menuIds.Count > 0)
+            {
+                menuIdsWithActiveLots = (await _dbContext.MenuItemStockLots
+                        .AsNoTracking()
+                        .Where(l => menuIds.Contains(l.MenuItemId) && !l.IsDiscarded && l.RemainingQuantity > 0)
+                        .Select(l => l.MenuItemId)
+                        .Distinct()
+                        .ToListAsync(cancellationToken))
+                    .ToHashSet();
+            }
         }
+
+        var restockedSummary = new List<object>();
 
         foreach (var item in items)
         {
-            item.MarkReceived(nowUtc);
+            adjustmentsById.TryGetValue(item.Id, out var adj);
+            var orderedQty = item.Quantity;
+            var receivedQty = adj is not null
+                ? Math.Round(Math.Max(0m, adj.ReceivedQuantity), 3, MidpointRounding.AwayFromZero)
+                : orderedQty;
 
-            if (request.RestockMenuItems &&
-                item.MenuItemId.HasValue &&
-                stocksByMenuId is not null &&
-                stocksByMenuId.TryGetValue(item.MenuItemId.Value, out var stock))
+            if (receivedQty <= 0m)
             {
-                stock.AddProduction(item.Quantity);
+                var notSentNote = string.IsNullOrWhiteSpace(adj?.Notes)
+                    ? $"ارسال نشد توسط تأمین‌کننده (سفارش: {orderedQty:0.##}، تحویل: ۰)"
+                    : $"{adj.Notes.Trim()} (سفارش: {orderedQty:0.##}، تحویل: ۰)";
+
+                item.UpdateDetails(
+                    item.ItemName,
+                    orderedQty,
+                    item.Unit,
+                    item.SupplierId,
+                    item.SupplierNameOverride,
+                    item.SupplierPhoneOverride,
+                    string.IsNullOrWhiteSpace(item.Notes) ? notSentNote : $"{item.Notes} | {notSentNote}");
+                item.Cancel();
+                notDeliveredCount++;
+                continue;
+            }
+
+            if (receivedQty != orderedQty || !string.IsNullOrWhiteSpace(adj?.Notes))
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(item.Notes)) parts.Add(item.Notes);
+                if (receivedQty != orderedQty) parts.Add($"سفارش: {orderedQty:0.##} ← تحویل واقعی: {receivedQty:0.##}");
+                if (!string.IsNullOrWhiteSpace(adj?.Notes)) parts.Add(adj.Notes.Trim());
+
+                item.UpdateDetails(
+                    item.ItemName,
+                    receivedQty,
+                    item.Unit,
+                    item.SupplierId,
+                    item.SupplierNameOverride,
+                    item.SupplierPhoneOverride,
+                    string.Join(" | ", parts));
+            }
+
+            item.MarkReceived(nowUtc);
+            receivedCount++;
+
+            if (request.RestockMenuItems && item.MenuItemId.HasValue && stocksByMenuId is not null)
+            {
+                var menuId = item.MenuItemId.Value;
+                if (!stocksByMenuId.TryGetValue(menuId, out var stock))
+                {
+                    stock = new MenuItemStock(menuId, 0m);
+                    _dbContext.MenuItemStocks.Add(stock);
+                    stocksByMenuId[menuId] = stock;
+                }
+
+                var previousStock = stock.CurrentQuantity;
+                DateTimeOffset? normalizedExpiry = null;
+                if (adj?.ExpiresAt is { } rawExp)
+                {
+                    normalizedExpiry = rawExp.TimeOfDay == TimeSpan.Zero && rawExp.Offset == TimeSpan.Zero
+                        ? new DateTimeOffset(rawExp.Year, rawExp.Month, rawExp.Day, 23, 59, 59, tehranOffset).ToUniversalTime()
+                        : rawExp.ToUniversalTime();
+                }
+
+                if (normalizedExpiry.HasValue || menuIdsWithActiveLots.Contains(menuId))
+                {
+                    var lotLabel = !string.IsNullOrWhiteSpace(item.BatchCode)
+                        ? $"تحویل {item.BatchCode}"
+                        : "تحویل لیست سفارش";
+                    var newLot = new MenuItemStockLot(
+                        menuId,
+                        receivedQty,
+                        nowUtcOffset,
+                        normalizedExpiry,
+                        lotLabel);
+                    _dbContext.MenuItemStockLots.Add(newLot);
+                    menuIdsWithActiveLots.Add(menuId);
+                }
+
+                stock.AddProduction(receivedQty);
                 restockedCount++;
+                restockedSummary.Add(new
+                {
+                    item.Id,
+                    item.ItemName,
+                    orderedQuantity = orderedQty,
+                    receivedQuantity = receivedQty,
+                    previousStock,
+                    newStock = stock.CurrentQuantity
+                });
             }
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return Ok(new { updatedCount = items.Count, restockedCount });
+        return Ok(new
+        {
+            updatedCount = items.Count,
+            receivedCount,
+            notDeliveredCount,
+            restockedCount,
+            restockedItems = restockedSummary
+        });
     }
 
     [HttpPost("{id:guid}/reorder")]
@@ -667,6 +777,13 @@ public record BatchOrderActionRequest(
     IReadOnlyList<Guid> Ids,
     string? BatchCode = null);
 
+public record ReceiveOrderItemAdjustment(
+    Guid Id,
+    decimal ReceivedQuantity,
+    DateTimeOffset? ExpiresAt = null,
+    string? Notes = null);
+
 public record MarkReceivedRequest(
     IReadOnlyList<Guid> Ids,
-    bool RestockMenuItems = true);
+    bool RestockMenuItems = true,
+    IReadOnlyList<ReceiveOrderItemAdjustment>? Adjustments = null);

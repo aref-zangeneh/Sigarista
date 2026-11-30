@@ -1,5 +1,6 @@
 using Sugarista.Application.Customers.Auth.Commands.RequestCustomerOtp;
 using Sugarista.Application.Customers.Auth.Commands.VerifyCustomerOtp;
+using Sugarista.Application.Customers.Services;
 using Xunit;
 
 namespace Sugarista.Application.UnitTests;
@@ -32,5 +33,18 @@ public class CustomerOtpAuthTests
         var validator = new VerifyCustomerOtpCommandValidator();
         var result = validator.Validate(new VerifyCustomerOtpCommand(phone, code));
         Assert.Equal(expectedValid, result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("عبادی", "09121234567", true)]
+    [InlineData("علی عبادی", "09121234567", true)]
+    [InlineData("مشتری", "09121234567", false)]
+    [InlineData("مشتری عزیز", "09121234567", false)]
+    [InlineData("مهمان", "09121234567", false)]
+    [InlineData("09121234567", "09121234567", false)]
+    [InlineData("", "09121234567", false)]
+    public void IsMeaningfulCustomerName_DistinguishesRealNamesFromPlaceholders(string name, string phone, bool expected)
+    {
+        Assert.Equal(expected, CustomerDirectoryService.IsMeaningfulCustomerName(name, phone));
     }
 }

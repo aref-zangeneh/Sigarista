@@ -149,9 +149,45 @@ public class RequestCustomerOtpCommandHandler(
             .Select(s => s.CafeName)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var resolvedRecipientName = !string.IsNullOrWhiteSpace(request.PersianName)
-            ? request.PersianName.Trim()
-            : customer.PersianName;
+        string? resolvedRecipientName = null;
+        if (CustomerDirectoryService.IsMeaningfulCustomerName(request.PersianName, phone))
+        {
+            resolvedRecipientName = request.PersianName!.Trim();
+        }
+        else if (CustomerDirectoryService.IsMeaningfulCustomerName(customer.PersianName, phone))
+        {
+            resolvedRecipientName = customer.PersianName.Trim();
+        }
+        else
+        {
+            var contact = await dbContext.SmsContacts
+                .AsNoTracking()
+                .Where(c => c.Mobile == smsMobile)
+                .Select(c => new { c.FirstName, c.LastName })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var contactName = contact is null
+                ? null
+                : string.Join(' ', new[] { contact.FirstName, contact.LastName }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
+
+            if (CustomerDirectoryService.IsMeaningfulCustomerName(contactName, phone))
+            {
+                resolvedRecipientName = contactName;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(resolvedRecipientName))
+        {
+            // Avoid double honorifics like "عبادی عزیز عزیز" when template already appends "عزیز".
+            resolvedRecipientName = resolvedRecipientName
+                .Replace(" عزیز", "", StringComparison.Ordinal)
+                .Replace(" گرامی", "", StringComparison.Ordinal)
+                .Trim();
+            if (!CustomerDirectoryService.IsMeaningfulCustomerName(resolvedRecipientName, phone))
+            {
+                resolvedRecipientName = null;
+            }
+        }
 
         var smsOutcome = await smsGateway.SendOtpAsync(
             phone,

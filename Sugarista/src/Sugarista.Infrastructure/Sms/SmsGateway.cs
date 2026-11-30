@@ -269,13 +269,14 @@ public sealed class SmsGateway(
             .FirstOrDefaultAsync(cancellationToken);
 
         var brand = string.IsNullOrWhiteSpace(cafeName) ? "شوگریستا" : cafeName.Trim();
-        var displayName = string.IsNullOrWhiteSpace(recipientName) ? "کاربر گرامی" : recipientName.Trim();
+        var hasPersonalName = !string.IsNullOrWhiteSpace(recipientName);
+        var displayName = hasPersonalName ? recipientName!.Trim() : "مشتری";
         var rawTemplate = !string.IsNullOrWhiteSpace(otpTemplate?.Body)
             ? otpTemplate.Body
-            : $"کد تایید ورود به {brand}: {{Code}}\nاعتبار: ۲ دقیقه";
+            : $"{{Name}} عزیز، کد تایید ورود به {brand}: {{Code}}\nاعتبار: ۲ دقیقه";
 
-        var maskedBody = RenderOtpBody(rawTemplate, "••••••", displayName, brand);
-        var actualBody = RenderOtpBody(rawTemplate, code, displayName, brand);
+        var maskedBody = RenderOtpBody(rawTemplate, "••••••", displayName, brand, hasPersonalName);
+        var actualBody = RenderOtpBody(rawTemplate, code, displayName, brand, hasPersonalName);
 
         var dbMessage = new SmsMessage(
             provider.Id,
@@ -338,7 +339,12 @@ public sealed class SmsGateway(
             SmsTextUtilities.ToDisplayMobile(normalized));
     }
 
-    private static string RenderOtpBody(string template, string code, string recipientName, string brand)
+    internal static string RenderOtpBody(
+        string template,
+        string code,
+        string recipientName,
+        string brand,
+        bool hasPersonalName = false)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -354,6 +360,13 @@ public sealed class SmsGateway(
         };
 
         var rendered = SmsTextUtilities.RenderTemplate(template, values);
+        if (hasPersonalName &&
+            !string.Equals(recipientName, "مشتری", StringComparison.Ordinal) &&
+            rendered.Contains("مشتری عزیز", StringComparison.Ordinal))
+        {
+            rendered = rendered.Replace("مشتری عزیز", $"{recipientName} عزیز", StringComparison.Ordinal);
+        }
+
         // If the admin wrote a template without any placeholder, append the code cleanly.
         return rendered.Contains(code, StringComparison.Ordinal)
             ? rendered

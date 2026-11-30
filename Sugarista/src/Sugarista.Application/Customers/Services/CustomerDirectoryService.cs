@@ -51,7 +51,7 @@ public static class CustomerDirectoryService
         }
 
         var trimmed = name.Trim();
-        if (trimmed is "مهمان" or "مهمان گرامی" or "POS")
+        if (trimmed is "مهمان" or "مهمان گرامی" or "مشتری" or "مشتری عزیز" or "کاربر" or "کاربر گرامی" or "کاربر عزیز" or "POS")
         {
             return false;
         }

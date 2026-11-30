@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
 import {
   ORDER_LIST_UNITS,
   buildWhatsAppOrderMessage,
@@ -64,6 +65,7 @@ export function OrderListPage() {
   const [customMessage, setCustomMessage] = useState('')
   const [isMessageEdited, setIsMessageEdited] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [receiveModal, setReceiveModal] = useState(null)
 
   const loadSuppliers = useCallback(async () => {
     if (!session?.token) return
@@ -363,6 +365,75 @@ export function OrderListPage() {
     }
   }
 
+  const openReceiveInspection = (targetItems) => {
+    const receivable = (targetItems || []).filter((i) => i.status === 'Ordered' || i.status === 'Pending')
+    if (receivable.length === 0) {
+      setError('قلمی در وضعیت «سفارش داده‌شده» یا «در انتظار» برای بررسی تحویل وجود ندارد.')
+      return
+    }
+    setReceiveModal({
+      restockMenuItems: true,
+      rows: receivable.map((i) => ({
+        id: i.id,
+        itemName: i.itemName,
+        unit: i.unit || 'عدد',
+        menuItemId: i.menuItemId,
+        orderedQuantity: Number(i.quantity) || 0,
+        receivedQuantity: Number(i.quantity) || 0,
+        currentStock: i.currentStock,
+        expiresAt: '',
+        notes: '',
+      })),
+    })
+  }
+
+  const updateReceiveRow = (id, patch) => {
+    setReceiveModal((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        rows: prev.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      }
+    })
+  }
+
+  const handleConfirmReceiveInspection = async (e) => {
+    e.preventDefault()
+    if (!canUpdate || !receiveModal || !receiveModal.rows.length) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const payload = {
+        ids: receiveModal.rows.map((r) => r.id),
+        restockMenuItems: Boolean(receiveModal.restockMenuItems),
+        adjustments: receiveModal.rows.map((r) => ({
+          id: r.id,
+          receivedQuantity: Math.max(0, Number(r.receivedQuantity) || 0),
+          expiresAt: r.expiresAt ? `${r.expiresAt}T00:00:00Z` : null,
+          notes: r.notes?.trim() || null,
+        })),
+      }
+      const res = await apiRequest('/admin/supplier-order-list/mark-received', {
+        method: 'POST',
+        token: session.token,
+        body: payload,
+      })
+      setReceiveModal(null)
+      setSelectedIds([])
+      const parts = []
+      if (res?.receivedCount > 0) parts.push(`${toPersianNumber(res.receivedCount)} قلم تحویل گرفته شد`)
+      if (res?.restockedCount > 0) parts.push(`موجودی ${toPersianNumber(res.restockedCount)} آیتم منو خودکار به‌روزرسانی شد`)
+      if (res?.notDeliveredCount > 0) parts.push(`${toPersianNumber(res.notDeliveredCount)} قلم به‌عنوان ارسال‌نشده لغو شد`)
+      setMessage(parts.length ? `${parts.join(' • ')}.` : 'بررسی نهایی تحویل ثبت شد.')
+      await loadOrderList()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleReorder = async (id) => {
     if (!canCreate) return
     setBusy(true)
@@ -652,6 +723,25 @@ export function OrderListPage() {
                   {selectedIds.length === items.length ? 'لغو انتخاب همه' : 'انتخاب همه'}
                 </button>
               ) : null}
+              {canUpdate && items.some((i) => i.status === 'Ordered') ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={busy}
+                  onClick={() => {
+                    const chosen = selectedIds.length > 0
+                      ? items.filter((i) => selectedIds.includes(i.id))
+                      : items.filter((i) => i.status === 'Ordered')
+                    openReceiveInspection(chosen)
+                  }}
+                >
+                  بررسی نهایی و تایید تحویل بار ({toPersianNumber(
+                    selectedIds.length > 0
+                      ? items.filter((i) => selectedIds.includes(i.id) && (i.status === 'Ordered' || i.status === 'Pending')).length
+                      : items.filter((i) => i.status === 'Ordered').length,
+                  )})
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -805,10 +895,10 @@ export function OrderListPage() {
                             type="button"
                             className="ghost-button"
                             disabled={busy}
-                            onClick={() => handleMarkReceived([item.id], true)}
-                            title="ثبت تحویل و اضافه کردن خودکار به موجودی منو"
+                            onClick={() => openReceiveInspection([item])}
+                            title="بررسی نهایی تعداد دریافتی و به‌روزرسانی خودکار موجودی"
                           >
-                            تحویل شد ✓
+                            بررسی و تحویل ✓
                           </button>
                         ) : null}
                         {!isPending && canCreate ? (
@@ -970,6 +1060,169 @@ export function OrderListPage() {
           </div>
         </aside>
       </div>
+
+      {receiveModal ? (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.38)',
+            backdropFilter: 'blur(2px)',
+            zIndex: 1200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => !busy && setReceiveModal(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleConfirmReceiveInspection}
+            style={{
+              width: 'min(760px, 100%)',
+              maxHeight: '88vh',
+              background: 'var(--surface, #fff)',
+              borderRadius: '16px',
+              border: '1px solid var(--border, rgba(0,0,0,0.08))',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
+            }}
+          >
+            <div style={{ padding: '1rem 1.2rem', borderBottom: '1px solid var(--border, rgba(0,0,0,0.08))', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem' }}>بررسی نهایی بار و تایید تحویل سفارش</h3>
+                <small style={{ color: 'var(--muted)' }}>
+                  تعداد واقعی ارسال‌شده توسط تأمین‌کننده را بررسی یا اصلاح کنید (در صورت ارسال نشدن، عدد ۰ وارد کنید).
+                </small>
+              </div>
+              <button type="button" className="ghost-button" disabled={busy} onClick={() => setReceiveModal(null)}>
+                بستن
+              </button>
+            </div>
+
+            <div style={{ padding: '1rem 1.2rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {receiveModal.rows.map((row) => {
+                const received = Math.max(0, Number(row.receivedQuantity) || 0)
+                const diff = received - row.orderedQuantity
+                const hasMenuLink = Boolean(row.menuItemId)
+                const currentStockNum = Number(row.currentStock) || 0
+                const nextStock = currentStockNum + received
+
+                return (
+                  <div
+                    key={row.id}
+                    style={{
+                      padding: '0.8rem 0.9rem',
+                      borderRadius: '12px',
+                      border: '1px solid var(--border, rgba(0,0,0,0.08))',
+                      background: received === 0 ? 'rgba(220, 38, 38, 0.04)' : 'var(--surface-soft, rgba(0,0,0,0.02))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.55rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <div>
+                        <strong style={{ fontSize: '0.88rem' }}>{row.itemName}</strong>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--muted)', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '2px' }}>
+                          <span>سفارش‌شده: <strong>{formatQuantity(row.orderedQuantity)} {row.unit}</strong></span>
+                          {hasMenuLink && receiveModal.restockMenuItems ? (
+                            <span style={{ color: received > 0 ? '#15803d' : 'var(--muted)' }}>
+                              • موجودی منو: {formatQuantity(currentStockNum)} ← <strong>{formatQuantity(nextStock)}</strong>
+                            </span>
+                          ) : !hasMenuLink ? (
+                            <span>• قلم آزاد (بدون اتصال به منو)</span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        {received === 0 ? (
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b91c1c', background: 'rgba(185,28,28,0.1)', padding: '2px 8px', borderRadius: '999px' }}>
+                            ارسال نشد (۰)
+                          </span>
+                        ) : diff !== 0 ? (
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: diff < 0 ? '#b45309' : '#0369a1', background: diff < 0 ? 'rgba(217,119,6,0.12)' : 'rgba(2,132,199,0.12)', padding: '2px 8px', borderRadius: '999px' }}>
+                            {diff < 0 ? `${formatQuantity(Math.abs(diff))} کمتر` : `${formatQuantity(diff)} بیشتر`}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', background: 'rgba(22,163,74,0.12)', padding: '2px 8px', borderRadius: '999px' }}>
+                            مطابق سفارش ✓
+                          </span>
+                        )}
+
+                        <div className="ol-qty-stepper">
+                          <button
+                            type="button"
+                            className="ol-qty-btn"
+                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: Math.max(0, received - 1) })}
+                          >
+                            −
+                          </button>
+                          <input
+                            className="ltr-input ol-qty-input"
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={row.receivedQuantity}
+                            onChange={(e) => updateReceiveRow(row.id, { receivedQuantity: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            className="ol-qty-btn"
+                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: received + 1 })}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: hasMenuLink ? '190px 1fr' : '1fr', gap: '0.5rem' }}>
+                      {hasMenuLink && received > 0 ? (
+                        <ShamsiDatePicker
+                          value={row.expiresAt}
+                          showHint={false}
+                          placeholder="تاریخ انقضا (اختیاری)"
+                          onChange={(iso) => updateReceiveRow(row.id, { expiresAt: iso || '' })}
+                        />
+                      ) : null}
+                      <input
+                        placeholder="یادداشت مغایرت یا کیفیت تحویل (اختیاری)..."
+                        value={row.notes}
+                        onChange={(e) => updateReceiveRow(row.id, { notes: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div style={{ padding: '0.9rem 1.2rem', borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={receiveModal.restockMenuItems}
+                  onChange={(e) => setReceiveModal((prev) => (prev ? { ...prev, restockMenuItems: e.target.checked } : prev))}
+                />
+                <span>افزایش خودکار موجودی آیتم‌های منو پس از تأیید نهایی</span>
+              </label>
+
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <button type="button" className="ghost-button" disabled={busy} onClick={() => setReceiveModal(null)}>
+                  انصراف
+                </button>
+                <button type="submit" className="primary-button" disabled={busy}>
+                  {busy ? 'در حال ثبت...' : 'تأیید نهایی و به‌روزرسانی موجودی‌ها'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </section>
   )
 }

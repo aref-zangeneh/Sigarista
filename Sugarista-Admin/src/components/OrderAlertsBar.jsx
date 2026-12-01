@@ -409,9 +409,24 @@ export function OrderFulfillmentActions({ order, saving, onUpdateStatus }) {
           </button>
         ) : null}
         {status === 'Registered' || status === 'Preparing' ? (
-          <button type="button" disabled={saving} onClick={() => onUpdateStatus('Ready')}>
-            آماده شد (ارسال پیامک)
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onUpdateStatus('Ready', { sendSms: false })}
+            >
+              آماده شد (بدون پیامک)
+            </button>
+            {order.customerPhone && String(order.customerPhone).trim().toUpperCase() !== 'POS' ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onUpdateStatus('Ready', { sendSms: true })}
+              >
+                آماده شد + پیامک
+              </button>
+            ) : null}
+          </>
         ) : null}
         {status === 'Ready' ? (
           <button type="button" disabled={saving} onClick={() => onUpdateStatus('Completed')}>

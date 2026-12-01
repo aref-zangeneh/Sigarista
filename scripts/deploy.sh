@@ -98,6 +98,10 @@ printf '  /health      -> %s\n  /admin/      -> %s\n  /            -> %s\n  /mag
 [ "$code_health" = "200" ] && [ "$code_admin" = "200" ] && [ "$code_theme" = "200" ] && ([ "$code_mag" = "200" ] || [ "$code_mag" = "404" ]) && [[ "$ctype_sitemap" == 200:*xml* ]] \
     || die "One of the endpoints failed the smoke test. Check: docker compose logs --tail=100"
 
+say "Cleaning up old unused Docker images (volumes untouched)"
+docker image prune -f >/dev/null 2>&1 || true
+docker builder prune --filter "until=168h" --keep-storage=1GB -f >/dev/null 2>&1 || true
+
 say "Deployed $REV successfully."
 printf '\nRollback code:   git checkout <previous-commit> && SKIP_PULL=1 ./scripts/deploy.sh\n'
 printf 'Restore DB:      ./scripts/restore-db.sh %s\n' "$BACKUP_FILE"

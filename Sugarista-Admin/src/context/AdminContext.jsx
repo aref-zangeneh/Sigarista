@@ -821,7 +821,7 @@ export function AdminProvider({ children }) {
       return
     }
 
-    const sendSms = options.sendSms ?? true
+    const sendSms = options.sendSms === true
     const estimatedMinutes = options.estimatedMinutes ? Number(options.estimatedMinutes) : null
     const removesFromAlerts = fulfillmentStatus === 'Completed' || Boolean(options.isPosOrder && fulfillmentStatus === 'Ready')
     setSaving(true)

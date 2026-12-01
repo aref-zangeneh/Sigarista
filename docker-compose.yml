@@ -1,7 +1,14 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-sugarista}
       POSTGRES_USER: ${POSTGRES_USER:-sugarista}
@@ -21,6 +28,7 @@ services:
       args:
         NUGET_SOURCE: ${NUGET_SOURCE:-https://api.nuget.org/v3/index.json}
     restart: unless-stopped
+    logging: *default-logging
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
       interval: 10s
@@ -81,6 +89,7 @@ services:
       context: ./Sugarista-Admin
       target: runtime
     restart: unless-stopped
+    logging: *default-logging
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
       interval: 10s
@@ -92,6 +101,7 @@ services:
     build:
       context: ./Sugarista-Theme
     restart: unless-stopped
+    logging: *default-logging
     volumes:
       - ./Sugarista-Theme/index.html:/usr/share/nginx/html/index.html:ro
       - ./Sugarista-Theme/assets:/usr/share/nginx/html/assets:ro
@@ -117,6 +127,7 @@ services:
     build:
       context: ./deploy/nginx
     restart: unless-stopped
+    logging: *default-logging
     depends_on:
       api:
         condition: service_healthy

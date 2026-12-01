@@ -176,7 +176,7 @@ public class AdminOrdersController : ApiControllerBase
 
 public record UpdateOrderFulfillmentRequest(
     FulfillmentStatus FulfillmentStatus,
-    bool SendSms = true,
+    bool SendSms = false,
     int? EstimatedMinutes = null);
 
 public record SetOrderAccountingExclusionRequest(bool Exclude, string? Reason = null);

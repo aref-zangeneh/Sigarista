@@ -1444,21 +1444,45 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
             row.original.fulfillmentStatus === 'None' ||
             !row.original.fulfillmentStatus ||
             row.original.fulfillmentStatus === 'Preparing') ? (
-            <button
-              type="button"
-              className="link-button"
-              disabled={saving}
-              onClick={() => updateOrderFulfillment?.(row.original.id, 'Ready')}
-            >
-              آماده شد
-            </button>
+            <>
+              <button
+                type="button"
+                className="link-button"
+                disabled={saving}
+                onClick={() =>
+                  updateOrderFulfillment?.(row.original.id, 'Ready', {
+                    sendSms: false,
+                    isPosOrder: String(row.original.channel || '').toLowerCase() === 'pos',
+                  })
+                }
+              >
+                آماده شد
+              </button>
+              {row.original.customerPhone && String(row.original.customerPhone).trim().toUpperCase() !== 'POS' ? (
+                <button
+                  type="button"
+                  className="link-button"
+                  disabled={saving}
+                  onClick={() =>
+                    updateOrderFulfillment?.(row.original.id, 'Ready', {
+                      sendSms: true,
+                      isPosOrder: String(row.original.channel || '').toLowerCase() === 'pos',
+                    })
+                  }
+                >
+                  آماده شد + پیامک
+                </button>
+              ) : null}
+            </>
           ) : null}
-          {row.original.status === 'Paid' && row.original.fulfillmentStatus === 'Ready' ? (
+          {row.original.status === 'Paid' &&
+          row.original.fulfillmentStatus === 'Ready' &&
+          String(row.original.channel || '').toLowerCase() !== 'pos' ? (
             <button
               type="button"
               className="link-button"
               disabled={saving}
-              onClick={() => updateOrderFulfillment?.(row.original.id, 'Completed')}
+              onClick={() => updateOrderFulfillment?.(row.original.id, 'Completed', { sendSms: false })}
             >
               تحویل دادم
             </button>

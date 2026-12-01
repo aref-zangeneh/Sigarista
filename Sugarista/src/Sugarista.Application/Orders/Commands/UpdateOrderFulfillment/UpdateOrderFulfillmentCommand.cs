@@ -9,7 +9,7 @@ namespace Sugarista.Application.Orders.Commands.UpdateOrderFulfillment;
 public record UpdateOrderFulfillmentCommand(
     Guid OrderId,
     FulfillmentStatus FulfillmentStatus,
-    bool SendSms = true,
+    bool SendSms = false,
     int? EstimatedMinutes = null)
     : IRequest<AdminOrderDetailDto>;
 

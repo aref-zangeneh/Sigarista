@@ -1013,7 +1013,12 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     foreach (var (ingredientId, qty) in validLines)
                     {
                         var stock = stocks.FirstOrDefault(s => s.IngredientId == ingredientId);
-                        if (stock is null) continue;
+                        if (stock is null)
+                        {
+                            stock = new InventoryStock(ingredientId, 0m);
+                            _dbContext.InventoryStocks.Add(stock);
+                            stocks.Add(stock);
+                        }
                         var movement = stock.DeductForPackaging(qty, customPackagingLabel, order.Id);
                         await InventoryLotAllocator.DeductAsync(_dbContext, ingredientId, qty, cancellationToken);
                         _dbContext.StockMovements.Add(movement);

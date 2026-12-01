@@ -517,6 +517,33 @@ internal sealed class AccountingService : IAccountingService
             }
         }
 
+        // Also include COGS of custom POS packaging items selected by the cashier.
+        var customPackagingMovements = await _dbContext.StockMovements
+            .AsNoTracking()
+            .Where(m => m.OrderId == order.Id &&
+                        m.MovementType == StockMovementType.PackagingConsumption &&
+                        m.SourceMenuItemName == "بسته‌بندی سفارشی صندوق" &&
+                        m.Quantity < 0m)
+            .Select(m => new { m.IngredientId, Qty = -m.Quantity })
+            .ToListAsync(cancellationToken);
+
+        if (customPackagingMovements.Count > 0)
+        {
+            var customIds = customPackagingMovements.Select(m => m.IngredientId).Distinct().ToList();
+            var unitCosts = await _dbContext.Ingredients
+                .AsNoTracking()
+                .Where(i => customIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => i.UnitCost, cancellationToken);
+
+            foreach (var movement in customPackagingMovements)
+            {
+                if (unitCosts.TryGetValue(movement.IngredientId, out var unitCost) && unitCost > 0m)
+                {
+                    total += movement.Qty * unitCost;
+                }
+            }
+        }
+
         return Math.Round(total, 2);
     }
 

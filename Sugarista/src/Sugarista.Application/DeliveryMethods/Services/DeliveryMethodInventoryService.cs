@@ -68,6 +68,48 @@ internal static class DeliveryMethodInventoryService
         Domain.Entities.Order order,
         CancellationToken cancellationToken = default)
     {
+        // Always restore any custom POS packaging items deducted for this order (idempotent).
+        const string customPackagingLabel = "بسته‌بندی سفارشی صندوق";
+        var customDeductions = await dbContext.StockMovements
+            .AsNoTracking()
+            .Where(m => m.OrderId == order.Id &&
+                        m.MovementType == StockMovementType.PackagingConsumption &&
+                        m.SourceMenuItemName == customPackagingLabel &&
+                        m.Quantity < 0m)
+            .ToListAsync(cancellationToken);
+
+        if (customDeductions.Count > 0)
+        {
+            var alreadyRestoredCustom = await dbContext.StockMovements
+                .AnyAsync(m => m.OrderId == order.Id &&
+                               m.MovementType == StockMovementType.SaleReversal &&
+                               m.SourceMenuItemName == customPackagingLabel,
+                          cancellationToken);
+
+            if (!alreadyRestoredCustom)
+            {
+                var customIds = customDeductions.Select(m => m.IngredientId).Distinct().ToList();
+                var customStocks = await dbContext.InventoryStocks
+                    .Where(s => customIds.Contains(s.IngredientId))
+                    .ToListAsync(cancellationToken);
+
+                foreach (var group in customDeductions.GroupBy(m => m.IngredientId))
+                {
+                    var qtyToRestore = group.Sum(m => Math.Abs(m.Quantity));
+                    if (qtyToRestore <= 0m) continue;
+                    var stock = customStocks.FirstOrDefault(s => s.IngredientId == group.Key);
+                    if (stock is null) continue;
+                    var restoreMovement = stock.Restore(
+                        qtyToRestore,
+                        customPackagingLabel,
+                        note: $"بازگشت {customPackagingLabel}",
+                        orderId: order.Id);
+                    await InventoryLotAllocator.RestoreAsync(dbContext, group.Key, qtyToRestore, cancellationToken);
+                    dbContext.StockMovements.Add(restoreMovement);
+                }
+            }
+        }
+
         if (!order.PackagingDeducted || order.DeliveryMethodId is not { } methodId)
         {
             return;

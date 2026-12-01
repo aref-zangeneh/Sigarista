@@ -1910,7 +1910,7 @@ export function PosPage() {
 
   if (loading && !bootstrap) {
     return (
-      <div className="pos-layout">
+      <div className="pos-layout" dir="rtl">
         <p className="pos-feedback">در حال بارگذاری صندوق فروش...</p>
       </div>
     )
@@ -1919,7 +1919,7 @@ export function PosPage() {
   const orderableCount = items.filter((item) => item.isOrderable).length
 
   return (
-    <div className="pos-layout">
+    <div className="pos-layout" dir="rtl">
       <div className={`pos-shell pos-shell--mobile-${mobilePane}`}>
         {/* ── ستون اصلی: کاتالوگ محصولات، جستجو و دسته‌بندی‌ها ─────────── */}
         <section className="pos-main">
@@ -2288,9 +2288,8 @@ export function PosPage() {
                       <input
                         id="pos-customer-phone-input"
                         type="tel"
-                        dir="ltr"
-                        className="pos-meta-input ltr-input"
-                        placeholder="شماره موبایل مشتری (جستجو از رقم ۵)"
+                        className="pos-meta-input pos-meta-input--phone"
+                        placeholder="شماره موبایل مشتری..."
                         value={customerPhone}
                         onFocus={() => {
                           setCustomerSearchMode('phone')
@@ -2309,7 +2308,7 @@ export function PosPage() {
                         id="pos-customer-name-input"
                         type="text"
                         className="pos-meta-input"
-                        placeholder="نام مشتری (جستجو در مشتریان قبلی)"
+                        placeholder="نام مشتری..."
                         value={customerName}
                         onFocus={() => {
                           setCustomerSearchMode('name')
@@ -2401,7 +2400,7 @@ export function PosPage() {
                           ) : null}
                           {customerLookup.hasActiveStampReward ? (
                             <span className="pos-club-chip pos-club-chip--highlight">
-                              🎫 پاداش کارت مهر ({toPersianNumber(customerLookup.stampRewardPercent)}٪)
+                              🎫 پاداش کارت وفاداری ({toPersianNumber(customerLookup.stampRewardPercent)}٪)
                             </span>
                           ) : null}
                           {customerLookup.loyaltyEnabled && customerLookup.loyaltyPoints > 0 ? (
@@ -2487,53 +2486,51 @@ export function PosPage() {
 
                   {serviceType === 'TakeAway' ? (
                     <div
-                      className={`pos-extras-accordion ${packagingOpen ? 'is-open' : ''}`}
-                      style={{ marginTop: '0.35rem' }}
+                      className={`pos-packaging-card ${packagingOpen ? 'is-open' : ''} ${
+                        customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? 'has-items' : ''
+                      }`}
                     >
                       <button
                         type="button"
-                        className="pos-extras-trigger"
+                        className="pos-packaging-trigger"
                         onClick={() => setPackagingOpen((v) => !v)}
                         aria-expanded={packagingOpen}
                       >
-                        <span className="pos-extras-trigger-label">
-                          <span>📦 بسته‌بندی بیرون‌بر</span>
-                          {customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? (
-                            <span className="pos-extras-dot" style={{ width: 'auto', height: 'auto', padding: '0 0.45rem', borderRadius: '999px', fontSize: '0.7rem' }}>
-                              {toPersianNumber(customPackagingLines.length)} قلم · {formatPrice(finalCustomPackagingFee)} ت
-                            </span>
-                          ) : null}
+                        <span className="pos-packaging-trigger-main">
+                          <span className="pos-packaging-icon" aria-hidden="true">📦</span>
+                          <span className="pos-packaging-title-wrap">
+                            <strong>بسته‌بندی بیرون‌بر</strong>
+                            {customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? (
+                              <span className="pos-packaging-summary-pill">
+                                {toPersianNumber(customPackagingLines.length)} قلم · {formatPrice(finalCustomPackagingFee)} ت
+                              </span>
+                            ) : (
+                              <small>انتخاب بسته‌بندی سفارش</small>
+                            )}
+                          </span>
                         </span>
-                        <span className="pos-extras-chevron">{packagingOpen ? '▴' : '▾'}</span>
+                        <span className={`pos-packaging-chevron ${packagingOpen ? 'is-open' : ''}`} aria-hidden="true">
+                          ▾
+                        </span>
                       </button>
 
                       {packagingOpen ? (
-                        <div className="pos-extras-body" style={{ display: 'grid', gap: '0.55rem' }}>
+                        <div className="pos-packaging-body">
                           {packagingOptions.length === 0 ? (
-                            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--muted)' }}>
+                            <p className="pos-packaging-empty">
                               هنوز قلم بسته‌بندی تعریف نشده است. در صفحه «مواد اولیه» نوع کالا را روی «بسته‌بندی» بگذارید و قیمت واحد آن را وارد کنید.
                             </p>
                           ) : (
-                            <div style={{ display: 'grid', gap: '0.35rem', maxHeight: '190px', overflowY: 'auto' }}>
+                            <div className="pos-packaging-list">
                               {packagingOptions.map((opt) => {
                                 const qty = Number(selectedPackagings[opt.id] || 0)
                                 const checked = qty > 0
                                 return (
                                   <div
                                     key={opt.id}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      gap: '0.4rem',
-                                      padding: '0.32rem 0.45rem',
-                                      borderRadius: '8px',
-                                      border: checked ? '1px solid var(--accent)' : '1px solid var(--border)',
-                                      background: checked ? 'var(--brand-accent-soft)' : 'transparent',
-                                      fontSize: '0.8rem',
-                                    }}
+                                    className={`pos-packaging-row ${checked ? 'is-checked' : ''}`}
                                   >
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', flex: 1, minWidth: 0 }}>
+                                    <label className="pos-packaging-label">
                                       <input
                                         type="checkbox"
                                         checked={checked}
@@ -2547,19 +2544,33 @@ export function PosPage() {
                                           })
                                         }}
                                       />
-                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                        <strong>{opt.persianName}</strong>
-                                        <small style={{ color: 'var(--muted)', marginInlineStart: '0.35rem' }}>
-                                          ({formatPrice(opt.unitCost)} ت)
-                                        </small>
+                                      <span className="pos-packaging-name-block">
+                                        <span className="pos-packaging-name">{opt.persianName}</span>
+                                        <span className="pos-packaging-unit-cost">
+                                          {formatPrice(opt.unitCost)} تومان
+                                        </span>
                                       </span>
                                     </label>
                                     {checked ? (
-                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                      <div className="pos-packaging-stepper">
                                         <button
                                           type="button"
-                                          className="pos-secondary-button"
-                                          style={{ minWidth: '24px', height: '24px', padding: 0 }}
+                                          className="pos-packaging-step-btn"
+                                          aria-label="افزایش تعداد"
+                                          onClick={() =>
+                                            setSelectedPackagings((prev) => ({
+                                              ...prev,
+                                              [opt.id]: (Number(prev[opt.id]) || 0) + 1,
+                                            }))
+                                          }
+                                        >
+                                          +
+                                        </button>
+                                        <strong className="pos-packaging-qty">{toPersianNumber(qty)}</strong>
+                                        <button
+                                          type="button"
+                                          className="pos-packaging-step-btn"
+                                          aria-label="کاهش تعداد"
                                           onClick={() =>
                                             setSelectedPackagings((prev) => {
                                               const nextQty = (Number(prev[opt.id]) || 1) - 1
@@ -2572,20 +2583,6 @@ export function PosPage() {
                                         >
                                           −
                                         </button>
-                                        <strong style={{ minWidth: '20px', textAlign: 'center' }}>{toPersianNumber(qty)}</strong>
-                                        <button
-                                          type="button"
-                                          className="pos-secondary-button"
-                                          style={{ minWidth: '24px', height: '24px', padding: 0 }}
-                                          onClick={() =>
-                                            setSelectedPackagings((prev) => ({
-                                              ...prev,
-                                              [opt.id]: (Number(prev[opt.id]) || 0) + 1,
-                                            }))
-                                          }
-                                        >
-                                          +
-                                        </button>
                                       </div>
                                     ) : null}
                                   </div>
@@ -2595,27 +2592,39 @@ export function PosPage() {
                           )}
 
                           {computedPackagingTotal > 0 || customPackagingFeeOverride !== '' ? (
-                            <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '0.5rem', display: 'grid', gap: '0.4rem', fontSize: '0.8rem' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                <span>جمع دقیق بسته‌بندی:</span>
+                            <div className="pos-packaging-footer">
+                              <div className="pos-packaging-total-row">
+                                <span>جمع دقیق بسته‌بندی</span>
                                 <strong>{formatPrice(computedPackagingTotal)} تومان</strong>
                               </div>
-                              <label style={{ display: 'grid', gap: '0.25rem' }}>
-                                <span>مبلغ نهایی روی فاکتور (قابل کاهش / ویرایش):</span>
-                                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                              <div className="pos-packaging-fee-editor">
+                                <span className="pos-packaging-fee-label">مبلغ روی فاکتور (تومان)</span>
+                                <div className="pos-packaging-fee-controls">
                                   <input
                                     type="number"
                                     min="0"
-                                    className="ltr-input"
-                                    style={{ flex: 1, minHeight: '30px', padding: '0.2rem 0.45rem' }}
+                                    className="pos-meta-input pos-packaging-fee-input"
                                     placeholder={String(computedPackagingTotal)}
-                                    value={customPackagingFeeOverride === '' ? String(computedPackagingTotal) : customPackagingFeeOverride}
+                                    value={
+                                      customPackagingFeeOverride === ''
+                                        ? String(computedPackagingTotal)
+                                        : customPackagingFeeOverride
+                                    }
                                     onChange={(e) => setCustomPackagingFeeOverride(e.target.value)}
                                   />
-                                  {customPackagingFeeOverride !== '' && Number(customPackagingFeeOverride) !== computedPackagingTotal ? (
+                                  <button
+                                    type="button"
+                                    className={`pos-packaging-quick-btn ${finalCustomPackagingFee === 0 ? 'is-active' : ''}`}
+                                    onClick={() => setCustomPackagingFeeOverride('0')}
+                                    title="حذف هزینه بسته‌بندی از فاکتور مشتری"
+                                  >
+                                    رایگان
+                                  </button>
+                                  {customPackagingFeeOverride !== '' &&
+                                  Number(customPackagingFeeOverride) !== computedPackagingTotal ? (
                                     <button
                                       type="button"
-                                      className="pos-secondary-button pos-btn-sm"
+                                      className="pos-packaging-quick-btn"
                                       onClick={() => setCustomPackagingFeeOverride('')}
                                       title="برگشت به جمع دقیق"
                                     >
@@ -2623,11 +2632,11 @@ export function PosPage() {
                                     </button>
                                   ) : null}
                                 </div>
-                              </label>
+                              </div>
                               {computedPackagingTotal > finalCustomPackagingFee ? (
-                                <small style={{ color: '#16a34a', fontWeight: 600 }}>
-                                  تخفیف بسته‌بندی: {formatPrice(computedPackagingTotal - finalCustomPackagingFee)} تومان
-                                </small>
+                                <div className="pos-packaging-savings">
+                                  ✓ تخفیف بسته‌بندی: {formatPrice(computedPackagingTotal - finalCustomPackagingFee)} تومان
+                                </div>
                               ) : null}
                             </div>
                           ) : null}

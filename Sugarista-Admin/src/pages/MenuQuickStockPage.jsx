@@ -85,6 +85,7 @@ export function MenuQuickStockPage() {
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('default')
 
   const [drafts, setDrafts] = useState({})
   const [dirtyRows, setDirtyRows] = useState({})
@@ -225,15 +226,49 @@ export function MenuQuickStockPage() {
     loadBoard()
   }, [loadBoard])
 
-  const filteredItems = useMemo(
-    () =>
-      filterQuickStockItems(board?.items ?? [], {
-        search,
-        categoryId,
-        statusFilter,
-      }),
-    [board?.items, search, categoryId, statusFilter],
-  )
+  const filteredItems = useMemo(() => {
+    const list = filterQuickStockItems(board?.items ?? [], {
+      search,
+      categoryId,
+      statusFilter,
+    })
+    if (sortBy === 'default') return list
+
+    const sorted = [...list]
+    const effectiveQty = (it) => (it.hasStockRecord ? Number(it.currentQuantity ?? 0) : -Infinity)
+    const effectivePrice = (it) => Number(it.price ?? it.mediumPrice ?? it.smallPrice ?? 0)
+    const expiryTime = (it) => (it.earliestExpiresAt ? new Date(it.earliestExpiresAt).getTime() : Infinity)
+
+    sorted.sort((a, b) => {
+      switch (sortBy) {
+        case 'stock_desc': {
+          const diff = effectiveQty(b) - effectiveQty(a)
+          return diff !== 0 ? diff : String(a.persianName || '').localeCompare(String(b.persianName || ''), 'fa')
+        }
+        case 'stock_asc': {
+          const qa = a.hasStockRecord ? Number(a.currentQuantity ?? 0) : Infinity
+          const qb = b.hasStockRecord ? Number(b.currentQuantity ?? 0) : Infinity
+          const diff = qa - qb
+          return diff !== 0 ? diff : String(a.persianName || '').localeCompare(String(b.persianName || ''), 'fa')
+        }
+        case 'price_desc':
+          return effectivePrice(b) - effectivePrice(a)
+        case 'price_asc':
+          return effectivePrice(a) - effectivePrice(b)
+        case 'expiry_asc':
+          return expiryTime(a) - expiryTime(b)
+        case 'name_asc':
+          return String(a.persianName || '').localeCompare(String(b.persianName || ''), 'fa')
+        default:
+          return 0
+      }
+    })
+    return sorted
+  }, [board?.items, search, categoryId, statusFilter, sortBy])
+
+  const toggleHeaderSort = (descKey, ascKey) => {
+    setSortBy((current) => (current === descKey ? ascKey : descKey))
+  }
 
   const updateRowDraft = (itemId, patch) => {
     setDrafts((prev) => ({
@@ -608,15 +643,55 @@ export function MenuQuickStockPage() {
                 </button>
               ))}
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: 'var(--muted)' }}>
+              <span>مرتب‌سازی جدول:</span>
+              <select
+                aria-label="مرتب‌سازی جدول موجودی"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                style={{ minHeight: '32px', padding: '0.2rem 0.55rem', fontSize: '0.82rem', width: 'auto' }}
+              >
+                <option value="default">پیش‌فرض منو</option>
+                <option value="stock_desc">بیشترین موجودی (زیاد به کم)</option>
+                <option value="stock_asc">کمترین موجودی (کم به زیاد)</option>
+                <option value="expiry_asc">نزدیک‌ترین تاریخ انقضا</option>
+                <option value="price_desc">بیشترین قیمت فروش</option>
+                <option value="price_asc">کمترین قیمت فروش</option>
+                <option value="name_asc">نام محصول (الفبایی)</option>
+              </select>
+            </label>
+          </div>
         </div>
       </section>
 
       {/* ── Minimal Inline Quick-Edit Table ── */}
       <section className="panel qs-list-panel">
-        <div className="qs-table-head" aria-hidden="true">
-          <span>آیتم و وضعیت انقضا</span>
-          <span>موجودی و پارت‌ها</span>
-          <span>قیمت فروش</span>
+        <div className="qs-table-head">
+          <button
+            type="button"
+            onClick={() => toggleHeaderSort('name_asc', 'expiry_asc')}
+            style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'right' }}
+            title="کلیک برای مرتب‌سازی بر اساس نام یا انقضا"
+          >
+            آیتم و وضعیت انقضا {sortBy === 'name_asc' ? '▴' : sortBy === 'expiry_asc' ? '⏱' : ''}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleHeaderSort('stock_desc', 'stock_asc')}
+            style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'right' }}
+            title="کلیک برای مرتب‌سازی بیشترین/کمترین موجودی"
+          >
+            موجودی و پارت‌ها {sortBy === 'stock_desc' ? '▾' : sortBy === 'stock_asc' ? '▴' : '⇅'}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleHeaderSort('price_desc', 'price_asc')}
+            style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'right' }}
+            title="کلیک برای مرتب‌سازی بر اساس قیمت فروش"
+          >
+            قیمت فروش {sortBy === 'price_desc' ? '▾' : sortBy === 'price_asc' ? '▴' : ''}
+          </button>
           <span>فروش ویژه</span>
           <span>قیمت خرید</span>
           <span>عملیات</span>

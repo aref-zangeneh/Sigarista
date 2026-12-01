@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Analytics.Queries.GetAdminDashboard;
@@ -129,7 +131,12 @@ public class GetAdminDashboardQueryHandler : IRequestHandler<GetAdminDashboardQu
         var localNow = now.ToOffset(IranOffset);
         var startOfDay = new DateTimeOffset(localNow.Date, IranOffset).ToUniversalTime();
         var startOfWeek = startOfDay.AddDays(-6);
-        var startOfMonth = new DateTimeOffset(localNow.Date.AddDays(1 - localNow.Day), IranOffset).ToUniversalTime();
+        var persianCalendar = new PersianCalendar();
+        var shamsiMonthStartLocal = persianCalendar.ToDateTime(
+            persianCalendar.GetYear(localNow.DateTime),
+            persianCalendar.GetMonth(localNow.DateTime),
+            1, 0, 0, 0, 0);
+        var startOfMonth = new DateTimeOffset(shamsiMonthStartLocal, IranOffset).ToUniversalTime();
 
         var orders = await _dbContext.Orders
             .AsNoTracking()
@@ -155,7 +162,22 @@ public class GetAdminDashboardQueryHandler : IRequestHandler<GetAdminDashboardQu
             CountInPeriod(paidOrders, startOfWeek),
             CountInPeriod(paidOrders, startOfMonth));
 
-        var cashBalance = accountingOrders.Sum(o => o.AmountPaid);
+        var ledgerBalances = await _dbContext.JournalLines
+            .AsNoTracking()
+            .Where(l => l.JournalEntry.IsPosted)
+            .GroupBy(l => l.Account.Code)
+            .Select(g => new
+            {
+                Code = g.Key,
+                NetDebit = g.Sum(x => x.Debit - x.Credit)
+            })
+            .ToDictionaryAsync(x => x.Code, x => x.NetDebit, cancellationToken);
+
+        var hasLedgerEntries = ledgerBalances.Count > 0;
+        var cashBalance = hasLedgerEntries
+            ? ledgerBalances.GetValueOrDefault(AccountingAccountCodes.Cash) +
+              ledgerBalances.GetValueOrDefault(AccountingAccountCodes.CardReceivable)
+            : accountingOrders.Sum(o => o.AmountPaid);
 
         var receivables = accountingOrders
             .Where(o => o.Status is OrderStatus.PendingPayment or OrderStatus.PartiallyPaid)
@@ -166,9 +188,14 @@ public class GetAdminDashboardQueryHandler : IRequestHandler<GetAdminDashboardQu
             .Include(s => s.Ingredient)
             .ToListAsync(cancellationToken);
 
-        var payables = inventoryRows
-            .Where(s => s.CurrentQuantity < s.MinAlertQuantity && s.Ingredient.UnitCost > 0)
-            .Sum(s => (s.MinAlertQuantity - s.CurrentQuantity) * s.Ingredient.UnitCost);
+        var payables = hasLedgerEntries
+            ? Math.Max(0m, -(
+                ledgerBalances.GetValueOrDefault(AccountingAccountCodes.AccountsPayable) +
+                ledgerBalances.GetValueOrDefault(AccountingAccountCodes.AffiliatePayable) +
+                ledgerBalances.GetValueOrDefault(AccountingAccountCodes.CustomerWalletLiability)))
+            : inventoryRows
+                .Where(s => s.CurrentQuantity < s.MinAlertQuantity && s.Ingredient.UnitCost > 0)
+                .Sum(s => (s.MinAlertQuantity - s.CurrentQuantity) * s.Ingredient.UnitCost);
 
         var finance = new FinanceSummaryDto(cashBalance, receivables, payables);
 
@@ -336,6 +363,12 @@ public class GetAdminDashboardQueryHandler : IRequestHandler<GetAdminDashboardQu
             .Take(10)
             .ToListAsync(cancellationToken);
 
+        var openIncidents = await _dbContext.CafeIncidents
+            .AsNoTracking()
+            .Where(i => i.Status == IncidentStatus.Open || i.Status == IncidentStatus.Investigating)
+            .Select(i => new { i.Severity, i.Title })
+            .ToListAsync(cancellationToken);
+
         var alerts = BuildAlerts(
             lowStockItems,
             inventoryRows,
@@ -344,6 +377,18 @@ public class GetAdminDashboardQueryHandler : IRequestHandler<GetAdminDashboardQu
             recipesByMenuItem,
             expiringPurchases,
             today);
+
+        if (openIncidents.Count > 0)
+        {
+            var criticalCount = openIncidents.Count(i => i.Severity == IncidentSeverity.Critical);
+            alerts.Insert(0, new ManagementAlertDto(
+                criticalCount > 0 ? "critical" : "warning",
+                criticalCount > 0 ? "حادثه بحرانی باز در کافه" : "حوادث باز ثبت‌شده",
+                criticalCount > 0
+                    ? $"{openIncidents.Count} حادثه باز ({criticalCount} بحرانی): {openIncidents[0].Title}"
+                    : $"{openIncidents.Count} حادثه باز در انتظار پیگیری و رفع است.",
+                "incidents"));
+        }
 
         return new AdminDashboardDto(
             sales,

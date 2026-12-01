@@ -42,6 +42,11 @@ public class CafeIncidentConfiguration : IEntityTypeConfiguration<CafeIncident>
         builder.Property(x => x.PhotoUrl)
             .HasMaxLength(500);
 
+        builder.HasOne(x => x.Asset)
+            .WithMany()
+            .HasForeignKey(x => x.AssetId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.Ignore(x => x.DurationMinutes);
 
         builder.HasIndex(x => x.IncidentCode).IsUnique();
@@ -49,5 +54,6 @@ public class CafeIncidentConfiguration : IEntityTypeConfiguration<CafeIncident>
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => x.Category);
         builder.HasIndex(x => x.Severity);
+        builder.HasIndex(x => x.AssetId);
     }
 }

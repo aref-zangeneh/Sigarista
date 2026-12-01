@@ -56,6 +56,26 @@ public interface IAccountingService
         string? reason,
         DateOnly? entryDate = null,
         CancellationToken cancellationToken = default);
+
+    Task<Guid?> PostWalletTopUpAsync(
+        Guid sourceId,
+        decimal amount,
+        PosPaymentMethod paymentMethod,
+        string description,
+        CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
+
+    Task<Guid?> PostSubscriptionSaleAsync(
+        Guid subscriptionId,
+        decimal amount,
+        PosPaymentMethod paymentMethod,
+        string description,
+        CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
+
+    Task<Guid?> PostSubscriptionCancelRefundAsync(
+        Guid subscriptionId,
+        decimal refundAmount,
+        string description,
+        CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
 }
 
 internal sealed class AccountingService : IAccountingService
@@ -140,13 +160,21 @@ internal sealed class AccountingService : IAccountingService
             return;
         }
 
-        if (order.TotalAmount <= 0 && cogs <= 0)
+        var walletPurchaseTotal = await _dbContext.WalletTransactions
+            .AsNoTracking()
+            .Where(t => t.OrderId == order.Id && t.Type == WalletTransactionType.Purchase)
+            .Select(t => (decimal?)(-t.Amount))
+            .SumAsync(cancellationToken) ?? 0m;
+        walletPurchaseTotal = Math.Round(Math.Max(0m, walletPurchaseTotal), 2, MidpointRounding.AwayFromZero);
+
+        if (order.TotalAmount <= 0 && walletPurchaseTotal <= 0 && cogs <= 0)
         {
             return;
         }
 
         var cashAccount = await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken);
         var cardAccount = await GetAccountAsync(AccountingAccountCodes.CardReceivable, cancellationToken);
+        var walletLiabilityAccount = await GetAccountAsync(AccountingAccountCodes.CustomerWalletLiability, cancellationToken);
         var revenueAccount = await GetAccountAsync(AccountingAccountCodes.SalesRevenue, cancellationToken);
         var cogsAccount = await GetAccountAsync(AccountingAccountCodes.CostOfGoodsSold, cancellationToken);
         var inventoryAccount = await GetAccountAsync(AccountingAccountCodes.Inventory, cancellationToken);
@@ -164,33 +192,67 @@ internal sealed class AccountingService : IAccountingService
             $"Payment for order {order.TrackingCode}{discountMemo}",
             order.Id);
 
-        if (order.TotalAmount > 0)
+        var paidLegs = order.Payments
+            .Where(p => p.Status == OrderPaymentStatus.Paid && p.PaymentMethod != null && p.Amount > 0m)
+            .ToList();
+
+        if (paidLegs.Count == 0)
         {
-            var paidLegs = order.Payments
-                .Where(p => p.Status == OrderPaymentStatus.Paid && p.PaymentMethod != null && p.Amount > 0m)
-                .ToList();
+            paidLegs = await _dbContext.OrderPayments
+                .AsNoTracking()
+                .Where(p => p.OrderId == order.Id && p.Status == OrderPaymentStatus.Paid && p.PaymentMethod != null && p.Amount > 0m)
+                .ToListAsync(cancellationToken);
+        }
 
-            if (paidLegs.Count == 0)
-            {
-                paidLegs = await _dbContext.OrderPayments
-                    .AsNoTracking()
-                    .Where(p => p.OrderId == order.Id && p.Status == OrderPaymentStatus.Paid && p.PaymentMethod != null && p.Amount > 0m)
-                    .ToListAsync(cancellationToken);
-            }
+        var hasWalletPaymentLeg = paidLegs.Any(p => p.PaymentMethod == PosPaymentMethod.Wallet)
+            || order.PaymentMethod == PosPaymentMethod.Wallet;
+        var onlineWalletOffset = !hasWalletPaymentLeg ? walletPurchaseTotal : 0m;
+        var totalRecognizedRevenue = Math.Round(
+            Math.Max(0m, order.TotalAmount) + onlineWalletOffset,
+            2,
+            MidpointRounding.AwayFromZero);
 
-            var legsSum = Math.Round(paidLegs.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
-            if (paidLegs.Count > 0 && legsSum == Math.Round(order.TotalAmount, 2, MidpointRounding.AwayFromZero))
+        if (totalRecognizedRevenue > 0)
+        {
+            if (order.TotalAmount > 0)
             {
-                foreach (var group in paidLegs.GroupBy(p => p.PaymentMethod!.Value))
+                var legsSum = Math.Round(paidLegs.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
+                if (paidLegs.Count > 0 && legsSum == Math.Round(order.TotalAmount, 2, MidpointRounding.AwayFromZero))
                 {
-                    var groupAmount = Math.Round(group.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
-                    if (groupAmount <= 0m)
+                    foreach (var group in paidLegs.GroupBy(p => p.PaymentMethod!.Value))
                     {
-                        continue;
-                    }
+                        var groupAmount = Math.Round(group.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
+                        if (groupAmount <= 0m)
+                        {
+                            continue;
+                        }
 
-                    var targetAsset = group.Key == PosPaymentMethod.Cash ? cashAccount : cardAccount;
-                    var lineMemo = group.Key switch
+                        var targetAccount = group.Key switch
+                        {
+                            PosPaymentMethod.Cash => cashAccount,
+                            PosPaymentMethod.Wallet => walletLiabilityAccount,
+                            _ => cardAccount
+                        };
+                        var lineMemo = group.Key switch
+                        {
+                            PosPaymentMethod.Cash => "دریافت نقدی صندوق",
+                            PosPaymentMethod.Card => "دریافت کارت‌خوان (POS)",
+                            PosPaymentMethod.CardToCard => "دریافت کارت به کارت",
+                            PosPaymentMethod.Wallet => "پرداخت از کیف پول مشتری",
+                            _ => "Receipt of payment"
+                        };
+                        entry.AddLine(new JournalLine(entry.Id, targetAccount.Id, groupAmount, 0, lineMemo));
+                    }
+                }
+                else
+                {
+                    var targetAccount = order.PaymentMethod switch
+                    {
+                        PosPaymentMethod.Cash => cashAccount,
+                        PosPaymentMethod.Wallet => walletLiabilityAccount,
+                        _ => cardAccount
+                    };
+                    var lineMemo = order.PaymentMethod switch
                     {
                         PosPaymentMethod.Cash => "دریافت نقدی صندوق",
                         PosPaymentMethod.Card => "دریافت کارت‌خوان (POS)",
@@ -198,26 +260,21 @@ internal sealed class AccountingService : IAccountingService
                         PosPaymentMethod.Wallet => "پرداخت از کیف پول مشتری",
                         _ => "Receipt of payment"
                     };
-                    entry.AddLine(new JournalLine(entry.Id, targetAsset.Id, groupAmount, 0, lineMemo));
+                    entry.AddLine(new JournalLine(entry.Id, targetAccount.Id, order.TotalAmount, 0, lineMemo));
                 }
             }
-            else
+
+            if (onlineWalletOffset > 0)
             {
-                var assetAccount = order.PaymentMethod == PosPaymentMethod.Cash
-                    ? cashAccount
-                    : cardAccount;
-                var lineMemo = order.PaymentMethod switch
-                {
-                    PosPaymentMethod.Cash => "دریافت نقدی صندوق",
-                    PosPaymentMethod.Card => "دریافت کارت‌خوان (POS)",
-                    PosPaymentMethod.CardToCard => "دریافت کارت به کارت",
-                    PosPaymentMethod.Wallet => "پرداخت از کیف پول مشتری",
-                    _ => "Receipt of payment"
-                };
-                entry.AddLine(new JournalLine(entry.Id, assetAccount.Id, order.TotalAmount, 0, lineMemo));
+                entry.AddLine(new JournalLine(
+                    entry.Id,
+                    walletLiabilityAccount.Id,
+                    onlineWalletOffset,
+                    0,
+                    "پرداخت آنلاین از کیف پول مشتری"));
             }
 
-            entry.AddLine(new JournalLine(entry.Id, revenueAccount.Id, 0, order.TotalAmount, "Sales revenue"));
+            entry.AddLine(new JournalLine(entry.Id, revenueAccount.Id, 0, totalRecognizedRevenue, "Sales revenue"));
         }
 
         if (cogs > 0)
@@ -439,6 +496,25 @@ internal sealed class AccountingService : IAccountingService
 
             var unitCost = recipeLines.Sum(recipe => recipe.Quantity * recipe.Ingredient.UnitCost);
             total += unitCost * line.Quantity;
+        }
+
+        if (order.DeliveryMethodId.HasValue)
+        {
+            var packagings = await _dbContext.DeliveryMethodPackagings
+                .AsNoTracking()
+                .Include(p => p.Ingredient)
+                .Where(p => p.DeliveryMethodId == order.DeliveryMethodId.Value)
+                .ToListAsync(cancellationToken);
+
+            var totalItemQuantity = order.Lines.Sum(l => l.Quantity);
+            foreach (var packaging in packagings)
+            {
+                var qty = packaging.ResolveQuantity(totalItemQuantity);
+                if (packaging.Ingredient is not null && qty > 0m && packaging.Ingredient.UnitCost > 0m)
+                {
+                    total += qty * packaging.Ingredient.UnitCost;
+                }
+            }
         }
 
         return Math.Round(total, 2);
@@ -730,6 +806,158 @@ internal sealed class AccountingService : IAccountingService
 
         entry.ValidateBalanced();
         await AddAndSaveJournalEntryAsync(entry, resolvedDate, cancellationToken);
+        return entry.Id;
+    }
+
+    public async Task<Guid?> PostWalletTopUpAsync(
+        Guid sourceId,
+        decimal amount,
+        PosPaymentMethod paymentMethod,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        var rounded = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (rounded <= 0m)
+        {
+            return null;
+        }
+
+        if (sourceId != Guid.Empty &&
+            await AlreadyPostedAsync(JournalSourceType.WalletTopUp, sourceId, cancellationToken))
+        {
+            return null;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var assetAccount = paymentMethod == PosPaymentMethod.Cash
+            ? await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken)
+            : await GetAccountAsync(AccountingAccountCodes.CardReceivable, cancellationToken);
+        var walletLiabilityAccount = await GetAccountAsync(AccountingAccountCodes.CustomerWalletLiability, cancellationToken);
+
+        var tehranNow = _dateTime.UtcNow.ToOffset(TimeSpan.FromHours(3.5));
+        var entryDate = DateOnly.FromDateTime(tehranNow.DateTime);
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+
+        var entry = new JournalEntry(
+            reference,
+            entryDate,
+            JournalSourceType.WalletTopUp,
+            string.IsNullOrWhiteSpace(description) ? "شارژ کیف پول مشتری" : description.Trim(),
+            sourceId == Guid.Empty ? null : sourceId);
+
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            assetAccount.Id,
+            rounded,
+            0m,
+            paymentMethod == PosPaymentMethod.Cash ? "دریافت نقدی شارژ کیف پول" : "دریافت کارتی شارژ کیف پول"));
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            walletLiabilityAccount.Id,
+            0m,
+            rounded,
+            "افزایش بدهی کیف پول مشتریان"));
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+        return entry.Id;
+    }
+
+    public async Task<Guid?> PostSubscriptionSaleAsync(
+        Guid subscriptionId,
+        decimal amount,
+        PosPaymentMethod paymentMethod,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        var rounded = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (rounded <= 0m)
+        {
+            return null;
+        }
+
+        if (subscriptionId != Guid.Empty &&
+            await AlreadyPostedAsync(JournalSourceType.SubscriptionSale, subscriptionId, cancellationToken))
+        {
+            return null;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var assetAccount = paymentMethod == PosPaymentMethod.Cash
+            ? await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken)
+            : await GetAccountAsync(AccountingAccountCodes.CardReceivable, cancellationToken);
+        var deferredAccount = await GetAccountAsync(AccountingAccountCodes.SubscriptionDeferredRevenue, cancellationToken);
+
+        var tehranNow = _dateTime.UtcNow.ToOffset(TimeSpan.FromHours(3.5));
+        var entryDate = DateOnly.FromDateTime(tehranNow.DateTime);
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+
+        var entry = new JournalEntry(
+            reference,
+            entryDate,
+            JournalSourceType.SubscriptionSale,
+            string.IsNullOrWhiteSpace(description) ? "فروش بسته اشتراک مشتری" : description.Trim(),
+            subscriptionId == Guid.Empty ? null : subscriptionId);
+
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            assetAccount.Id,
+            rounded,
+            0m,
+            paymentMethod == PosPaymentMethod.Cash ? "دریافت نقدی فروش اشتراک" : "دریافت کارتی فروش اشتراک"));
+        entry.AddLine(new JournalLine(
+            entry.Id,
+            deferredAccount.Id,
+            0m,
+            rounded,
+            "پیش‌دریافت فروش اشتراک"));
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+        return entry.Id;
+    }
+
+    public async Task<Guid?> PostSubscriptionCancelRefundAsync(
+        Guid subscriptionId,
+        decimal refundAmount,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        var rounded = Math.Round(refundAmount, 2, MidpointRounding.AwayFromZero);
+        if (rounded <= 0m)
+        {
+            return null;
+        }
+
+        if (subscriptionId != Guid.Empty &&
+            await AlreadyPostedAsync(JournalSourceType.SubscriptionRefund, subscriptionId, cancellationToken))
+        {
+            return null;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var deferredAccount = await GetAccountAsync(AccountingAccountCodes.SubscriptionDeferredRevenue, cancellationToken);
+        var walletLiabilityAccount = await GetAccountAsync(AccountingAccountCodes.CustomerWalletLiability, cancellationToken);
+
+        var tehranNow = _dateTime.UtcNow.ToOffset(TimeSpan.FromHours(3.5));
+        var entryDate = DateOnly.FromDateTime(tehranNow.DateTime);
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+
+        var entry = new JournalEntry(
+            reference,
+            entryDate,
+            JournalSourceType.SubscriptionRefund,
+            string.IsNullOrWhiteSpace(description) ? "انتقال مانده لغو اشتراک به کیف پول" : description.Trim(),
+            subscriptionId == Guid.Empty ? null : subscriptionId);
+
+        entry.AddLine(new JournalLine(entry.Id, deferredAccount.Id, rounded, 0m, "کاهش پیش‌دریافت بابت لغو اشتراک"));
+        entry.AddLine(new JournalLine(entry.Id, walletLiabilityAccount.Id, 0m, rounded, "افزایش کیف پول مشتری بابت لغو اشتراک"));
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
         return entry.Id;
     }
 }

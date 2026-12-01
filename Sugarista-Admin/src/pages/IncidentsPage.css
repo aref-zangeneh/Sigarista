@@ -51,7 +51,7 @@
   padding: 0.26rem 0.68rem !important;
   border-radius: 999px !important;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
   color: var(--text);
   font-size: 0.77rem !important;
   font-weight: 600;
@@ -76,7 +76,7 @@
   padding: 0.75rem 0.95rem;
   border-radius: 11px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -127,7 +127,7 @@
   padding-inline-start: 1.2rem;
   border-radius: 12px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
   overflow: hidden;
 }
 

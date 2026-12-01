@@ -58,7 +58,8 @@ public class CafeIncident : BaseAuditableEntity
         string? resolutionNotes = null,
         string? reportedByName = null,
         string? resolvedByName = null,
-        string? photoUrl = null)
+        string? photoUrl = null,
+        Guid? assetId = null)
     {
         if (string.IsNullOrWhiteSpace(incidentCode))
         {
@@ -81,7 +82,8 @@ public class CafeIncident : BaseAuditableEntity
             resolutionNotes,
             reportedByName,
             resolvedByName,
-            photoUrl);
+            photoUrl,
+            assetId);
     }
 
     public string IncidentCode { get; private set; } = string.Empty;
@@ -114,6 +116,10 @@ public class CafeIncident : BaseAuditableEntity
 
     public string? PhotoUrl { get; private set; }
 
+    public Guid? AssetId { get; private set; }
+
+    public CafeAsset? Asset { get; private set; }
+
     public int? DurationMinutes =>
         ResolvedAt.HasValue && ResolvedAt.Value >= OccurredAt
             ? (int)Math.Round((ResolvedAt.Value - OccurredAt).TotalMinutes)
@@ -133,7 +139,8 @@ public class CafeIncident : BaseAuditableEntity
         string? resolutionNotes,
         string? reportedByName,
         string? resolvedByName,
-        string? photoUrl)
+        string? photoUrl,
+        Guid? assetId = null)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -158,6 +165,7 @@ public class CafeIncident : BaseAuditableEntity
         ResolvedAt = resolvedAt;
         Location = NormalizeOptional(location, 150);
         Description = NormalizeOptional(description, 2000);
+        AssetId = assetId == Guid.Empty ? null : assetId;
         ImpactSummary = NormalizeOptional(impactSummary, 1000);
         EstimatedLossAmount = estimatedLossAmount;
         ResolutionNotes = NormalizeOptional(resolutionNotes, 2000);

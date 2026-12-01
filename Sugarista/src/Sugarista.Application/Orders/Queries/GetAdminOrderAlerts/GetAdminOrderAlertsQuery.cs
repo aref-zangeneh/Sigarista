@@ -44,7 +44,11 @@ public class GetAdminOrderAlertsQueryHandler : IRequestHandler<GetAdminOrderAler
 
         var paidOrders = await _dbContext.Orders
             .AsNoTracking()
-            .Where(o => o.Status == OrderStatus.Paid)
+            .Where(o => o.Status == OrderStatus.Paid &&
+                        (o.FulfillmentStatus == FulfillmentStatus.None ||
+                         o.FulfillmentStatus == FulfillmentStatus.Registered ||
+                         o.FulfillmentStatus == FulfillmentStatus.Preparing ||
+                         o.FulfillmentStatus == FulfillmentStatus.Ready))
             .Select(o => new AdminOrderAlertItemDto(
                 o.Id,
                 o.TrackingCode,

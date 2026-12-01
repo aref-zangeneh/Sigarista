@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Accounting.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Orders.Commands.UpdateAdminOrder;
+using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.Orders.Commands.SetOrderAccountingExclusion;
 
@@ -25,19 +27,27 @@ public class SetOrderAccountingExclusionCommandHandler
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IAccountingService _accountingService;
+    private readonly ICurrentUserService? _currentUserService;
 
     public SetOrderAccountingExclusionCommandHandler(
         IApplicationDbContext dbContext,
-        IAccountingService accountingService)
+        IAccountingService accountingService,
+        ICurrentUserService? currentUserService = null)
     {
         _dbContext = dbContext;
         _accountingService = accountingService;
+        _currentUserService = currentUserService;
     }
 
     public async Task<AdminOrderDetailDto> Handle(
         SetOrderAccountingExclusionCommand request,
         CancellationToken cancellationToken)
     {
+        if (_currentUserService is not null &&
+            !_currentUserService.HasPermission(AdminPermissions.Accounting.Update))
+        {
+            throw new DomainException("شما مجوز تغییر وضعیت حسابداری سفارش را ندارید.");
+        }
         var order = await _dbContext.Orders
             .Include(o => o.Lines)
             .Include(o => o.Payments)

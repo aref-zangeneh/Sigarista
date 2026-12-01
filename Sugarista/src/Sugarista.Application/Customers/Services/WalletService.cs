@@ -136,7 +136,7 @@ public static class WalletService
         Customer customer,
         CancellationToken cancellationToken = default)
     {
-        if (!settings.WalletEnabled)
+        if (!settings.WalletEnabled || order.IsNonRevenue)
         {
             return;
         }
@@ -209,10 +209,10 @@ public static class WalletService
     }
 
     /// <summary>
-    /// Logs expired cashback out of the wallet as its own visible
-    /// transaction. Runs before any spend or balance display so the customer
-    /// always sees an honest balance; expired lots are only retired while the
-    /// balance still covers them, so the balance can never dip below zero.
+    /// Retires expired cashback using cashback-first FIFO accounting so that
+    /// cashback already spent on orders is never deducted again from a
+    /// customer's real cash top-ups. Every due cashback lot is marked retired
+    /// once its expiry passes, making the sweep strictly idempotent.
     /// </summary>
     public static async Task<int> ExpireDueCashbackAsync(
         IApplicationDbContext dbContext,
@@ -220,43 +220,101 @@ public static class WalletService
         CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.UtcNow;
-        if (wallet.Balance <= 0)
+
+        var hasDue = await dbContext.WalletTransactions
+            .AnyAsync(transaction => transaction.WalletId == wallet.Id &&
+                                     transaction.Type == WalletTransactionType.Cashback &&
+                                     transaction.ExpiresAt != null &&
+                                     transaction.ExpiresAt <= now,
+                      cancellationToken);
+
+        if (!hasDue)
         {
             return 0;
         }
 
-        var dueTransactions = await dbContext.WalletTransactions
-            .Where(transaction => transaction.WalletId == wallet.Id &&
-                                  transaction.Type == WalletTransactionType.Cashback &&
-                                  transaction.ExpiresAt != null &&
-                                  transaction.ExpiresAt <= now)
-            .OrderBy(transaction => transaction.ExpiresAt)
+        // Load full wallet ledger chronologically to compute exact unspent
+        // remaining amount per cashback lot via FIFO consumption.
+        var history = await dbContext.WalletTransactions
+            .Where(transaction => transaction.WalletId == wallet.Id)
+            .OrderBy(transaction => transaction.CreatedAt)
+            .ThenBy(transaction => transaction.Id)
             .ToListAsync(cancellationToken);
 
-        var expiredCount = 0;
-        foreach (var transaction in dueTransactions)
+        var activeCashbackLots = new List<(WalletTransaction Tx, decimal Remaining)>();
+
+        foreach (var tx in history)
         {
-            var amount = transaction.Amount;
-            if (amount <= 0 || wallet.Balance < amount)
+            if (tx.Type == WalletTransactionType.Cashback && tx.Amount > 0m)
             {
-                // Already spent most of the balance — keep the lot pending
-                // until the balance can cover its retirement honestly.
+                activeCashbackLots.Add((tx, tx.Amount));
                 continue;
             }
 
-            wallet.Debit(amount);
-            dbContext.WalletTransactions.Add(new WalletTransaction(
-                wallet.Id,
-                WalletTransactionType.Adjustment,
-                -amount,
-                wallet.Balance,
-                $"انقضای کش‌بک ({transaction.Description})"));
-            // Retire the lot: clearing the marker makes the sweep idempotent.
-            transaction.MarkExpiryLogged();
-            expiredCount++;
+            if (tx.Amount < 0m)
+            {
+                // Skip prior expiry log lines when calculating spend consumption
+                // against still-unretired lots, because retired lots already had
+                // ExpiresAt cleared.
+                var isExpiryLine = tx.Type == WalletTransactionType.Adjustment &&
+                                   tx.Description.StartsWith("انقضای کش‌بک", StringComparison.Ordinal);
+                if (isExpiryLine)
+                {
+                    continue;
+                }
+
+                var toConsume = -tx.Amount;
+                for (var i = 0; i < activeCashbackLots.Count && toConsume > 0m; i++)
+                {
+                    var lot = activeCashbackLots[i];
+                    if (lot.Remaining <= 0m)
+                    {
+                        continue;
+                    }
+
+                    // A lot can only be consumed by debits before it expired.
+                    if (lot.Tx.ExpiresAt is { } lotExpiry && tx.CreatedAt > lotExpiry)
+                    {
+                        continue;
+                    }
+
+                    var consumed = Math.Min(lot.Remaining, toConsume);
+                    activeCashbackLots[i] = (lot.Tx, lot.Remaining - consumed);
+                    toConsume -= consumed;
+                }
+            }
         }
 
-        if (expiredCount > 0)
+        var expiredCount = 0;
+        var anyMarked = false;
+
+        foreach (var (tx, remainingUnspent) in activeCashbackLots)
+        {
+            if (tx.ExpiresAt is null || tx.ExpiresAt > now)
+            {
+                continue;
+            }
+
+            var expireAmount = Math.Min(Math.Max(0m, remainingUnspent), wallet.Balance);
+            if (expireAmount > 0m)
+            {
+                wallet.Debit(expireAmount);
+                dbContext.WalletTransactions.Add(new WalletTransaction(
+                    wallet.Id,
+                    WalletTransactionType.Adjustment,
+                    -expireAmount,
+                    wallet.Balance,
+                    $"انقضای کش‌بک ({tx.Description})"));
+                expiredCount++;
+            }
+
+            // Always retire the lot once its expiry has passed so already-spent
+            // cashback can never stay pending and eat future cash top-ups.
+            tx.MarkExpiryLogged();
+            anyMarked = true;
+        }
+
+        if (expiredCount > 0 || anyMarked)
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
@@ -264,12 +322,18 @@ public static class WalletService
         return expiredCount;
     }
 
-    /// <summary>Returns the wallet spend of a paid order when it is cancelled; logged as Refund.</summary>
+    /// <summary>
+    /// Returns the wallet spend of a paid/failed order when it is cancelled,
+    /// and claws back any cashback previously awarded for that order (clamped
+    /// to the current wallet balance so the balance never goes negative).
+    /// </summary>
     public static async Task RefundCancelledOrderAsync(
         IApplicationDbContext dbContext,
         Order order,
         CancellationToken cancellationToken = default)
     {
+        var changed = false;
+
         var purchaseTransactions = await dbContext.WalletTransactions
             .Include(transaction => transaction.Wallet)
             .Where(transaction => transaction.OrderId == order.Id && transaction.Type == WalletTransactionType.Purchase)
@@ -278,32 +342,70 @@ public static class WalletService
         var alreadyRefunded = await dbContext.WalletTransactions
             .AnyAsync(transaction => transaction.OrderId == order.Id && transaction.Type == WalletTransactionType.Refund, cancellationToken);
 
-        if (purchaseTransactions.Count == 0 || alreadyRefunded)
+        if (purchaseTransactions.Count > 0 && !alreadyRefunded)
         {
-            return;
+            var refundTotal = purchaseTransactions.Sum(transaction => -transaction.Amount);
+            if (refundTotal > 0)
+            {
+                foreach (var walletGroup in purchaseTransactions.GroupBy(transaction => transaction.WalletId))
+                {
+                    var wallet = walletGroup.First().Wallet;
+                    wallet.Credit(refundTotal);
+                    dbContext.WalletTransactions.Add(new WalletTransaction(
+                        walletGroup.Key,
+                        WalletTransactionType.Refund,
+                        refundTotal,
+                        wallet.Balance,
+                        $"برگشت هزینهٔ کیف پول سفارش لغو شده {order.TrackingCode}",
+                        order.Id));
+                    changed = true;
+                }
+            }
         }
 
-        var refundTotal = purchaseTransactions.Sum(transaction => -transaction.Amount);
-        if (refundTotal <= 0)
+        // Claw back cashback granted for this cancelled order (idempotent).
+        var cashbackTransactions = await dbContext.WalletTransactions
+            .Include(transaction => transaction.Wallet)
+            .Where(transaction => transaction.OrderId == order.Id && transaction.Type == WalletTransactionType.Cashback && transaction.Amount > 0m)
+            .ToListAsync(cancellationToken);
+
+        var alreadyClawedBack = await dbContext.WalletTransactions
+            .AnyAsync(transaction => transaction.OrderId == order.Id &&
+                                     transaction.Type == WalletTransactionType.Adjustment &&
+                                     transaction.Amount < 0m,
+                      cancellationToken);
+
+        if (cashbackTransactions.Count > 0 && !alreadyClawedBack)
         {
-            return;
+            foreach (var walletGroup in cashbackTransactions.GroupBy(transaction => transaction.WalletId))
+            {
+                var wallet = walletGroup.First().Wallet;
+                var grantedCashback = walletGroup.Sum(t => t.Amount);
+                var clawback = Math.Min(grantedCashback, wallet.Balance);
+                if (clawback > 0m)
+                {
+                    wallet.Debit(clawback);
+                    dbContext.WalletTransactions.Add(new WalletTransaction(
+                        walletGroup.Key,
+                        WalletTransactionType.Adjustment,
+                        -clawback,
+                        wallet.Balance,
+                        $"بازگشت کش‌بک سفارش لغو شده {order.TrackingCode}",
+                        order.Id));
+                    changed = true;
+                }
+
+                foreach (var cbTx in walletGroup)
+                {
+                    cbTx.MarkExpiryLogged();
+                    changed = true;
+                }
+            }
         }
 
-        // All purchases belong to one wallet — credit it once, no matter how
-        // many purchase lines were written for the order.
-        foreach (var walletGroup in purchaseTransactions.GroupBy(transaction => transaction.WalletId))
+        if (changed)
         {
-            var wallet = walletGroup.First().Wallet;
-            wallet.Credit(refundTotal);
-            dbContext.WalletTransactions.Add(new WalletTransaction(
-                walletGroup.Key,
-                WalletTransactionType.Refund,
-                refundTotal,
-                wallet.Balance,
-                $"برگشت هزینهٔ کیف پول سفارش لغو شده {order.TrackingCode}",
-                order.Id));
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

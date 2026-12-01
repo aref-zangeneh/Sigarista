@@ -134,7 +134,9 @@ public class GetCostDashboardQueryHandler : IRequestHandler<GetCostDashboardQuer
 
         var paidOrders = _dbContext.Orders
             .AsNoTracking()
-            .Where(order => order.Status == OrderStatus.Paid && !order.IsExcludedFromAccounting);
+            .Where(order => order.Status == OrderStatus.Paid &&
+                            order.OrderKind == OrderKind.Standard &&
+                            !order.IsExcludedFromAccounting);
 
         var salesLast30 = await paidOrders
             .Where(order => order.CreatedAt >= DateTimeOffset.UtcNow.AddDays(-30))
@@ -196,6 +198,12 @@ public class GetCostDashboardQueryHandler : IRequestHandler<GetCostDashboardQuer
             var totalSale = totalSales.TryGetValue(item.Id, out var total) ? total : null;
             var defaultPrice = item.MediumPrice ?? item.SmallPrice ?? item.LargePrice ?? item.SpecialOfferPrice ?? item.Price;
 
+            var sold30 = last30sale?.Quantity ?? 0;
+            var soldAll = totalSale?.Quantity ?? 0;
+            var dailyAvg = sold30 > 0
+                ? Math.Round(sold30 / 30d, 1)
+                : (spanDays > 0 ? Math.Round(soldAll / spanDays, 1) : 0);
+
             return new CostControlMenuItemDto(
                 item.Id,
                 item.CategoryId,
@@ -214,9 +222,9 @@ public class GetCostDashboardQueryHandler : IRequestHandler<GetCostDashboardQuer
                 item.MediumPrice,
                 item.LargePrice,
                 effectiveRecipe,
-                last30sale?.Quantity ?? 0,
-                totalSale?.Quantity ?? 0,
-                spanDays > 0 ? Math.Round((totalSale?.Quantity ?? 0) / spanDays, 1) : 0,
+                sold30,
+                soldAll,
+                dailyAvg,
                 last30sale?.Last ?? totalSale?.Last);
         }).ToList();
 

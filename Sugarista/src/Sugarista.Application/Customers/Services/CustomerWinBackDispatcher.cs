@@ -51,6 +51,10 @@ public class CustomerWinBackDispatcher
         var dueCustomers = await _dbContext.Customers
             .Where(customer => customer.IsActive)
             .Where(customer => customer.WinBackSentAt == null || customer.WinBackSentAt < cutoff)
+            .Where(customer => customer.Orders.Any(order =>
+                order.Status == OrderStatus.Paid &&
+                order.OrderKind == OrderKind.Standard &&
+                order.PaidAt != null))
             .Where(customer => !customer.Orders.Any(order =>
                 order.Status == OrderStatus.Paid && order.PaidAt != null && order.PaidAt.Value >= cutoff))
             .OrderBy(customer => customer.CreatedAt)
@@ -100,7 +104,7 @@ public class CustomerWinBackDispatcher
                 continue;
             }
 
-            var message = $"سلام {customer.PersianName}, به شوگاریستا خوش اومدید. برای بازگشت به این رستوران، کد تخفیف «{WinBackDiscountCode}» را در سبد خرید وارد کنید.";
+            var message = $"سلام {customer.PersianName} عزیز، دلتنگ حضورتان در کافه شوگاریستا هستیم! برای سفارش بعدی خود کد تخفیف «{WinBackDiscountCode}» را در سبد خرید وارد کنید.";
 
             try
             {

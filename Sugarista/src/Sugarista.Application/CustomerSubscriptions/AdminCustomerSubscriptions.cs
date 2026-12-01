@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Accounting.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
 using Sugarista.Domain.Entities;
@@ -76,7 +77,8 @@ public class GetAdminCustomerSubscriptionsQueryHandler
 /// <summary>Admin sells/activates a package for a customer.</summary>
 public record ActivateCustomerSubscriptionCommand(
     Guid CustomerId,
-    Guid PackageId) : IRequest<AdminCustomerSubscriptionDto>;
+    Guid PackageId,
+    PosPaymentMethod PaymentMethod = PosPaymentMethod.Card) : IRequest<AdminCustomerSubscriptionDto>;
 
 public class ActivateCustomerSubscriptionCommandValidator : AbstractValidator<ActivateCustomerSubscriptionCommand>
 {
@@ -91,10 +93,14 @@ public class ActivateCustomerSubscriptionCommandHandler
     : IRequestHandler<ActivateCustomerSubscriptionCommand, AdminCustomerSubscriptionDto>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IAccountingService? _accountingService;
 
-    public ActivateCustomerSubscriptionCommandHandler(IApplicationDbContext dbContext)
+    public ActivateCustomerSubscriptionCommandHandler(
+        IApplicationDbContext dbContext,
+        IAccountingService? accountingService = null)
     {
         _dbContext = dbContext;
+        _accountingService = accountingService;
     }
 
     public async Task<AdminCustomerSubscriptionDto> Handle(
@@ -131,6 +137,16 @@ public class ActivateCustomerSubscriptionCommandHandler
         _dbContext.CustomerSubscriptions.Add(subscription);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        if (_accountingService is not null && subscription.Price > 0m)
+        {
+            await _accountingService.PostSubscriptionSaleAsync(
+                subscription.Id,
+                subscription.Price,
+                request.PaymentMethod,
+                $"فروش بسته اشتراک «{subscription.PackageName}»",
+                cancellationToken);
+        }
+
         return new AdminCustomerSubscriptionDto(
             subscription.Id,
             subscription.PackageId,
@@ -162,10 +178,14 @@ public class CancelCustomerSubscriptionCommandHandler
     : IRequestHandler<CancelCustomerSubscriptionCommand, AdminCustomerSubscriptionDto>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IAccountingService? _accountingService;
 
-    public CancelCustomerSubscriptionCommandHandler(IApplicationDbContext dbContext)
+    public CancelCustomerSubscriptionCommandHandler(
+        IApplicationDbContext dbContext,
+        IAccountingService? accountingService = null)
     {
         _dbContext = dbContext;
+        _accountingService = accountingService;
     }
 
     public async Task<AdminCustomerSubscriptionDto> Handle(
@@ -179,6 +199,11 @@ public class CancelCustomerSubscriptionCommandHandler
         if (subscription.Status == CustomerSubscriptionStatus.Cancelled)
         {
             throw new DomainException("این اشتراک قبلاً لغو شده است.");
+        }
+
+        if (subscription.Status != CustomerSubscriptionStatus.Active || subscription.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            throw new DomainException("امکان لغو اشتراک منقضی‌شده یا تکمیل‌شده وجود ندارد.");
         }
 
         var refundAmount = request.TransferToWallet ? subscription.RemainingValue : 0m;
@@ -197,6 +222,15 @@ public class CancelCustomerSubscriptionCommandHandler
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_accountingService is not null && refundAmount > 0m)
+        {
+            await _accountingService.PostSubscriptionCancelRefundAsync(
+                subscription.Id,
+                refundAmount,
+                $"انتقال مانده لغو اشتراک «{subscription.PackageName}» به کیف پول",
+                cancellationToken);
+        }
 
         return new AdminCustomerSubscriptionDto(
             subscription.Id,

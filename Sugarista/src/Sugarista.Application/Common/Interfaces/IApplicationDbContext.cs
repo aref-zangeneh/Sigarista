@@ -113,6 +113,8 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.CafeIncident> CafeIncidents { get; }
 
+    DbSet<Sugarista.Domain.Entities.CashShift> CashShifts { get; }
+
     DbSet<Sugarista.Domain.Entities.CustomerDemand> CustomerDemands { get; }
 
     DbSet<Sugarista.Domain.Entities.BackupCloudTarget> BackupCloudTargets { get; }

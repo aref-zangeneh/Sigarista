@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Customers.Services;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -19,10 +20,14 @@ namespace Sugarista.Api.Controllers;
 public class AdminCustomerDemandsController : ApiControllerBase
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IMaintenanceSmsSender? _smsSender;
 
-    public AdminCustomerDemandsController(IApplicationDbContext dbContext)
+    public AdminCustomerDemandsController(
+        IApplicationDbContext dbContext,
+        IMaintenanceSmsSender? smsSender = null)
     {
         _dbContext = dbContext;
+        _smsSender = smsSender;
     }
 
     [HttpGet]
@@ -86,7 +91,8 @@ public class AdminCustomerDemandsController : ApiControllerBase
                 var groupTotal = g.Sum(i => i.RequestedCount);
                 var uniquePhones = g
                     .Where(i => !string.IsNullOrWhiteSpace(i.CustomerPhone))
-                    .Select(i => i.CustomerPhone!.Trim())
+                    .Select(i => CustomerDirectoryService.NormalizePhone(i.CustomerPhone))
+                    .Where(p => !string.IsNullOrWhiteSpace(p))
                     .Distinct()
                     .Count();
                 var pct = totalRequests > 0
@@ -131,15 +137,37 @@ public class AdminCustomerDemandsController : ApiControllerBase
         try
         {
             var recorder = ResolveCurrentAdminName();
+            var normalizedKey = CustomerDemand.NormalizeDemandKey(request.RequestedItem ?? string.Empty);
+
+            // Preserve existing group status (e.g., Planned / AddedToMenu) so "+1 demand" never silently reverts it to Open.
+            var effectiveStatus = request.Status;
+            if (effectiveStatus == CustomerDemandStatus.Open && !string.IsNullOrWhiteSpace(normalizedKey))
+            {
+                var existingStatus = await _dbContext.CustomerDemands
+                    .AsNoTracking()
+                    .Where(x => x.NormalizedKey == normalizedKey)
+                    .OrderByDescending(x => x.RequestedAt)
+                    .Select(x => (CustomerDemandStatus?)x.Status)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (existingStatus.HasValue && existingStatus.Value != CustomerDemandStatus.Open)
+                {
+                    effectiveStatus = existingStatus.Value;
+                }
+            }
+
+            var normalizedPhone = string.IsNullOrWhiteSpace(request.CustomerPhone)
+                ? null
+                : CustomerDirectoryService.NormalizePhone(request.CustomerPhone);
+
             var entity = new CustomerDemand(
                 requestedItem: request.RequestedItem ?? string.Empty,
                 category: request.Category,
                 requestedCount: request.RequestedCount > 0 ? request.RequestedCount : 1,
                 requestedAt: request.RequestedAt ?? DateTimeOffset.UtcNow,
                 channel: request.Channel ?? "POS",
-                status: request.Status,
+                status: effectiveStatus,
                 customerName: request.CustomerName,
-                customerPhone: request.CustomerPhone,
+                customerPhone: normalizedPhone,
                 notes: request.Notes,
                 recordedByName: recorder);
 
@@ -177,6 +205,68 @@ public class AdminCustomerDemandsController : ApiControllerBase
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return Ok(new { updatedCount = rows.Count });
+    }
+
+    [HttpPost("notify-group")]
+    [RequirePermission(AdminPermissions.CustomerDemands.Update)]
+    public async Task<ActionResult<object>> NotifyWaitingCustomers(
+        [FromBody] NotifyDemandGroupRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.NormalizedKey))
+        {
+            return BadRequest(new { message = "کلید آیتم نامعتبر است." });
+        }
+
+        if (_smsSender is null)
+        {
+            return BadRequest(new { message = "سرویس پیامک فعال نیست." });
+        }
+
+        var key = CustomerDemand.NormalizeDemandKey(request.NormalizedKey);
+        var rows = await _dbContext.CustomerDemands
+            .AsNoTracking()
+            .Where(x => x.NormalizedKey == key)
+            .OrderByDescending(x => x.RequestedAt)
+            .ToListAsync(cancellationToken);
+
+        if (rows.Count == 0)
+        {
+            return NotFound(new { message = "درخواستی برای این آیتم پیدا نشد." });
+        }
+
+        var itemName = rows[0].RequestedItem;
+        var phones = rows
+            .Select(r => CustomerDirectoryService.NormalizePhone(r.CustomerPhone))
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Distinct()
+            .ToList();
+
+        if (phones.Count == 0)
+        {
+            return BadRequest(new { message = "هیچ شماره موبایلی برای مشتریان منتظر این آیتم ثبت نشده است." });
+        }
+
+        var smsBody = string.IsNullOrWhiteSpace(request.CustomMessage)
+            ? $"خبر خوب از کافه شوگاریستا! «{itemName}» که قبلاً درخواست کرده بودید، به منو اضافه شد. منتظر حضورتان هستیم!"
+            : request.CustomMessage.Trim();
+
+        var sentCount = 0;
+        var failedCount = 0;
+        foreach (var phone in phones)
+        {
+            try
+            {
+                await _smsSender.SendAsync(phone, smsBody, cancellationToken);
+                sentCount++;
+            }
+            catch
+            {
+                failedCount++;
+            }
+        }
+
+        return Ok(new { sentCount, failedCount, totalPhones = phones.Count, itemName });
     }
 
     [HttpDelete("{id:guid}")]
@@ -267,3 +357,7 @@ public record CreateCustomerDemandRequest(
 public record UpdateDemandGroupStatusRequest(
     string NormalizedKey,
     CustomerDemandStatus Status);
+
+public record NotifyDemandGroupRequest(
+    string NormalizedKey,
+    string? CustomMessage = null);

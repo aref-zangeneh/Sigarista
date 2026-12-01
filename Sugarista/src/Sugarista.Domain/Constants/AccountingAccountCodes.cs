@@ -10,6 +10,8 @@ public static class AccountingAccountCodes
     public const string AccountsReceivable = "1200";
     public const string AccountsPayable = "2010";
     public const string AffiliatePayable = "2020";
+    public const string CustomerWalletLiability = "2030";
+    public const string SubscriptionDeferredRevenue = "2040";
     public const string InputVat = "2110";
     public const string PartnerCapital = "3010";
     public const string PartnerDrawings = "3020";
@@ -30,6 +32,8 @@ public static class AccountingAccountCodes
         (AccountsReceivable, "Accounts Receivable", "حساب‌های دریافتنی", AccountType.Asset),
         (AccountsPayable, "Accounts Payable", "حساب‌های پرداختنی", AccountType.Liability),
         (AffiliatePayable, "Affiliate Commissions Payable", "بدهی پورسانت همکاران فروش", AccountType.Liability),
+        (CustomerWalletLiability, "Customer Wallet Liability", "کیف پول مشتریان (بدهی به مشتری)", AccountType.Liability),
+        (SubscriptionDeferredRevenue, "Subscription Deferred Revenue", "پیش‌دریافت اشتراک مشتریان", AccountType.Liability),
         (InputVat, "Input VAT", "مالیات بر ارزش افزوده ورودی", AccountType.Asset),
         (PartnerCapital, "Partner Capital", "سرمایه شرکا", AccountType.Equity),
         (PartnerDrawings, "Partner Drawings", "برداشت شرکا", AccountType.Equity),

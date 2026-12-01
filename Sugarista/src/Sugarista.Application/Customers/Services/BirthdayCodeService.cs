@@ -15,7 +15,10 @@ namespace Sugarista.Application.Customers.Services;
 public static class BirthdayCodeService
 {
     public static string BuildMarker(Guid customerId, DateOnly birthday) =>
-        $"birthday:{customerId:N}:{birthday.Day:d2}/{birthday.Month:d2}";
+        BuildMarker(customerId, birthday, DateTimeOffset.UtcNow.Year);
+
+    public static string BuildMarker(Guid customerId, DateOnly birthday, int year) =>
+        $"birthday:{customerId:N}:{year:d4}:{birthday.Day:d2}/{birthday.Month:d2}";
 
     public static async Task<Discount?> EnsurePersonalCodeAsync(
         IApplicationDbContext dbContext,
@@ -38,7 +41,7 @@ public static class BirthdayCodeService
             return null;
         }
 
-        var marker = BuildMarker(customer.Id, customer.DateOfBirth.Value);
+        var marker = BuildMarker(customer.Id, customer.DateOfBirth.Value, startsAt.Value.Year);
 
         var existing = await dbContext.Discounts
             .AsNoTracking()

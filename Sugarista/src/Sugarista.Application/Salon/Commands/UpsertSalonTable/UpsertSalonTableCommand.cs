@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.Salon.Commands.UpsertSalonTable;
 
@@ -45,6 +46,16 @@ public class UpsertSalonTableCommandHandler : IRequestHandler<UpsertSalonTableCo
             var table = await _dbContext.SalonTables
                 .FirstOrDefaultAsync(existingTable => existingTable.Id == tableId, cancellationToken)
                 ?? throw new KeyNotFoundException("Salon table was not found.");
+
+            if (!request.IsActive)
+            {
+                var isOccupied = await _dbContext.TableSessions
+                    .AnyAsync(s => s.TableId == tableId && s.EndedAt == null, cancellationToken);
+                if (isOccupied)
+                {
+                    throw new DomainException("امکان غیرفعال کردن میز اشغال‌شده وجود ندارد؛ ابتدا میز را آزاد کنید.");
+                }
+            }
 
             table.Update(normalizedName, request.Capacity, request.DisplayOrder, request.IsActive);
             await _dbContext.SaveChangesAsync(cancellationToken);

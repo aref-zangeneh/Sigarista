@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Salon.Queries.GetSalonStatus;
 
@@ -23,7 +24,9 @@ public record SalonTableStatusDto(
     int PeopleCount,
     DateTimeOffset? StartedAt,
     int DurationMinutes,
-    string? Note);
+    string? Note,
+    int OpenOrderCount = 0,
+    decimal OpenOrderTotal = 0m);
 
 public class GetSalonStatusQueryHandler : IRequestHandler<GetSalonStatusQuery, SalonStatusDto>
 {
@@ -64,12 +67,29 @@ public class GetSalonStatusQueryHandler : IRequestHandler<GetSalonStatusQuery, S
             })
             .ToListAsync(cancellationToken);
 
+        var openOrdersByTable = await _dbContext.Orders
+            .AsNoTracking()
+            .Where(o => o.SalonTableId != null &&
+                        (o.Status == OrderStatus.Held ||
+                         o.Status == OrderStatus.PendingPayment ||
+                         o.Status == OrderStatus.PartiallyPaid))
+            .GroupBy(o => o.SalonTableId!.Value)
+            .Select(g => new
+            {
+                TableId = g.Key,
+                Count = g.Count(),
+                Total = g.Sum(x => x.TotalAmount - x.AmountPaid)
+            })
+            .ToDictionaryAsync(x => x.TableId, cancellationToken);
+
         var tableStatuses = tables
             .Select(table =>
             {
                 var durationMinutes = table.ActiveSession is null
                     ? 0
                     : Math.Max(0, (int)Math.Floor((now - table.ActiveSession.StartedAt).TotalMinutes));
+
+                var openInfo = openOrdersByTable.TryGetValue(table.Id, out var info) ? info : null;
 
                 return new SalonTableStatusDto(
                     table.Id,
@@ -82,7 +102,9 @@ public class GetSalonStatusQueryHandler : IRequestHandler<GetSalonStatusQuery, S
                     table.ActiveSession?.PeopleCount ?? 0,
                     table.ActiveSession?.StartedAt,
                     durationMinutes,
-                    table.ActiveSession?.Note);
+                    table.ActiveSession?.Note,
+                    openInfo?.Count ?? 0,
+                    Math.Max(0m, openInfo?.Total ?? 0m));
             })
             .ToList();
 

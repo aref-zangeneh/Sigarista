@@ -122,6 +122,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<CafeIncident> CafeIncidents => Set<CafeIncident>();
 
+    public DbSet<CashShift> CashShifts => Set<CashShift>();
+
     public DbSet<CustomerDemand> CustomerDemands => Set<CustomerDemand>();
 
     public DbSet<BackupCloudTarget> BackupCloudTargets => Set<BackupCloudTarget>();

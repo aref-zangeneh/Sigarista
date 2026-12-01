@@ -29,7 +29,7 @@
   padding: 0.65rem 0.85rem;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
 }
 
 .cd-presets {
@@ -70,6 +70,7 @@
   gap: 0.35rem;
   font-size: 0.75rem;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /* ── KPI Grid ── */
@@ -83,7 +84,7 @@
   padding: 0.75rem 0.95rem;
   border-radius: 11px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -159,7 +160,7 @@
   padding: 0.8rem 0.95rem;
   border-radius: 11px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-soft, var(--surface));
 }
 
 .cd-rank-top {

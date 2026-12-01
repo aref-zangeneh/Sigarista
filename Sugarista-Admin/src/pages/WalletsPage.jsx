@@ -124,7 +124,12 @@ export function WalletsPage() {
     try {
       const qs = buildWalletsQueryString(filters)
       const data = await apiRequest(`/admin/wallets?${qs}`, { token: session.token })
-      setWalletsData(data ?? { items: [], totalCount: 0, pageNumber: 1, totalPages: 1 })
+      setWalletsData({
+        items: Array.isArray(data?.items) ? data.items : [],
+        totalCount: Number(data?.totalCount) || 0,
+        pageNumber: Math.max(1, Number(data?.pageNumber) || 1),
+        totalPages: Math.max(1, Number(data?.totalPages) || 1),
+      })
     } catch (err) {
       setError(err.message || 'خطا در دریافت فهرست کیف پول‌ها.')
     } finally {
@@ -138,7 +143,12 @@ export function WalletsPage() {
     try {
       const qs = buildWalletTransactionsQueryString(filters)
       const data = await apiRequest(`/admin/wallets/transactions?${qs}`, { token: session.token })
-      setTxData(data ?? { items: [], totalCount: 0, pageNumber: 1, totalPages: 1 })
+      setTxData({
+        items: Array.isArray(data?.items) ? data.items : [],
+        totalCount: Number(data?.totalCount) || 0,
+        pageNumber: Math.max(1, Number(data?.pageNumber) || 1),
+        totalPages: Math.max(1, Number(data?.totalPages) || 1),
+      })
     } catch (err) {
       setError(err.message || 'خطا در دریافت دفتر کل تراکنش‌ها.')
     } finally {

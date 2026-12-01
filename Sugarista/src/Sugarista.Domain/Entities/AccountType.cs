@@ -20,7 +20,10 @@ public enum JournalSourceType
     OperatingExpense,
     AffiliateCommission,
     AffiliatePayout,
-    InventoryWaste
+    InventoryWaste,
+    WalletTopUp,
+    SubscriptionSale,
+    SubscriptionRefund
 }
 
 public enum PartnerCapitalTransactionType

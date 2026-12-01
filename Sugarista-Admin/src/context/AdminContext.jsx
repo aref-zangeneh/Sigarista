@@ -68,7 +68,7 @@ export function AdminProvider({ children }) {
   const location = useLocation()
   const activeTab = useMemo(() => tabForPath(location.pathname), [location.pathname])
   const [session, setSession] = useState(loadStoredSession)
-  const [loginForm, setLoginForm] = useState({ username: 'admin', password: 'ChangeMe123!' })
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' })
   const [categoryOptions, setCategoryOptions] = useState([])
   const [menuItemOptions, setMenuItemOptions] = useState([])
   const [ingredientOptions, setIngredientOptions] = useState([])
@@ -602,7 +602,7 @@ export function AdminProvider({ children }) {
     const statusData = await apiRequest('/admin/salon/status', { token })
     setSalonStatus(statusData)
     setSalonTableForm((currentForm) =>
-      currentForm.id
+      currentForm.id || currentForm.name?.trim()
         ? currentForm
         : { ...emptySalonTableForm, displayOrder: statusData.tables.length },
     )
@@ -1076,7 +1076,7 @@ export function AdminProvider({ children }) {
       if (data.salonStatus) {
         setSalonStatus(data.salonStatus)
         setSalonTableForm((currentForm) =>
-          currentForm.id
+          currentForm.id || currentForm.name?.trim()
             ? currentForm
             : { ...emptySalonTableForm, displayOrder: data.salonStatus.tables.length },
         )

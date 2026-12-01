@@ -216,8 +216,33 @@ export function CustomerDemandsPage() {
     }
   }
 
-  const handleDeleteEntry = async (id) => {
+  const handleNotifyWaiting = async (row) => {
+    if (!canUpdate || row.uniqueCustomerPhones <= 0) return
+    const ok = window.confirm(
+      `آیا پیامک اطلاع‌رسانی «اضافه شدن ${row.itemName} به منو» برای ${toPersianNumber(row.uniqueCustomerPhones)} مشتری منتظر ارسال شود؟`,
+    )
+    if (!ok) return
+    setBusy(true)
+    setError('')
+    try {
+      const res = await apiRequest('/admin/customer-demands/notify-group', {
+        method: 'POST',
+        token: session.token,
+        body: { normalizedKey: row.normalizedKey },
+      })
+      setMessage(`پیامک اطلاع‌رسانی برای ${toPersianNumber(res.sentCount ?? 0)} مشتری منتظر «${row.itemName}» ارسال شد.`)
+    } catch (err) {
+      setError(getReadableError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDeleteEntry = async (id, itemName) => {
     if (!canDelete) return
+    if (!window.confirm(`آیا از حذف این درخواست («${itemName || 'مورد انتخاب‌شده'}») مطمئن هستید؟`)) {
+      return
+    }
     try {
       await apiRequest(`/admin/customer-demands/${id}`, {
         method: 'DELETE',
@@ -478,6 +503,17 @@ export function CustomerDemandsPage() {
                           +۱ تقاضا
                         </button>
                       ) : null}
+                      {canUpdate && row.status === 'AddedToMenu' && row.uniqueCustomerPhones > 0 ? (
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          disabled={busy}
+                          onClick={() => handleNotifyWaiting(row)}
+                          title="ارسال پیامک اطلاع‌رسانی به مشتریان منتظر این آیتم"
+                        >
+                          📲 پیامک به منتظران ({toPersianNumber(row.uniqueCustomerPhones)})
+                        </button>
+                      ) : null}
                       {canUpdate ? (
                         <select
                           aria-label={`وضعیت ${row.itemName}`}
@@ -546,9 +582,13 @@ export function CustomerDemandsPage() {
                     <td>{toPersianNumber(entry.requestedCount)}</td>
                     <td>{getChannelLabel(entry.channel)}</td>
                     <td>
-                      {entry.customerName || entry.customerPhone
-                        ? `${entry.customerName || ''}${entry.customerName && entry.customerPhone ? ' — ' : ''}${entry.customerPhone || ''}`
-                        : '—'}
+                      {entry.customerName || entry.customerPhone ? (
+                        <>
+                          {entry.customerName || ''}
+                          {entry.customerName && entry.customerPhone ? ' — ' : ''}
+                          {entry.customerPhone ? <span dir="ltr">{toPersianNumber(entry.customerPhone)}</span> : null}
+                        </>
+                      ) : '—'}
                     </td>
                     <td>{entry.notes || '—'}</td>
                     <td>{entry.recordedByName || '—'}</td>
@@ -558,7 +598,7 @@ export function CustomerDemandsPage() {
                           type="button"
                           className="ghost-button"
                           style={{ color: '#dc2626' }}
-                          onClick={() => handleDeleteEntry(entry.id)}
+                          onClick={() => handleDeleteEntry(entry.id, entry.requestedItem)}
                         >
                           حذف
                         </button>

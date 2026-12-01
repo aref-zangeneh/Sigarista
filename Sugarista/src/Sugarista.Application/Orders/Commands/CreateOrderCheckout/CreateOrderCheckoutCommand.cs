@@ -1008,12 +1008,28 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
         }
 
         var callbackUrl = $"{_paymentOptions.PublicBaseUrl.TrimEnd('/')}/?pay={order.Id}";
-        var payment = await _paymentGateway.RequestPaymentAsync(
-            order.Id,
-            order.TotalAmount,
-            callbackUrl,
-            $"Sugarista order {order.TrackingCode}",
-            cancellationToken);
+        PaymentRequestResult payment;
+        try
+        {
+            payment = await _paymentGateway.RequestPaymentAsync(
+                order.Id,
+                order.TotalAmount,
+                callbackUrl,
+                $"Sugarista order {order.TrackingCode}",
+                cancellationToken);
+        }
+        catch
+        {
+            // Never burn the customer's wallet if gateway initialization fails.
+            if (walletSpend > 0)
+            {
+                order.MarkFailed();
+                await WalletService.RefundCancelledOrderAsync(_dbContext, order, cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            throw;
+        }
 
         order.UpdatePaymentAuthority(payment.Authority);
         await _dbContext.SaveChangesAsync(cancellationToken);

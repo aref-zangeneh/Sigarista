@@ -22,6 +22,11 @@ public class LoyaltyService : ILoyaltyService
 
     public async Task AwardForPaidOrderAsync(Order order, CancellationToken cancellationToken = default)
     {
+        if (order.IsNonRevenue || order.IsExcludedFromAccounting)
+        {
+            return;
+        }
+
         var settings = await _dbContext.SiteSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
@@ -85,46 +90,79 @@ public class LoyaltyService : ILoyaltyService
 
     public async Task RefundForCancelledOrderAsync(Order order, CancellationToken cancellationToken = default)
     {
+        var changed = false;
+
+        // 1. Reverse points earned from this cancelled order (idempotent).
         var earnTransaction = await _dbContext.LoyaltyTransactions
             .FirstOrDefaultAsync(transaction =>
                 transaction.OrderId == order.Id && transaction.Type == LoyaltyTransactionType.Earn, cancellationToken);
 
-        if (earnTransaction is null)
+        if (earnTransaction is not null)
         {
-            return;
+            var alreadyRefundedEarn = await _dbContext.LoyaltyTransactions
+                .AnyAsync(transaction =>
+                    transaction.OrderId == order.Id &&
+                    transaction.Type == LoyaltyTransactionType.Refund &&
+                    transaction.Points < 0, cancellationToken);
+            if (!alreadyRefundedEarn)
+            {
+                var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == earnTransaction.CustomerId, cancellationToken);
+                if (customer is not null)
+                {
+                    var pointsToRefund = Math.Min(earnTransaction.Points, customer.LoyaltyPoints);
+                    if (pointsToRefund > 0)
+                    {
+                        customer.DeductLoyaltyPoints(pointsToRefund);
+                        _dbContext.LoyaltyTransactions.Add(new LoyaltyTransaction(
+                            customer.Id,
+                            LoyaltyTransactionType.Refund,
+                            -pointsToRefund,
+                            customer.LoyaltyPoints,
+                            $"برگشت امتیاز سفارش لغو شده {order.TrackingCode}",
+                            order.Id,
+                            null));
+                        changed = true;
+                    }
+                }
+            }
         }
 
-        // Idempotency: don't refund twice.
-        var alreadyRefunded = await _dbContext.LoyaltyTransactions
-            .AnyAsync(transaction => transaction.OrderId == order.Id && transaction.Type == LoyaltyTransactionType.Refund, cancellationToken);
-        if (alreadyRefunded)
+        // 2. Restore points redeemed by the customer on this cancelled order (idempotent).
+        var redeemTransaction = await _dbContext.LoyaltyTransactions
+            .FirstOrDefaultAsync(transaction =>
+                transaction.OrderId == order.Id && transaction.Type == LoyaltyTransactionType.Redeem, cancellationToken);
+
+        if (redeemTransaction is not null && redeemTransaction.Points < 0)
         {
-            return;
+            var alreadyRestoredRedeem = await _dbContext.LoyaltyTransactions
+                .AnyAsync(transaction =>
+                    transaction.OrderId == order.Id &&
+                    transaction.Type == LoyaltyTransactionType.Refund &&
+                    transaction.Points > 0, cancellationToken);
+            if (!alreadyRestoredRedeem)
+            {
+                var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == redeemTransaction.CustomerId, cancellationToken);
+                if (customer is not null)
+                {
+                    var pointsToRestore = -redeemTransaction.Points;
+                    customer.AddLoyaltyPoints(pointsToRestore);
+                    _dbContext.LoyaltyTransactions.Add(new LoyaltyTransaction(
+                        customer.Id,
+                        LoyaltyTransactionType.Refund,
+                        pointsToRestore,
+                        customer.LoyaltyPoints,
+                        $"بازگردانی امتیاز مصرف‌شده سفارش لغو شده {order.TrackingCode}",
+                        order.Id,
+                        null));
+                    changed = true;
+                }
+            }
         }
 
-        var customer = await _dbContext.Customers.FirstOrDefaultAsync(c => c.Id == earnTransaction.CustomerId, cancellationToken);
-        if (customer is null)
+        if (changed)
         {
-            return;
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
-
-        var pointsToRefund = Math.Min(earnTransaction.Points, customer.LoyaltyPoints);
-        if (pointsToRefund <= 0)
-        {
-            return;
-        }
-
-        customer.DeductLoyaltyPoints(pointsToRefund);
-        _dbContext.LoyaltyTransactions.Add(new LoyaltyTransaction(
-            customer.Id,
-            LoyaltyTransactionType.Refund,
-            -pointsToRefund,
-            customer.LoyaltyPoints,
-            $"برگشت امتیاز سفارش لغو شده {order.TrackingCode}",
-            order.Id,
-            null));
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<Customer?> ResolveCustomerAsync(Order order, CancellationToken cancellationToken)

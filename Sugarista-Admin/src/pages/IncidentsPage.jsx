@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
+import { useEscapeKey } from '../hooks/useEscapeKey'
 import { ImageUploader } from '../components/ImageUploader'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { formatMoney } from '../components/DataTable'
@@ -165,6 +166,9 @@ export function IncidentsPage() {
   useEffect(() => {
     loadIncidents()
   }, [loadIncidents])
+
+  useEscapeKey(modalOpen && !saving, () => setModalOpen(false))
+  useEscapeKey(Boolean(resolvingTarget) && !saving, () => setResolvingTarget(null))
 
   const openCreateModal = (template = null) => {
     setForm(
@@ -363,7 +367,7 @@ export function IncidentsPage() {
           </div>
           <div className="inc-kpi-card">
             <span className="inc-kpi-label">برآورد کل خسارت</span>
-            <span className="inc-kpi-val">{formatMoney(board.totalEstimatedLoss)}</span>
+            <span className="inc-kpi-val">{formatMoney(board.totalEstimatedLoss)} تومان</span>
             <span className="inc-kpi-sub">مجموع برآوردهای مالی ثبت‌شده</span>
           </div>
         </div>

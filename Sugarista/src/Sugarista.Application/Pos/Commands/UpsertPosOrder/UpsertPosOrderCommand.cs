@@ -186,6 +186,23 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             throw new DomainException("شما مجوز ثبت یا ویرایش یادداشت مدیریت را ندارید.");
         }
 
+        var isComplimentaryOrInternal =
+            action is PosOrderAction.InternalUse or PosOrderAction.Complimentary ||
+            string.Equals(request.OrderKind, nameof(OrderKind.InternalUse), StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(request.OrderKind, nameof(OrderKind.Complimentary), StringComparison.OrdinalIgnoreCase);
+        if (isComplimentaryOrInternal &&
+            !_currentUserService.HasPermission(AdminPermissions.Pos.ApplyManualDiscount) &&
+            !_currentUserService.HasPermission(AdminPermissions.Accounting.Update))
+        {
+            throw new DomainException("شما مجوز ثبت سفارش رایگان یا مصرف داخلی را ندارید.");
+        }
+
+        if (request.ExcludeFromAccounting &&
+            !_currentUserService.HasPermission(AdminPermissions.Accounting.Update))
+        {
+            throw new DomainException("شما مجوز ثبت سفارش خارج از حسابداری را ندارید.");
+        }
+
         var splitBillMode = ResolveSplitBillMode(request);
         var isSplitBill = splitBillMode != SplitBillMode.Single;
         var resolvedLines = await ResolveLinesAsync(request.Items, cancellationToken);

@@ -180,8 +180,29 @@ public class UpdateAdminOrderCommandHandler : IRequestHandler<UpdateAdminOrderCo
 
         if (request.Lines is not null)
         {
+            // Snapshot existing discounts before RecalculateTotal() resets them,
+            // so editing an order never silently wipes applied discounts.
+            var prevManualType = order.ManualDiscountType;
+            var prevManualValue = order.ManualDiscountValue;
+            var prevManualReason = order.ManualDiscountReason;
+            var prevManualBy = order.ManualDiscountAppliedBy;
+            var prevNonManualDiscount = Math.Max(0m, order.DiscountTotal - order.ManualDiscountAmount);
+
             await ApplyLineChangesAsync(order, request.Lines, cancellationToken);
             order.RecalculateTotal();
+
+            if (!order.IsNonRevenue)
+            {
+                if (prevNonManualDiscount > 0m)
+                {
+                    order.ApplyDiscount(Math.Min(prevNonManualDiscount, order.TotalAmount));
+                }
+
+                if (prevManualType is { } manualType && prevManualValue is { } manualValue && manualValue > 0m && order.TotalAmount > 0m)
+                {
+                    order.ApplyManualDiscount(manualType, manualValue, prevManualReason, prevManualBy);
+                }
+            }
 
             if (order.AmountPaid > order.TotalAmount)
             {
@@ -274,9 +295,24 @@ public class UpdateAdminOrderCommandHandler : IRequestHandler<UpdateAdminOrderCo
                     lineRequest.ModifierIds);
 
                 existingLine.UpdateQuantity(resolved.Quantity);
-                existingLine.UpdateUnitPrice(DrinkBuilderPricing.ResolveEditedUnitPrice(
-                    resolved.UnitPrice,
-                    existingLine.CustomizationJson));
+
+                // Preserve existing unit price (including modifiers/options/custom drink)
+                // when item & size did not change and no explicit modifiers were resent.
+                var sameItemAndSize = existingLine.MenuItemId == lineRequest.MenuItemId &&
+                                      string.Equals(existingLine.SizeKey, resolved.SizeKey, StringComparison.OrdinalIgnoreCase);
+                var hasExistingAddons = existingLine.ModifierLabels.Length > 0 ||
+                                        !string.IsNullOrWhiteSpace(existingLine.OptionsJson) ||
+                                        !string.IsNullOrWhiteSpace(existingLine.CustomizationJson);
+                if (sameItemAndSize && lineRequest.ModifierIds.Count == 0 && hasExistingAddons)
+                {
+                    // Keep original unit price intact.
+                }
+                else
+                {
+                    existingLine.UpdateUnitPrice(DrinkBuilderPricing.ResolveEditedUnitPrice(
+                        resolved.UnitPrice,
+                        existingLine.CustomizationJson));
+                }
                 existingLine.AssignPayer(lineRequest.PayerKey, lineRequest.PayerLabel);
 
                 await OrderInventoryService.ApplyLineQuantityChangeAsync(

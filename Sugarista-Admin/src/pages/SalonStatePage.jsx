@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 
 export function SalonStatePage() {
+  const [showInactive, setShowInactive] = useState(false)
   const {
     salonStatus,
     salonTableForm,
@@ -26,6 +28,20 @@ export function SalonStatePage() {
     formatDateTime,
     formatDuration,
   } = useAdmin()
+
+  const allTables = salonStatus.tables ?? []
+  const inactiveCount = allTables.filter((t) => !t.isActive).length
+  const visibleTables = showInactive ? allTables : activeSalonTables
+
+  const confirmReleaseTable = (table) => {
+    if (table.openOrderCount > 0) {
+      const ok = window.confirm(
+        `هشدار: میز «${table.name}» دارای ${toPersianNumber(table.openOrderCount)} سفارش باز / تسویه‌نشده به مبلغ ${toPersianNumber(Math.round(table.openOrderTotal ?? 0).toLocaleString('en-US'))} تومان است!\n\nآیا مطمئن هستید که می‌خواهید میز را آزاد کنید؟`,
+      )
+      if (!ok) return
+    }
+    handleReleaseTable(table.id)
+  }
 
   useEscapeKey(isOccupyModalOpen, closeOccupyModal)
   useEscapeKey(isSalonTableModalOpen, closeSalonTableModal)
@@ -60,27 +76,47 @@ export function SalonStatePage() {
                 {formatDateTime(salonStatus.timestamp)}
               </p>
             </div>
-            <button type="button" className="ghost-button" onClick={() => loadSalonStatus()}>
-              بروزرسانی دستی
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              {inactiveCount > 0 ? (
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => setShowInactive((v) => !v)}
+                >
+                  {showInactive
+                    ? 'مخفی کردن میزهای غیرفعال'
+                    : `نمایش میزهای غیرفعال (${toPersianNumber(inactiveCount)})`}
+                </button>
+              ) : null}
+              <button type="button" className="ghost-button" onClick={() => loadSalonStatus()}>
+                بروزرسانی دستی
+              </button>
+            </div>
           </div>
     
           <div className="salon-grid">
-            {activeSalonTables.map((table) => (
+            {visibleTables.map((table) => (
               <article
                 key={table.id}
                 className={table.isOccupied ? 'salon-card salon-card-occupied' : 'salon-card'}
+                style={!table.isActive ? { opacity: 0.65, borderStyle: 'dashed' } : undefined}
               >
                 <div className="salon-card-head">
                   <div>
                     <h4>{table.name}</h4>
                     <p>ظرفیت {toPersianNumber(table.capacity)} نفر · ترتیب نمایش: {toPersianNumber(table.displayOrder ?? 0)}</p>
                   </div>
-                  <span className={table.isOccupied ? 'status-badge busy' : 'status-badge free'}>
-                    {table.isOccupied ? 'اشغال' : 'آزاد'}
+                  <span className={!table.isActive ? 'status-badge' : table.isOccupied ? 'status-badge busy' : 'status-badge free'}>
+                    {!table.isActive ? 'غیرفعال' : table.isOccupied ? 'اشغال' : 'آزاد'}
                   </span>
                 </div>
     
+                {table.openOrderCount > 0 ? (
+                  <div className="feedback feedback-error" style={{ margin: '0.5rem 0', padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}>
+                    🧾 {toPersianNumber(table.openOrderCount)} فاکتور باز ({toPersianNumber(Math.round(table.openOrderTotal ?? 0).toLocaleString('en-US'))} تومان مانده)
+                  </div>
+                ) : null}
+
                 {table.isOccupied ? (
                   <div className="salon-card-body">
                     <div>
@@ -103,7 +139,7 @@ export function SalonStatePage() {
                     ) : null}
                   </div>
                 ) : (
-                  <p className="salon-empty">این میز آماده پذیرش مشتری است.</p>
+                  <p className="salon-empty">{!table.isActive ? 'این میز غیرفعال است و در صندوق نمایش داده نمی‌شود.' : 'این میز آماده پذیرش مشتری است.'}</p>
                 )}
     
                 <div className="salon-card-actions">
@@ -111,12 +147,12 @@ export function SalonStatePage() {
                     <button
                       type="button"
                       className="ghost-button"
-                      onClick={() => handleReleaseTable(table.id)}
+                      onClick={() => confirmReleaseTable(table)}
                       disabled={saving}
                     >
                       آزاد کردن میز
                     </button>
-                  ) : (
+                  ) : table.isActive ? (
                     <button
                       type="button"
                       className="ghost-button"
@@ -124,7 +160,7 @@ export function SalonStatePage() {
                     >
                       اشغال کردن
                     </button>
-                  )}
+                  ) : null}
                   <button type="button" className="link-button" onClick={() => editSalonTable(table)}>
                     ویرایش میز
                   </button>

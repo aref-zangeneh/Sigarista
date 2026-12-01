@@ -467,7 +467,17 @@ public class Order : BaseAuditableEntity
         Status = OrderStatus.Cancelled;
     }
 
-    public void AdminCancel() => Status = OrderStatus.Cancelled;
+    public string? CancelReason { get; private set; }
+
+    public void AdminCancel(string? reason = null)
+    {
+        Status = OrderStatus.Cancelled;
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            var trimmed = reason.Trim();
+            CancelReason = trimmed.Length > 500 ? trimmed[..500] : trimmed;
+        }
+    }
 
     public void UpdatePaymentAuthority(string paymentAuthority)
     {
@@ -560,6 +570,11 @@ public class Order : BaseAuditableEntity
         PosPaymentMethod.Complimentary => "رایگان",
         _ => method.ToString()
     };
+
+    public void SetPaymentMethod(PosPaymentMethod paymentMethod)
+    {
+        PaymentMethod = paymentMethod;
+    }
 
     public void PayAtPos(PosPaymentMethod paymentMethod)
     {

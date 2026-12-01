@@ -39,6 +39,7 @@ internal static class DeliveryMethodInventoryService
             .ToListAsync(cancellationToken);
 
         var newMovements = new List<StockMovement>();
+        var totalItemQuantity = order.Lines.Sum(l => l.Quantity);
 
         foreach (var line in method.Packagings)
         {
@@ -48,8 +49,9 @@ internal static class DeliveryMethodInventoryService
                 continue;
             }
 
-            var movement = stock.DeductForPackaging(line.QuantityPerOrder, method.PersianName, order.Id);
-            await InventoryLotAllocator.DeductAsync(dbContext, line.IngredientId, line.QuantityPerOrder, cancellationToken);
+            var qty = line.ResolveQuantity(totalItemQuantity);
+            var movement = stock.DeductForPackaging(qty, method.PersianName, order.Id);
+            await InventoryLotAllocator.DeductAsync(dbContext, line.IngredientId, qty, cancellationToken);
             newMovements.Add(movement);
         }
 
@@ -89,6 +91,7 @@ internal static class DeliveryMethodInventoryService
             .ToListAsync(cancellationToken);
 
         var newMovements = new List<StockMovement>();
+        var totalItemQuantity = order.Lines.Sum(l => l.Quantity);
 
         foreach (var line in method.Packagings)
         {
@@ -98,12 +101,13 @@ internal static class DeliveryMethodInventoryService
                 continue;
             }
 
+            var qty = line.ResolveQuantity(totalItemQuantity);
             var movement = stock.Restore(
-                line.QuantityPerOrder,
+                qty,
                 method.PersianName,
                 note: $"بازگشت بسته‌بندی تحویل — {method.PersianName}",
                 orderId: order.Id);
-            await InventoryLotAllocator.RestoreAsync(dbContext, line.IngredientId, line.QuantityPerOrder, cancellationToken);
+            await InventoryLotAllocator.RestoreAsync(dbContext, line.IngredientId, qty, cancellationToken);
             newMovements.Add(movement);
         }
 

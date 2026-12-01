@@ -9,7 +9,7 @@ using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Orders.Commands.CancelAdminOrder;
 
-public record CancelAdminOrderCommand(Guid OrderId) : IRequest<AdminOrderDetailDto>;
+public record CancelAdminOrderCommand(Guid OrderId, string? Reason = null) : IRequest<AdminOrderDetailDto>;
 
 public class CancelAdminOrderCommandValidator : AbstractValidator<CancelAdminOrderCommand>
 {
@@ -64,7 +64,7 @@ public class CancelAdminOrderCommandHandler : IRequestHandler<CancelAdminOrderCo
             payment.MarkCancelled();
         }
 
-        order.AdminCancel();
+        order.AdminCancel(request.Reason);
         if (_accountingService is not null)
         {
             await _accountingService.RemoveOrderJournalEntriesAsync(order.Id, cancellationToken);

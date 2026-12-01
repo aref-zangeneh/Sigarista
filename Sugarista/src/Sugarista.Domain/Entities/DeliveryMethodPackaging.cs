@@ -3,9 +3,16 @@ using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Domain.Entities;
 
+public enum PackagingCalculationMode
+{
+    PerOrder = 0,
+    PerItem = 1,
+}
+
 /// <summary>
 /// One packaging line of a delivery method's disposable set: every order served with
-/// this delivery method automatically consumes QuantityPerOrder units of the packaging item.
+/// this delivery method automatically consumes QuantityPerOrder units of the packaging item
+/// (either once per order or multiplied by total item quantity when CalculationMode == PerItem).
 /// </summary>
 public class DeliveryMethodPackaging : BaseAuditableEntity
 {
@@ -13,7 +20,11 @@ public class DeliveryMethodPackaging : BaseAuditableEntity
     {
     }
 
-    public DeliveryMethodPackaging(Guid deliveryMethodId, Guid ingredientId, decimal quantityPerOrder)
+    public DeliveryMethodPackaging(
+        Guid deliveryMethodId,
+        Guid ingredientId,
+        decimal quantityPerOrder,
+        PackagingCalculationMode calculationMode = PackagingCalculationMode.PerOrder)
     {
         if (deliveryMethodId == Guid.Empty)
         {
@@ -33,6 +44,7 @@ public class DeliveryMethodPackaging : BaseAuditableEntity
         DeliveryMethodId = deliveryMethodId;
         IngredientId = ingredientId;
         QuantityPerOrder = quantityPerOrder;
+        CalculationMode = calculationMode;
     }
 
     public Guid DeliveryMethodId { get; private set; }
@@ -45,7 +57,14 @@ public class DeliveryMethodPackaging : BaseAuditableEntity
 
     public decimal QuantityPerOrder { get; private set; }
 
-    public void UpdateQuantity(decimal quantityPerOrder)
+    public PackagingCalculationMode CalculationMode { get; private set; } = PackagingCalculationMode.PerOrder;
+
+    public decimal ResolveQuantity(int totalOrderItemQuantity) =>
+        CalculationMode == PackagingCalculationMode.PerItem
+            ? QuantityPerOrder * Math.Max(1, totalOrderItemQuantity)
+            : QuantityPerOrder;
+
+    public void UpdateQuantity(decimal quantityPerOrder, PackagingCalculationMode? calculationMode = null)
     {
         if (quantityPerOrder <= 0)
         {
@@ -53,5 +72,9 @@ public class DeliveryMethodPackaging : BaseAuditableEntity
         }
 
         QuantityPerOrder = quantityPerOrder;
+        if (calculationMode.HasValue)
+        {
+            CalculationMode = calculationMode.Value;
+        }
     }
 }

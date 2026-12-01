@@ -91,6 +91,7 @@ public class ConfirmMockPaymentCommandHandler : IRequestHandler<ConfirmMockPayme
         if (!verification.IsSuccessful)
         {
             order.MarkFailed();
+            await WalletService.RefundCancelledOrderAsync(_dbContext, order, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             throw new InvalidOperationException(verification.Message ?? "Payment verification failed.");
         }

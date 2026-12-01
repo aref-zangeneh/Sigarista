@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Accounting.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Queries.GetAdminCustomerWallet;
 using Sugarista.Application.Customers.Services;
@@ -17,7 +18,8 @@ namespace Sugarista.Application.Customers.Commands.AdjustCustomerWallet;
 public record AdjustCustomerWalletCommand(
     Guid CustomerId,
     decimal Amount,
-    string? Description) : IRequest<AdminCustomerWalletDto?>;
+    string? Description,
+    PosPaymentMethod PaymentMethod = PosPaymentMethod.Card) : IRequest<AdminCustomerWalletDto?>;
 
 public class AdjustCustomerWalletCommandValidator : AbstractValidator<AdjustCustomerWalletCommand>
 {
@@ -33,10 +35,14 @@ public class AdjustCustomerWalletCommandValidator : AbstractValidator<AdjustCust
 public class AdjustCustomerWalletCommandHandler : IRequestHandler<AdjustCustomerWalletCommand, AdminCustomerWalletDto?>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IAccountingService? _accountingService;
 
-    public AdjustCustomerWalletCommandHandler(IApplicationDbContext dbContext)
+    public AdjustCustomerWalletCommandHandler(
+        IApplicationDbContext dbContext,
+        IAccountingService? accountingService = null)
     {
         _dbContext = dbContext;
+        _accountingService = accountingService;
     }
 
     public async Task<AdminCustomerWalletDto?> Handle(AdjustCustomerWalletCommand request, CancellationToken cancellationToken)
@@ -64,12 +70,30 @@ public class AdjustCustomerWalletCommandHandler : IRequestHandler<AdjustCustomer
 
         if (request.Amount > 0)
         {
+            var topUpDesc = request.Description ?? $"شارژ کیف پولِ {customer.PersianName}";
             await WalletService.TopUpAsync(
                 _dbContext,
                 wallet,
                 request.Amount,
-                request.Description ?? $"شارژ کیف پولِ {customer.PersianName}",
+                topUpDesc,
                 cancellationToken);
+
+            if (_accountingService is not null)
+            {
+                var latestTxId = await _dbContext.WalletTransactions
+                    .AsNoTracking()
+                    .Where(t => t.WalletId == wallet.Id && t.Type == WalletTransactionType.TopUp)
+                    .OrderByDescending(t => t.CreatedAt)
+                    .Select(t => t.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                await _accountingService.PostWalletTopUpAsync(
+                    latestTxId,
+                    request.Amount,
+                    request.PaymentMethod,
+                    topUpDesc,
+                    cancellationToken);
+            }
         }
         else
         {

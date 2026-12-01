@@ -382,7 +382,7 @@ function ProductModal({ item, initialLine = null, modifiers, onClose, onConfirm 
   )
 }
 
-function PosPrintModal({ bundle, onClose, onPrinted }) {
+function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }) {
   const printButtonRef = useRef(null)
   const mountedRef = useRef(true)
   const [printCustomer, setPrintCustomer] = useState(true)
@@ -506,6 +506,12 @@ function PosPrintModal({ bundle, onClose, onPrinted }) {
             </button>
           </div>
         </div>
+
+        {alreadyAutoQueued ? (
+          <div className="feedback feedback-success" role="status" style={{ margin: '0 0 12px' }}>
+            ✅ فیش مشتری و آشپزخانه به‌صورت خودکار به صف چاپگر حرارتی ارسال شد. تنها در صورت نیاز به نسخهٔ اضافه روی چاپ کلیک کنید.
+          </div>
+        ) : null}
 
         <div className="pos-print-settings-bar">
           <div className="pos-print-setting-item">
@@ -1101,6 +1107,16 @@ export function PosPage() {
   const [splitPaymentModalOpen, setSplitPaymentModalOpen] = useState(false)
   const [splitPaymentInitialWallet, setSplitPaymentInitialWallet] = useState('')
   const [managerNoteModalOrder, setManagerNoteModalOrder] = useState(null)
+  const [demandModalOpen, setDemandModalOpen] = useState(false)
+  const [demandItem, setDemandItem] = useState('')
+  const [demandPhone, setDemandPhone] = useState('')
+  const [demandSaving, setDemandSaving] = useState(false)
+  const [shiftModalOpen, setShiftModalOpen] = useState(false)
+  const [shiftBoard, setShiftBoard] = useState(null)
+  const [shiftBusy, setShiftBusy] = useState(false)
+  const [shiftOpeningCash, setShiftOpeningCash] = useState('0')
+  const [shiftCountedCash, setShiftCountedCash] = useState('')
+  const [shiftNotes, setShiftNotes] = useState('')
   const [expandedLineNoteKey, setExpandedLineNoteKey] = useState(null)
   const [orderExtrasOpen, setOrderExtrasOpen] = useState(false)
 
@@ -1148,6 +1164,9 @@ export function PosPage() {
   const canDelete = hasPermission(session, PERMISSIONS.pos.delete) || hasPermission(session, PERMISSIONS.orders.delete)
   const canApplyManualDiscount = hasPermission(session, PERMISSIONS.pos.applyDiscount)
   const canManageManagerNote = hasPermission(session, PERMISSIONS.pos.managerNote)
+  const canUseComplimentary = canApplyManualDiscount || hasPermission(session, PERMISSIONS.accounting.update)
+  const canExcludeFromAccounting = hasPermission(session, PERMISSIONS.accounting.update)
+  const submittingRef = useRef(false)
 
   const loadBootstrap = useCallback(async () => {
     setLoading(true)
@@ -1315,7 +1334,7 @@ export function PosPage() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if (printModal || productModal || splitPaymentModalOpen || cardToCardModalOpen || managerNoteModalOrder) {
+      if (submitting || submittingRef.current || shiftModalOpen || demandModalOpen || printModal || productModal || splitPaymentModalOpen || cardToCardModalOpen || managerNoteModalOrder) {
         return
       }
       if (
@@ -1618,6 +1637,11 @@ export function PosPage() {
       return
     }
 
+    if (submittingRef.current) {
+      return
+    }
+
+    submittingRef.current = true
     setSubmitting(true)
     setError('')
     setMessage('')
@@ -1638,9 +1662,9 @@ export function PosPage() {
       splitShares: splitBill.splitShares,
       personalCup,
       useSubscription,
-      orderKind,
-      complimentaryReason,
-      excludeFromAccounting,
+      orderKind: canUseComplimentary ? orderKind : 'Standard',
+      complimentaryReason: canUseComplimentary ? complimentaryReason : '',
+      excludeFromAccounting: canExcludeFromAccounting ? excludeFromAccounting : false,
       manualDiscountType: canApplyManualDiscount ? manualDiscountType : null,
       manualDiscountValue: canApplyManualDiscount ? manualDiscountValue : null,
       manualDiscountReason: canApplyManualDiscount ? manualDiscountReason : '',
@@ -1693,7 +1717,7 @@ export function PosPage() {
           orderKind: result.orderKind ?? orderKind,
           complimentaryReason: result.complimentaryReason ?? complimentaryReason,
         })
-        setPrintModal({ bundle })
+        setPrintModal({ bundle, alreadyAutoQueued: true })
         setMessage(
           action === 'InternalUse'
             ? `سفارش مصرف داخلی ${result.trackingCode} ثبت شد و موجودی کسر گردید.`
@@ -1708,6 +1732,7 @@ export function PosPage() {
     } catch (submitError) {
       setError(getReadableError(submitError))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -1906,6 +1931,40 @@ export function PosPage() {
             </div>
 
             <div className="pos-header-actions">
+              <button
+                type="button"
+                className="pos-secondary-button pos-btn-sm"
+                onClick={async () => {
+                  setShiftModalOpen(true)
+                  setShiftBusy(true)
+                  setError('')
+                  try {
+                    const data = await apiRequest('/admin/cash-shifts', { token: session.token })
+                    setShiftBoard(data)
+                    setShiftCountedCash('')
+                    setShiftNotes('')
+                  } catch (err) {
+                    setError(getReadableError(err))
+                  } finally {
+                    setShiftBusy(false)
+                  }
+                }}
+                title="باز کردن / بستن شیفت صندوق و گزارش Z-Report"
+              >
+                🧾 شیفت صندوق
+              </button>
+              <button
+                type="button"
+                className="pos-secondary-button pos-btn-sm"
+                onClick={() => {
+                  setDemandItem('')
+                  setDemandPhone(customerPhone || '')
+                  setDemandModalOpen(true)
+                }}
+                title="ثبت سریع محصول یا نوشیدنی درخواستی مشتری که در منو نیست"
+              >
+                💡 تقاضای مشتری
+              </button>
               <button
                 type="button"
                 className="pos-secondary-button pos-btn-sm"
@@ -2714,22 +2773,26 @@ export function PosPage() {
                       >
                         💳 فروش عادی
                       </button>
-                      <button
-                        type="button"
-                        className={`pos-kind-pill pos-kind-pill--internal ${orderKind === 'InternalUse' ? 'active' : ''}`}
-                        onClick={() => setOrderKind('InternalUse')}
-                      >
-                        ☕ مصرف داخلی
-                      </button>
-                      <button
-                        type="button"
-                        className={`pos-kind-pill pos-kind-pill--complimentary ${orderKind === 'Complimentary' ? 'active' : ''}`}
-                        onClick={() => setOrderKind('Complimentary')}
-                      >
-                        🎁 مهمان / آشنا
-                      </button>
+                      {canUseComplimentary ? (
+                        <>
+                          <button
+                            type="button"
+                            className={`pos-kind-pill pos-kind-pill--internal ${orderKind === 'InternalUse' ? 'active' : ''}`}
+                            onClick={() => setOrderKind('InternalUse')}
+                          >
+                            ☕ مصرف داخلی
+                          </button>
+                          <button
+                            type="button"
+                            className={`pos-kind-pill pos-kind-pill--complimentary ${orderKind === 'Complimentary' ? 'active' : ''}`}
+                            onClick={() => setOrderKind('Complimentary')}
+                          >
+                            🎁 مهمان / آشنا
+                          </button>
+                        </>
+                      ) : null}
                     </div>
-                    {orderKind !== 'Standard' ? (
+                    {canUseComplimentary && orderKind !== 'Standard' ? (
                       <input
                         type="text"
                         className="pos-kind-reason-input"
@@ -2742,14 +2805,16 @@ export function PosPage() {
                         onChange={(event) => setComplimentaryReason(event.target.value)}
                       />
                     ) : null}
-                    <label className="pos-exclude-accounting-toggle">
-                      <input
-                        type="checkbox"
-                        checked={excludeFromAccounting}
-                        onChange={(event) => setExcludeFromAccounting(event.target.checked)}
-                      />
-                      <span>خارج از حسابداری ثبت شود</span>
-                    </label>
+                    {canExcludeFromAccounting ? (
+                      <label className="pos-exclude-accounting-toggle">
+                        <input
+                          type="checkbox"
+                          checked={excludeFromAccounting}
+                          onChange={(event) => setExcludeFromAccounting(event.target.checked)}
+                        />
+                        <span>خارج از حسابداری ثبت شود</span>
+                      </label>
+                    ) : null}
                   </div>
 
                   {canApplyManualDiscount && orderKind === 'Standard' ? (
@@ -3423,9 +3488,280 @@ export function PosPage() {
         />
       ) : null}
 
+      {shiftModalOpen ? (
+        <div
+          className="pos-modal-backdrop"
+          onClick={() => !shiftBusy && setShiftModalOpen(false)}
+        >
+          <div
+            className="pos-modal"
+            style={{ maxWidth: '540px', maxHeight: '88vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pos-modal-head">
+              <h3>🧾 مدیریت شیفت صندوق (Z-Report)</h3>
+              <button
+                type="button"
+                className="pos-modal-close"
+                disabled={shiftBusy}
+                onClick={() => setShiftModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="pos-modal-body" style={{ display: 'grid', gap: '0.85rem' }}>
+              {shiftBusy && !shiftBoard ? (
+                <p>در حال بارگذاری اطلاعات شیفت...</p>
+              ) : shiftBoard?.activeShift ? (
+                (() => {
+                  const active = shiftBoard.activeShift
+                  const countedNum = Number(shiftCountedCash || 0)
+                  const variance = shiftCountedCash !== '' ? countedNum - (active.expectedCashAmount ?? 0) : null
+                  return (
+                    <form
+                      style={{ display: 'grid', gap: '0.75rem' }}
+                      onSubmit={async (e) => {
+                        e.preventDefault()
+                        if (shiftBusy || shiftCountedCash === '') return
+                        setShiftBusy(true)
+                        setError('')
+                        try {
+                          const closed = await apiRequest(`/admin/cash-shifts/${active.shift.id}/close`, {
+                            method: 'POST',
+                            token: session.token,
+                            body: {
+                              countedCashAmount: Number(shiftCountedCash) || 0,
+                              notes: shiftNotes.trim() || null,
+                            },
+                          })
+                          const refreshed = await apiRequest('/admin/cash-shifts', { token: session.token })
+                          setShiftBoard(refreshed)
+                          setShiftCountedCash('')
+                          setShiftNotes('')
+                          setMessage(`شیفت ${closed.shiftCode} با موفقیت بسته شد.`)
+                        } catch (err) {
+                          setError(getReadableError(err))
+                        } finally {
+                          setShiftBusy(false)
+                        }
+                      }}
+                    >
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.5rem', fontSize: '0.86rem' }}>
+                        <div>کد شیفت: <strong>{active.shift.shiftCode}</strong></div>
+                        <div>تعداد فاکتور: <strong>{toPersianNumber(active.totalOrderCount)}</strong></div>
+                        <div>موجودی اول شیفت: <strong>{formatPrice(active.shift.openingCashAmount)} ت</strong></div>
+                        <div>فروش نقدی: <strong>{formatPrice(active.cashSalesTotal)} ت</strong></div>
+                        <div>کارت‌خوان: <strong>{formatPrice(active.cardSalesTotal)} ت</strong></div>
+                        <div>کارت‌به‌کارت: <strong>{formatPrice(active.cardToCardSalesTotal)} ت</strong></div>
+                        <div>کیف پول: <strong>{formatPrice(active.walletSalesTotal)} ت</strong></div>
+                        <div>جمع کل فروش: <strong>{formatPrice(active.totalSalesAmount)} ت</strong></div>
+                      </div>
+                      <div className="feedback feedback-success" style={{ margin: 0 }}>
+                        نقد مورد انتظار در دخل: <strong>{formatPrice(active.expectedCashAmount)} تومان</strong>
+                      </div>
+                      <label style={{ display: 'grid', gap: '0.3rem' }}>
+                        <span>نقد شمارش‌شده داخل دخل (تومان) *</span>
+                        <input
+                          type="number"
+                          min="0"
+                          required
+                          className="ltr-input"
+                          placeholder={String(Math.round(active.expectedCashAmount ?? 0))}
+                          value={shiftCountedCash}
+                          onChange={(e) => setShiftCountedCash(e.target.value)}
+                        />
+                      </label>
+                      {variance !== null ? (
+                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: variance === 0 ? '#16a34a' : variance > 0 ? '#0284c7' : '#dc2626' }}>
+                          {variance === 0
+                            ? '✅ دخل کاملاً تراز است (بدون کسری یا اضافی)'
+                            : variance > 0
+                              ? `➕ اضافی صندوق: ${formatPrice(variance)} تومان`
+                              : `⚠️ کسری صندوق: ${formatPrice(Math.abs(variance))} تومان`}
+                        </div>
+                      ) : null}
+                      <label style={{ display: 'grid', gap: '0.3rem' }}>
+                        <span>توضیحات پایان شیفت (اختیاری)</span>
+                        <input
+                          type="text"
+                          value={shiftNotes}
+                          onChange={(e) => setShiftNotes(e.target.value)}
+                          placeholder="مثلاً تحویل به شیفت عصر..."
+                        />
+                      </label>
+                      <button type="submit" className="pos-primary-button" disabled={shiftBusy || shiftCountedCash === ''}>
+                        {shiftBusy ? 'در حال ثبت...' : '✓ بستن شیفت و ثبت Z-Report'}
+                      </button>
+                    </form>
+                  )
+                })()
+              ) : (
+                <form
+                  style={{ display: 'grid', gap: '0.75rem' }}
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    if (shiftBusy) return
+                    setShiftBusy(true)
+                    setError('')
+                    try {
+                      const opened = await apiRequest('/admin/cash-shifts/open', {
+                        method: 'POST',
+                        token: session.token,
+                        body: {
+                          openingCashAmount: Number(shiftOpeningCash) || 0,
+                          notes: shiftNotes.trim() || null,
+                        },
+                      })
+                      const refreshed = await apiRequest('/admin/cash-shifts', { token: session.token })
+                      setShiftBoard(refreshed)
+                      setShiftNotes('')
+                      setMessage(`شیفت ${opened.shiftCode} باز شد.`)
+                    } catch (err) {
+                      setError(getReadableError(err))
+                    } finally {
+                      setShiftBusy(false)
+                    }
+                  }}
+                >
+                  <p style={{ margin: 0, fontSize: '0.88rem' }}>هم‌اکنون شیفت بازی ثبت نشده است. برای شروع شیفت جدید موجودی اولیه صندوق را وارد کنید:</p>
+                  <label style={{ display: 'grid', gap: '0.3rem' }}>
+                    <span>موجودی اولیه صندوق (تومان)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="ltr-input"
+                      value={shiftOpeningCash}
+                      onChange={(e) => setShiftOpeningCash(e.target.value)}
+                    />
+                  </label>
+                  <label style={{ display: 'grid', gap: '0.3rem' }}>
+                    <span>یادداشت شروع شیفت (اختیاری)</span>
+                    <input
+                      type="text"
+                      value={shiftNotes}
+                      onChange={(e) => setShiftNotes(e.target.value)}
+                      placeholder="مثلاً شیفت صبح..."
+                    />
+                  </label>
+                  <button type="submit" className="pos-primary-button" disabled={shiftBusy}>
+                    {shiftBusy ? 'در حال ثبت...' : '▶ شروع شیفت جدید'}
+                  </button>
+                </form>
+              )}
+
+              {shiftBoard?.recentShifts?.length > 0 ? (
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.65rem' }}>
+                  <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.88rem' }}>شیفت‌های بسته‌شده اخیر</h4>
+                  <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.8rem' }}>
+                    {shiftBoard.recentShifts.slice(0, 5).map((s) => (
+                      <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.4rem 0.55rem', borderRadius: '8px', background: 'var(--surface-soft, var(--surface))' }}>
+                        <span><strong>{s.shiftCode}</strong> ({s.closedByName || s.openedByName})</span>
+                        <span>فروش: {formatPrice(s.totalSalesAmount)} ت · اختلاف: {formatPrice(s.cashVariance ?? 0)} ت</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {demandModalOpen ? (
+        <div
+          className="pos-modal-backdrop"
+          onClick={() => !demandSaving && setDemandModalOpen(false)}
+        >
+          <form
+            className="pos-modal"
+            style={{ maxWidth: '420px' }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!demandItem.trim() || demandSaving) return
+              setDemandSaving(true)
+              setError('')
+              try {
+                await apiRequest('/admin/customer-demands', {
+                  method: 'POST',
+                  token: session.token,
+                  body: {
+                    requestedItem: demandItem.trim(),
+                    category: 'Drink',
+                    requestedCount: 1,
+                    channel: 'POS',
+                    customerName: customerName.trim() || null,
+                    customerPhone: demandPhone.trim() || null,
+                  },
+                })
+                setDemandModalOpen(false)
+                setMessage(`تقاضای مشتری برای «${demandItem.trim()}» با موفقیت ثبت شد.`)
+              } catch (err) {
+                setError(getReadableError(err))
+              } finally {
+                setDemandSaving(false)
+              }
+            }}
+          >
+            <div className="pos-modal-head">
+              <h3>💡 ثبت سریع تقاضای مشتری</h3>
+              <button
+                type="button"
+                className="pos-modal-close"
+                disabled={demandSaving}
+                onClick={() => setDemandModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="pos-modal-body" style={{ display: 'grid', gap: '0.75rem' }}>
+              <label style={{ display: 'grid', gap: '0.3rem' }}>
+                <span>نام محصول یا نوشیدنی درخواستی *</span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="مثلاً: ماچا لاته، شیر بادام، چیزکیک..."
+                  value={demandItem}
+                  onChange={(e) => setDemandItem(e.target.value)}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem' }}>
+                <span>شماره موبایل مشتری (اختیاری — برای اطلاع‌رسانی)</span>
+                <input
+                  type="tel"
+                  className="ltr-input"
+                  placeholder="0912..."
+                  value={demandPhone}
+                  onChange={(e) => setDemandPhone(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="pos-modal-actions" style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.75rem' }}>
+              <button
+                type="button"
+                className="pos-secondary-button"
+                disabled={demandSaving}
+                onClick={() => setDemandModalOpen(false)}
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                className="pos-primary-button"
+                disabled={demandSaving || !demandItem.trim()}
+              >
+                {demandSaving ? 'در حال ثبت...' : 'ثبت تقاضا'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
       {printModal ? (
         <PosPrintModal
           bundle={printModal.bundle}
+          alreadyAutoQueued={Boolean(printModal.alreadyAutoQueued)}
           onClose={() => setPrintModal(null)}
           onPrinted={(printResult) => {
             const code = printModal.bundle.trackingCode

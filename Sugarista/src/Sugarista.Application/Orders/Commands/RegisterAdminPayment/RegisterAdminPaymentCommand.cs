@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Accounting.Services;
+using Sugarista.Application.Affiliates.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
 using Sugarista.Application.DeliveryMethods.Services;
 using Sugarista.Application.Inventory.Services;
 using Sugarista.Application.Orders.Services;
 using Sugarista.Application.Orders.Commands.UpdateAdminOrder;
+using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.Orders.Commands.RegisterAdminPayment;
 
@@ -47,15 +50,24 @@ public class RegisterAdminPaymentCommandHandler : IRequestHandler<RegisterAdminP
     private readonly IApplicationDbContext _dbContext;
     private readonly IAccountingService _accountingService;
     private readonly ILoyaltyService _loyaltyService;
+    private readonly ICurrentUserService? _currentUserService;
+    private readonly IPrintJobService? _printJobService;
+    private readonly IAffiliateCommissionLifecycleService? _affiliateLifecycleService;
 
     public RegisterAdminPaymentCommandHandler(
         IApplicationDbContext dbContext,
         IAccountingService accountingService,
-        ILoyaltyService loyaltyService)
+        ILoyaltyService loyaltyService,
+        ICurrentUserService? currentUserService = null,
+        IPrintJobService? printJobService = null,
+        IAffiliateCommissionLifecycleService? affiliateLifecycleService = null)
     {
         _dbContext = dbContext;
         _accountingService = accountingService;
         _loyaltyService = loyaltyService;
+        _currentUserService = currentUserService;
+        _printJobService = printJobService;
+        _affiliateLifecycleService = affiliateLifecycleService;
     }
 
     public async Task<AdminOrderDetailDto> Handle(
@@ -85,6 +97,13 @@ public class RegisterAdminPaymentCommandHandler : IRequestHandler<RegisterAdminP
 
         if (parsedOrderKind is OrderKind.InternalUse or OrderKind.Complimentary)
         {
+            if (_currentUserService is not null &&
+                !_currentUserService.HasPermission(AdminPermissions.Pos.ApplyManualDiscount) &&
+                !_currentUserService.HasPermission(AdminPermissions.Accounting.Update))
+            {
+                throw new DomainException("شما مجوز ثبت سفارش رایگان یا مصرف داخلی را ندارید.");
+            }
+
             order.CompleteWithoutCharge(parsedOrderKind, request.ComplimentaryReason);
 
             await OrderInventoryService.DeductInventoryForOrderLinesAsync(
@@ -131,6 +150,21 @@ public class RegisterAdminPaymentCommandHandler : IRequestHandler<RegisterAdminP
 
         order.RecordPartialPayment(amount);
 
+        // Keep Order.PaymentMethod synced with recorded payment legs.
+        var distinctMethods = order.Payments
+            .Where(p => p.Status == OrderPaymentStatus.Paid && p.PaymentMethod.HasValue)
+            .Select(p => p.PaymentMethod!.Value)
+            .Distinct()
+            .ToList();
+        if (distinctMethods.Count == 1)
+        {
+            order.SetPaymentMethod(distinctMethods[0]);
+        }
+        else if (distinctMethods.Count > 1)
+        {
+            order.SetPaymentMethod(PosPaymentMethod.Split);
+        }
+
         // Financial + inventory events, together and immediately:
         await OrderInventoryService.DeductInventoryForOrderLinesAsync(
             _dbContext,
@@ -145,7 +179,18 @@ public class RegisterAdminPaymentCommandHandler : IRequestHandler<RegisterAdminP
         {
             await _accountingService.PostOrderPaymentAsync(order, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (_printJobService is not null)
+            {
+                await _printJobService.EnqueueOrderReceiptsAsync(order, cancellationToken);
+            }
+
             await _loyaltyService.AwardForPaidOrderAsync(order, cancellationToken);
+
+            if (_affiliateLifecycleService is not null)
+            {
+                await _affiliateLifecycleService.SyncForOrderAsync(order, cancellationToken: cancellationToken);
+            }
         }
 
         return AdminOrderMapper.ToDetail(order);

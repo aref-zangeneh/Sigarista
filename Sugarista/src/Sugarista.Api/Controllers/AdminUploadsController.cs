@@ -35,7 +35,10 @@ public class AdminUploadsController : ApiControllerBase
     /// place the site shows a picture.
     /// </summary>
     [HttpPost("images")]
-    [RequirePermission(AdminPermissions.Uploads.Create)]
+    [RequireAnyPermission(
+        AdminPermissions.Uploads.Create,
+        AdminPermissions.Incidents.Create,
+        AdminPermissions.Incidents.Update)]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<UploadedImageResult>> UploadImage(
         IFormFile file,

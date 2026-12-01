@@ -104,6 +104,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<RecipeItem> RecipeItems => Set<RecipeItem>();
 
+    public DbSet<MenuItemPackaging> MenuItemPackagings => Set<MenuItemPackaging>();
+
     public DbSet<MenuItemRecipeCard> MenuItemRecipeCards => Set<MenuItemRecipeCard>();
 
     public DbSet<InventoryStock> InventoryStocks => Set<InventoryStock>();

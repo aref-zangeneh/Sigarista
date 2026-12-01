@@ -594,18 +594,25 @@ export function AdminProvider({ children }) {
     }
   }, [activeTab, saleForm.menuItemId, saleForm.quantitySold, saleResult, session?.token])
 
-  async function loadSalonStatus(token = session?.token) {
-    if (!token) {
+  async function loadSalonStatus(token = session?.token, currentSession = session) {
+    if (!token || (currentSession && !hasPermission(currentSession, PERMISSIONS.salon?.view) && !hasPermission(currentSession, PERMISSIONS.pos?.view))) {
       return
     }
 
-    const statusData = await apiRequest('/admin/salon/status', { token })
-    setSalonStatus(statusData)
-    setSalonTableForm((currentForm) =>
-      currentForm.id || currentForm.name?.trim()
-        ? currentForm
-        : { ...emptySalonTableForm, displayOrder: statusData.tables.length },
-    )
+    try {
+      const statusData = await apiRequest('/admin/salon/status', { token })
+      setSalonStatus(statusData)
+      setSalonTableForm((currentForm) =>
+        currentForm.id || currentForm.name?.trim()
+          ? currentForm
+          : { ...emptySalonTableForm, displayOrder: statusData.tables.length },
+      )
+    } catch (err) {
+      if (err?.status === 403 || String(err?.message || '').includes('403')) {
+        return
+      }
+      throw err
+    }
   }
 
   function bumpTableReload() {
@@ -619,8 +626,11 @@ export function AdminProvider({ children }) {
     }
   }
 
-  async function loadDashboard(token = session?.token) {
-    if (!token) {
+  async function loadDashboard(token = session?.token, currentSession = session) {
+    if (!token || (currentSession && !hasPermission(currentSession, PERMISSIONS.overview?.view))) {
+      setDashboard(null)
+      setDashboardError('')
+      setDashboardLoading(false)
       return
     }
 
@@ -631,6 +641,10 @@ export function AdminProvider({ children }) {
       setDashboard(data)
     } catch (requestError) {
       setDashboard(null)
+      if (requestError?.status === 403 || String(requestError?.message || '').includes('403')) {
+        setDashboardError('')
+        return
+      }
       setDashboardError(getReadableError(requestError))
     } finally {
       setDashboardLoading(false)
@@ -998,7 +1012,7 @@ export function AdminProvider({ children }) {
     }
   }
 
-  async function loadAdminData(token = session?.token) {
+  async function loadAdminData(token = session?.token, currentSession = session) {
     if (!token) {
       return
     }
@@ -1006,14 +1020,64 @@ export function AdminProvider({ children }) {
     setLoading(true)
     setError('')
 
-    const requests = [
-      { key: 'categoryOptions', promise: apiRequest('/admin/categories/options', { token }) },
-      { key: 'menuItemOptions', promise: apiRequest('/admin/menu-items/options', { token }) },
-      { key: 'ingredientOptions', promise: apiRequest('/admin/ingredients/options', { token }) },
-      { key: 'inventoryStatus', promise: apiRequest('/admin/inventory', { token }) },
-      { key: 'siteSettings', promise: apiRequest('/admin/site-settings', { token }) },
-      { key: 'salonStatus', promise: apiRequest('/admin/salon/status', { token }) },
+    const can = (perm) => !currentSession || (perm ? hasPermission(currentSession, perm) : false)
+    const sectionSpecs = [
+      {
+        key: 'categoryOptions',
+        label: 'دسته‌بندی‌ها',
+        allowed: can(PERMISSIONS.categories?.view) || can(PERMISSIONS['menu-items']?.view) || can(PERMISSIONS.discounts?.view),
+        path: '/admin/categories/options',
+      },
+      {
+        key: 'menuItemOptions',
+        label: 'آیتم‌های منو',
+        allowed:
+          can(PERMISSIONS['menu-items']?.view) ||
+          can(PERMISSIONS.recipes?.view) ||
+          can(PERMISSIONS['record-sale']?.view) ||
+          can(PERMISSIONS.discounts?.view) ||
+          can(PERMISSIONS.pos?.view),
+        path: '/admin/menu-items/options',
+      },
+      {
+        key: 'ingredientOptions',
+        label: 'مواد اولیه',
+        allowed:
+          can(PERMISSIONS.ingredients?.view) ||
+          can(PERMISSIONS.recipes?.view) ||
+          can(PERMISSIONS['menu-items']?.view) ||
+          can(PERMISSIONS.inventory?.view) ||
+          can(PERMISSIONS['inventory-purchases']?.view) ||
+          can(PERMISSIONS['delivery-methods']?.view),
+        path: '/admin/ingredients/options',
+      },
+      {
+        key: 'inventoryStatus',
+        label: 'موجودی انبار',
+        allowed: can(PERMISSIONS.inventory?.view),
+        path: '/admin/inventory',
+      },
+      {
+        key: 'siteSettings',
+        label: 'تنظیمات سایت',
+        allowed: can(PERMISSIONS['site-settings']?.view) || can(PERMISSIONS.orders?.view) || can(PERMISSIONS.pos?.view),
+        path: '/admin/site-settings',
+      },
+      {
+        key: 'salonStatus',
+        label: 'وضعیت سالن',
+        allowed: can(PERMISSIONS.salon?.view) || can(PERMISSIONS.pos?.view),
+        path: '/admin/salon/status',
+      },
     ]
+
+    const requests = sectionSpecs
+      .filter((spec) => spec.allowed)
+      .map((spec) => ({
+        key: spec.key,
+        label: spec.label,
+        promise: apiRequest(spec.path, { token }),
+      }))
 
     // Tooltip overrides never block (or scare) the admin on failure — worst
     // case the help bubbles fall back to their registry default texts.
@@ -1027,21 +1091,29 @@ export function AdminProvider({ children }) {
       // 401 failures are a session expiry, not a data problem: log the user
       // out (and let the login page explain itself) instead of listing the
       // keys — otherwise the login screen shows a scary «بخش‌ها ناموفق بود».
+      // 403 failures simply mean the user lacks permission for that optional
+      // background section — skip silently without showing any error banner.
       let authExpired = false
       results.forEach((result, index) => {
-        const { key } = requests[index]
+        const { key, label } = requests[index]
         if (result.status === 'fulfilled') {
           data[key] = result.value
           return
         }
 
-        if (result.reason?.message?.includes('401')) {
+        const errStatus = result.reason?.status
+        const errMessage = String(result.reason?.message || '')
+        if (errStatus === 401 || errMessage.includes('401')) {
           authExpired = true
           setSession(null)
           return
         }
 
-        failures.push(key)
+        if (errStatus === 403 || errMessage.includes('403') || errMessage.includes('دسترسی') || errMessage.includes('مجوز')) {
+          return
+        }
+
+        failures.push(label || key)
       })
 
       if (data.categoryOptions) {

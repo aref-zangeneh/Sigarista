@@ -4964,6 +4964,50 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.ToTable("MenuItemOptionIngredients");
                 });
 
+            modelBuilder.Entity("Sugarista.Domain.Entities.MenuItemPackaging", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("IngredientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId");
+
+                    b.HasIndex("MenuItemId");
+
+                    b.HasIndex("MenuItemId", "IngredientId")
+                        .IsUnique();
+
+                    b.ToTable("MenuItemPackagings", (string)null);
+                });
+
             modelBuilder.Entity("Sugarista.Domain.Entities.MenuItemPriceHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9536,6 +9580,25 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Navigation("Ingredient");
 
                     b.Navigation("Option");
+                });
+
+            modelBuilder.Entity("Sugarista.Domain.Entities.MenuItemPackaging", b =>
+                {
+                    b.HasOne("Sugarista.Domain.Entities.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sugarista.Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany()
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ingredient");
+
+                    b.Navigation("MenuItem");
                 });
 
             modelBuilder.Entity("Sugarista.Domain.Entities.MenuItemPriceHistory", b =>

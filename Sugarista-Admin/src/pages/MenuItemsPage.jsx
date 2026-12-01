@@ -5,6 +5,7 @@ import { DataTable, formatMoney } from '../components/DataTable'
 import { ImageUploader } from '../components/ImageUploader'
 import { MenuItemOptionGroupsPanel } from '../components/MenuItemOptionGroupsPanel'
 import { MenuItemBundlePanel } from '../components/MenuItemBundlePanel.jsx'
+import { MenuItemPackagingReportPanel } from '../components/MenuItemPackagingReportPanel.jsx'
 import { MenuItemPriceHistoryModal } from '../components/MenuItemPriceHistoryModal.jsx'
 import { NumberStepperInput } from '../components/NumberStepperInput.jsx'
 import { GeminiDraftButton } from '../components/GeminiDraftButton.jsx'
@@ -1202,6 +1203,17 @@ export function MenuItemsPage() {
 
         {activeTab === 'extras' ? (
         <>
+        <MenuItemPackagingReportPanel
+          session={session}
+          apiRequest={apiRequest}
+          ingredientOptions={ingredientOptions}
+          getReadableError={getReadableError}
+          setMessage={setMessage}
+          setError={setError}
+          toPersianNumber={toPersianNumber}
+          focusMenuItemId={menuItemForm.id ?? ''}
+        />
+
         <section className="panel pricing-panel">
           <div className="panel-head">
             <div>

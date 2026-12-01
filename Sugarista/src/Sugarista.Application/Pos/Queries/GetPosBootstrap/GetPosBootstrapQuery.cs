@@ -93,7 +93,21 @@ public class GetPosBootstrapQueryHandler : IRequestHandler<GetPosBootstrapQuery,
             cancellationToken,
             limit: 30);
 
-        return new PosBootstrapDto(menu, tables, heldOrders, recentOrders);
+        var packagingOptions = await _dbContext.Ingredients
+            .AsNoTracking()
+            .Where(i => i.IsActive && i.Kind == "packaging")
+            .OrderBy(i => i.DisplayOrder)
+            .ThenBy(i => i.PersianName)
+            .Select(i => new PosPackagingOptionDto(
+                i.Id,
+                i.PersianName,
+                i.EnglishName,
+                i.Unit,
+                i.UnitCost,
+                i.Stock != null ? i.Stock.CurrentQuantity : 0m))
+            .ToArrayAsync(cancellationToken);
+
+        return new PosBootstrapDto(menu, tables, heldOrders, recentOrders, packagingOptions);
     }
 
     private static async Task<IReadOnlyCollection<PosOrderSummaryDto>> LoadOrderSummariesAsync(

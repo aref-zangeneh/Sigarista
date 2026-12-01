@@ -7,6 +7,7 @@ using Sugarista.Application.DeliveryMethods.Services;
 using Sugarista.Application.Discounts.Engine;
 using Sugarista.Application.Discounts.Security;
 using Sugarista.Application.DrinkBuilder;
+using Sugarista.Application.Inventory.Services;
 using Sugarista.Application.MenuItems.Bundles;
 using Sugarista.Application.MenuItems.OptionGroups;
 using Sugarista.Application.Orders;
@@ -34,6 +35,10 @@ public record PosPaymentAllocationRequest(
     string Method,
     decimal Amount,
     string? Reference = null);
+
+public record PosCustomPackagingLineRequest(
+    Guid IngredientId,
+    decimal Quantity);
 
 public record PosOrderLineRequest(
     Guid MenuItemId,
@@ -73,7 +78,9 @@ public record UpsertPosOrderCommand(
     string? PaymentReference = null,
     string? DiscountCode = null,
     int RedeemPoints = 0,
-    string? ManagerNote = null) : IRequest<UpsertPosOrderResultDto>;
+    string? ManagerNote = null,
+    IReadOnlyCollection<PosCustomPackagingLineRequest>? CustomPackagings = null,
+    decimal? CustomPackagingFee = null) : IRequest<UpsertPosOrderResultDto>;
 
 public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCommand>
 {
@@ -223,7 +230,10 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
         }
 
-        var deliveryFee = deliveryMethod?.DeliveryFee ?? 0m;
+        var customPackagingFee = serviceType == PosServiceType.TakeAway && request.CustomPackagingFee is > 0m
+            ? Math.Round(request.CustomPackagingFee.Value, 2, MidpointRounding.AwayFromZero)
+            : 0m;
+        var deliveryFee = (deliveryMethod?.DeliveryFee ?? 0m) + customPackagingFee;
         var totalAmount = itemsTotal + deliveryFee + taxTotal;
 
         var customer = await CustomerDirectoryService.ResolveCustomerAsync(
@@ -735,22 +745,22 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 // Reserve stock immediately when an order is placed on Hold so held items
                 // cannot be oversold. Editing replaces/reconciles cleanly via ReplaceLinesAsync,
                 // cancelling restores all reserved stock, and paying finalizes without double-deducting.
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayCash:
                 RecordSinglePosPayment(order, PosPaymentMethod.Cash, request.PaymentReference);
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayCard:
                 RecordSinglePosPayment(order, PosPaymentMethod.Card, request.PaymentReference);
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayCardToCard:
                 RecordSinglePosPayment(order, PosPaymentMethod.CardToCard, request.PaymentReference);
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayWallet:
@@ -765,7 +775,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     cashierName,
                     cancellationToken);
                 RecordSinglePosPayment(order, PosPaymentMethod.Wallet, request.PaymentReference);
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
             }
 
@@ -784,14 +794,14 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                         cashierName,
                         cancellationToken);
                 }
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
             }
 
             case PosOrderAction.InternalUse:
             case PosOrderAction.Complimentary:
                 order.CompleteWithoutCharge(resolvedOrderKind, request.ComplimentaryReason);
-                await DeductPosOrderInventoryAsync(order, cancellationToken);
+                await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
         }
 
@@ -967,7 +977,10 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         _dbContext.WalletTransactions.Add(tx);
     }
 
-    private async Task DeductPosOrderInventoryAsync(Order order, CancellationToken cancellationToken)
+    private async Task DeductPosOrderInventoryAsync(
+        Order order,
+        IReadOnlyCollection<PosCustomPackagingLineRequest>? customPackagings,
+        CancellationToken cancellationToken)
     {
         await OrderInventoryService.DeductInventoryForOrderLinesAsync(
             _dbContext,
@@ -975,6 +988,39 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             order.Lines.ToList(),
             cancellationToken);
         await DeliveryMethodInventoryService.DeductForOrderAsync(_dbContext, order, cancellationToken);
+
+        if (customPackagings is { Count: > 0 })
+        {
+            var validLines = customPackagings
+                .Where(p => p.IngredientId != Guid.Empty && p.Quantity > 0m)
+                .GroupBy(p => p.IngredientId)
+                .Select(g => (IngredientId: g.Key, Quantity: g.Sum(x => x.Quantity)))
+                .ToList();
+
+            if (validLines.Count > 0)
+            {
+                const string customPackagingLabel = "بسته‌بندی سفارشی صندوق";
+                var alreadyDeducted = await _dbContext.StockMovements
+                    .AnyAsync(m => m.OrderId == order.Id && m.Note != null && m.Note.Contains(customPackagingLabel), cancellationToken);
+
+                if (!alreadyDeducted)
+                {
+                    var ids = validLines.Select(v => v.IngredientId).ToList();
+                    var stocks = await _dbContext.InventoryStocks
+                        .Where(s => ids.Contains(s.IngredientId))
+                        .ToListAsync(cancellationToken);
+
+                    foreach (var (ingredientId, qty) in validLines)
+                    {
+                        var stock = stocks.FirstOrDefault(s => s.IngredientId == ingredientId);
+                        if (stock is null) continue;
+                        var movement = stock.DeductForPackaging(qty, customPackagingLabel, order.Id);
+                        await InventoryLotAllocator.DeductAsync(_dbContext, ingredientId, qty, cancellationToken);
+                        _dbContext.StockMovements.Add(movement);
+                    }
+                }
+            }
+        }
     }
 
     private async Task<string?> ResolveAdminDisplayNameAsync(Guid? adminUserId, CancellationToken cancellationToken)

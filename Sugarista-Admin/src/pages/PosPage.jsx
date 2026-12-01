@@ -1158,6 +1158,9 @@ export function PosPage() {
   const [salonTableId, setSalonTableId] = useState(null)
   const [deliveryMethodId, setDeliveryMethodId] = useState('')
   const [deliveryOptions, setDeliveryOptions] = useState([])
+  const [packagingOpen, setPackagingOpen] = useState(false)
+  const [selectedPackagings, setSelectedPackagings] = useState({})
+  const [customPackagingFeeOverride, setCustomPackagingFeeOverride] = useState('')
   const [splitBill, setSplitBill] = useState(EMPTY_SPLIT)
 
   const canSubmit = canSubmitPosOrder(session, orderId)
@@ -1421,7 +1424,35 @@ export function PosPage() {
   const selectedDeliveryMethod = (deliveryOptions ?? []).find(
     (option) => option.id === deliveryMethodId,
   ) ?? null
-  const deliveryFee = serviceType === 'TakeAway' ? (selectedDeliveryMethod?.deliveryFee ?? 0) : 0
+  const packagingOptions = bootstrap?.packagingOptions ?? []
+  const customPackagingLines = useMemo(
+    () =>
+      Object.entries(selectedPackagings)
+        .filter(([, qty]) => Number(qty) > 0)
+        .map(([ingredientId, qty]) => ({ ingredientId, quantity: Number(qty) })),
+    [selectedPackagings],
+  )
+  const computedPackagingTotal = useMemo(() => {
+    const byId = new Map(packagingOptions.map((item) => [item.id, item]))
+    return Math.round(
+      customPackagingLines.reduce((sum, line) => {
+        const opt = byId.get(line.ingredientId)
+        return sum + (opt ? Number(opt.unitCost || 0) * line.quantity : 0)
+      }, 0),
+    )
+  }, [customPackagingLines, packagingOptions])
+  const finalCustomPackagingFee = useMemo(() => {
+    if (serviceType !== 'TakeAway') return 0
+    if (customPackagingFeeOverride !== '') {
+      const parsed = Number(customPackagingFeeOverride)
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0
+    }
+    return computedPackagingTotal
+  }, [serviceType, customPackagingFeeOverride, computedPackagingTotal])
+  const deliveryFee =
+    serviceType === 'TakeAway'
+      ? (selectedDeliveryMethod?.deliveryFee ?? 0) + finalCustomPackagingFee
+      : 0
   const cartTotals = useMemo(() => computeCartTotals(cart, deliveryFee), [cart, deliveryFee])
   const clubPreview = useMemo(
     () =>
@@ -1478,6 +1509,9 @@ export function PosPage() {
     setManualDiscountReason('')
     setSalonTableId(null)
     setDeliveryMethodId('')
+    setPackagingOpen(false)
+    setSelectedPackagings({})
+    setCustomPackagingFeeOverride('')
     setSplitBill(EMPTY_SPLIT)
     setSplitPaymentModalOpen(false)
     setExpandedLineNoteKey(null)
@@ -1654,6 +1688,8 @@ export function PosPage() {
       serviceType,
       salonTableId,
       deliveryMethodId: serviceType === 'TakeAway' ? (deliveryMethodId || null) : null,
+      customPackagings: serviceType === 'TakeAway' ? customPackagingLines : null,
+      customPackagingFee: serviceType === 'TakeAway' ? finalCustomPackagingFee : null,
       cart,
       action,
       splitBill: splitBill.isSplitBill,
@@ -2447,6 +2483,157 @@ export function PosPage() {
                         </option>
                       ))}
                     </select>
+                  ) : null}
+
+                  {serviceType === 'TakeAway' ? (
+                    <div
+                      className={`pos-extras-accordion ${packagingOpen ? 'is-open' : ''}`}
+                      style={{ marginTop: '0.35rem' }}
+                    >
+                      <button
+                        type="button"
+                        className="pos-extras-trigger"
+                        onClick={() => setPackagingOpen((v) => !v)}
+                        aria-expanded={packagingOpen}
+                      >
+                        <span className="pos-extras-trigger-label">
+                          <span>📦 بسته‌بندی بیرون‌بر</span>
+                          {customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? (
+                            <span className="pos-extras-dot" style={{ width: 'auto', height: 'auto', padding: '0 0.45rem', borderRadius: '999px', fontSize: '0.7rem' }}>
+                              {toPersianNumber(customPackagingLines.length)} قلم · {formatPrice(finalCustomPackagingFee)} ت
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="pos-extras-chevron">{packagingOpen ? '▴' : '▾'}</span>
+                      </button>
+
+                      {packagingOpen ? (
+                        <div className="pos-extras-body" style={{ display: 'grid', gap: '0.55rem' }}>
+                          {packagingOptions.length === 0 ? (
+                            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--muted)' }}>
+                              هنوز قلم بسته‌بندی تعریف نشده است. در صفحه «مواد اولیه» نوع کالا را روی «بسته‌بندی» بگذارید و قیمت واحد آن را وارد کنید.
+                            </p>
+                          ) : (
+                            <div style={{ display: 'grid', gap: '0.35rem', maxHeight: '190px', overflowY: 'auto' }}>
+                              {packagingOptions.map((opt) => {
+                                const qty = Number(selectedPackagings[opt.id] || 0)
+                                const checked = qty > 0
+                                return (
+                                  <div
+                                    key={opt.id}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: '0.4rem',
+                                      padding: '0.32rem 0.45rem',
+                                      borderRadius: '8px',
+                                      border: checked ? '1px solid var(--accent)' : '1px solid var(--border)',
+                                      background: checked ? 'var(--brand-accent-soft)' : 'transparent',
+                                      fontSize: '0.8rem',
+                                    }}
+                                  >
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', flex: 1, minWidth: 0 }}>
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={(e) => {
+                                          const nextChecked = e.target.checked
+                                          setSelectedPackagings((prev) => {
+                                            const copy = { ...prev }
+                                            if (nextChecked) copy[opt.id] = 1
+                                            else delete copy[opt.id]
+                                            return copy
+                                          })
+                                        }}
+                                      />
+                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        <strong>{opt.persianName}</strong>
+                                        <small style={{ color: 'var(--muted)', marginInlineStart: '0.35rem' }}>
+                                          ({formatPrice(opt.unitCost)} ت)
+                                        </small>
+                                      </span>
+                                    </label>
+                                    {checked ? (
+                                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                        <button
+                                          type="button"
+                                          className="pos-secondary-button"
+                                          style={{ minWidth: '24px', height: '24px', padding: 0 }}
+                                          onClick={() =>
+                                            setSelectedPackagings((prev) => {
+                                              const nextQty = (Number(prev[opt.id]) || 1) - 1
+                                              const copy = { ...prev }
+                                              if (nextQty <= 0) delete copy[opt.id]
+                                              else copy[opt.id] = nextQty
+                                              return copy
+                                            })
+                                          }
+                                        >
+                                          −
+                                        </button>
+                                        <strong style={{ minWidth: '20px', textAlign: 'center' }}>{toPersianNumber(qty)}</strong>
+                                        <button
+                                          type="button"
+                                          className="pos-secondary-button"
+                                          style={{ minWidth: '24px', height: '24px', padding: 0 }}
+                                          onClick={() =>
+                                            setSelectedPackagings((prev) => ({
+                                              ...prev,
+                                              [opt.id]: (Number(prev[opt.id]) || 0) + 1,
+                                            }))
+                                          }
+                                        >
+                                          +
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+
+                          {computedPackagingTotal > 0 || customPackagingFeeOverride !== '' ? (
+                            <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '0.5rem', display: 'grid', gap: '0.4rem', fontSize: '0.8rem' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span>جمع دقیق بسته‌بندی:</span>
+                                <strong>{formatPrice(computedPackagingTotal)} تومان</strong>
+                              </div>
+                              <label style={{ display: 'grid', gap: '0.25rem' }}>
+                                <span>مبلغ نهایی روی فاکتور (قابل کاهش / ویرایش):</span>
+                                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    className="ltr-input"
+                                    style={{ flex: 1, minHeight: '30px', padding: '0.2rem 0.45rem' }}
+                                    placeholder={String(computedPackagingTotal)}
+                                    value={customPackagingFeeOverride === '' ? String(computedPackagingTotal) : customPackagingFeeOverride}
+                                    onChange={(e) => setCustomPackagingFeeOverride(e.target.value)}
+                                  />
+                                  {customPackagingFeeOverride !== '' && Number(customPackagingFeeOverride) !== computedPackagingTotal ? (
+                                    <button
+                                      type="button"
+                                      className="pos-secondary-button pos-btn-sm"
+                                      onClick={() => setCustomPackagingFeeOverride('')}
+                                      title="برگشت به جمع دقیق"
+                                    >
+                                      دقیق
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </label>
+                              {computedPackagingTotal > finalCustomPackagingFee ? (
+                                <small style={{ color: '#16a34a', fontWeight: 600 }}>
+                                  تخفیف بسته‌بندی: {formatPrice(computedPackagingTotal - finalCustomPackagingFee)} تومان
+                                </small>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
 
                   {/* کشوی جمع‌شوندهٔ یادداشت کلی و گزینه‌های ویژه (فضای اقلام سفارش را آزاد نگه می‌دارد) */}

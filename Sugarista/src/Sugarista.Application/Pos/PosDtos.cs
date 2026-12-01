@@ -4,11 +4,20 @@ using Sugarista.Application.MenuItems.Bundles;
 
 namespace Sugarista.Application.Pos;
 
+public record PosPackagingOptionDto(
+    Guid Id,
+    string PersianName,
+    string EnglishName,
+    string Unit,
+    decimal UnitCost,
+    decimal CurrentStock);
+
 public record PosBootstrapDto(
     PublicMenuDto Menu,
     IReadOnlyCollection<PosTableDto> Tables,
     IReadOnlyCollection<PosOrderSummaryDto> HeldOrders,
-    IReadOnlyCollection<PosOrderSummaryDto> RecentOrders);
+    IReadOnlyCollection<PosOrderSummaryDto> RecentOrders,
+    IReadOnlyCollection<PosPackagingOptionDto>? PackagingOptions = null);
 
 public record PosTableDto(
     Guid Id,

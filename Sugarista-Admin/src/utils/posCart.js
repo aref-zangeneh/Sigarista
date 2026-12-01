@@ -247,6 +247,8 @@ export function buildUpsertPayload({
   discountCode = '',
   redeemPoints = 0,
   managerNote = undefined,
+  customPackagings = null,
+  customPackagingFee = null,
 }) {
   const isNonRevenue =
     action === 'InternalUse' ||
@@ -278,6 +280,14 @@ export function buildUpsertPayload({
     serviceType,
     salonTableId: serviceType === 'DineIn' ? salonTableId : null,
     deliveryMethodId: deliveryMethodId ?? null,
+    customPackagings:
+      serviceType === 'TakeAway' && Array.isArray(customPackagings) && customPackagings.length > 0
+        ? customPackagings
+        : null,
+    customPackagingFee:
+      serviceType === 'TakeAway' && !isNonRevenue && customPackagingFee != null && Number(customPackagingFee) > 0
+        ? Math.round(Number(customPackagingFee))
+        : null,
     items: cart.map((line) => ({
       menuItemId: line.menuItemId,
       sizeKey: line.sizeKey,

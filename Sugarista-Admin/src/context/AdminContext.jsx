@@ -802,18 +802,20 @@ export function AdminProvider({ children }) {
     }
   }
 
-  async function updateOrderFulfillment(orderId, fulfillmentStatus) {
+  async function updateOrderFulfillment(orderId, fulfillmentStatus, options = {}) {
     if (!session?.token) {
       return
     }
 
-    const removesFromAlerts = fulfillmentStatus === 'Completed'
+    const sendSms = options.sendSms ?? true
+    const estimatedMinutes = options.estimatedMinutes ? Number(options.estimatedMinutes) : null
+    const removesFromAlerts = fulfillmentStatus === 'Completed' || Boolean(options.isPosOrder && fulfillmentStatus === 'Ready')
     setSaving(true)
     setError('')
     setMessage('')
     markOrderAlertBusy(
       orderId,
-      removesFromAlerts ? 'در حال ثبت تحویل...' : 'در حال بروزرسانی...',
+      removesFromAlerts ? 'در حال ثبت...' : 'در حال بروزرسانی...',
       { untilRemoved: removesFromAlerts },
     )
 
@@ -821,7 +823,11 @@ export function AdminProvider({ children }) {
       const updated = await apiRequest(`/admin/orders/${orderId}/fulfillment`, {
         method: 'PATCH',
         token: session.token,
-        body: { fulfillmentStatus },
+        body: {
+          fulfillmentStatus,
+          sendSms,
+          estimatedMinutes: estimatedMinutes && estimatedMinutes > 0 ? estimatedMinutes : null,
+        },
       })
 
       if (selectedOrder?.id === orderId) {
@@ -830,9 +836,13 @@ export function AdminProvider({ children }) {
 
       const successMessage =
         fulfillmentStatus === 'Ready'
-          ? 'سفارش آماده شد و پیامک به مشتری ارسال شد (در صورت پیکربندی سرویس پیامک).'
+          ? sendSms
+            ? 'سفارش آماده شد و پیامک اطلاع‌رسانی ارسال گردید.'
+            : 'سفارش به عنوان «آماده شد» (بدون پیامک) ثبت شد.'
           : fulfillmentStatus === 'Preparing'
-            ? 'سفارش وارد مرحله آماده‌سازی شد.'
+            ? estimatedMinutes && estimatedMinutes > 0
+              ? `آماده‌سازی شروع شد (زمان تقریبی ${toPersianNumber(estimatedMinutes)} دقیقه ارسال شد).`
+              : 'سفارش وارد مرحله آماده‌سازی شد.'
             : fulfillmentStatus === 'Completed'
               ? 'سفارش به عنوان تحویل‌داده‌شده ثبت شد.'
               : 'وضعیت سفارش بروزرسانی شد.'

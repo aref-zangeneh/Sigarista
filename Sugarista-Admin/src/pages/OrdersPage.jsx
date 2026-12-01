@@ -43,6 +43,7 @@ export function OrdersPage() {
   const [queueError, setQueueError] = useState('')
   const [message, setMessage] = useState('')
   const [actingOrderId, setActingOrderId] = useState(null)
+  const [prepEtaByOrder, setPrepEtaByOrder] = useState({})
   const [filters, setFilters] = useState(EMPTY_ORDER_FILTERS)
   const [datePreset, setDatePreset] = useState('all')
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
@@ -119,15 +120,16 @@ export function OrdersPage() {
     loadQueue()
   }, [tableReloadToken, loadQueue])
 
-  async function runOrderAction(order, action) {
+  async function runOrderAction(order, action, options = {}) {
     setActingOrderId(order.id)
     setQueueError('')
     setMessage('')
-    const removesFromAlerts = action === 'complete'
+    const isPos = String(order.channel || '').toLowerCase() === 'pos'
+    const removesFromAlerts = action === 'complete' || (isPos && (action === 'ready' || action === 'ready-no-sms'))
     if (action !== 'edit') {
       markOrderAlertBusy(
         order.id,
-        removesFromAlerts ? 'در حال ثبت تحویل...' : 'در حال بروزرسانی...',
+        removesFromAlerts ? 'در حال ثبت...' : 'در حال بروزرسانی...',
         { untilRemoved: removesFromAlerts },
       )
     }
@@ -145,17 +147,32 @@ export function OrdersPage() {
         const statusByAction = {
           preparing: 'Preparing',
           ready: 'Ready',
+          'ready-no-sms': 'Ready',
           complete: 'Completed',
         }
+        const sendSms = action === 'ready-no-sms' ? false : (options.sendSms ?? true)
+        const estimatedMinutes = options.estimatedMinutes ? Number(options.estimatedMinutes) : null
         await apiRequest(`/admin/orders/${order.id}/fulfillment`, {
           method: 'PATCH',
           token: session.token,
-          body: { fulfillmentStatus: statusByAction[action] },
+          body: {
+            fulfillmentStatus: statusByAction[action],
+            sendSms,
+            estimatedMinutes: estimatedMinutes && estimatedMinutes > 0 ? estimatedMinutes : null,
+          },
         })
         if (removesFromAlerts) {
-          markOrderAlertBusy(order.id, 'تحویل شد — در حال حذف...', { untilRemoved: true })
+          markOrderAlertBusy(order.id, 'تکمیل شد — در حال حذف...', { untilRemoved: true })
         }
-        setMessage(`وضعیت سفارش ${order.trackingCode} به «${fulfillmentStatusLabel(statusByAction[action])}» تغییر کرد.`)
+        setMessage(
+          action === 'ready-no-sms'
+            ? `سفارش ${order.trackingCode} به عنوان «آماده شد» (بدون پیامک) ثبت شد.`
+            : action === 'ready'
+              ? `سفارش ${order.trackingCode} آماده شد و پیامک اطلاع‌رسانی ارسال گردید.`
+              : action === 'preparing' && estimatedMinutes
+                ? `آماده‌سازی سفارش ${order.trackingCode} شروع شد (زمان تقریبی ${toPersianNumber(estimatedMinutes)} دقیقه).`
+                : `وضعیت سفارش ${order.trackingCode} به «${fulfillmentStatusLabel(statusByAction[action])}» تغییر کرد.`,
+        )
       }
       await Promise.allSettled([loadQueue(), refreshOrderAlerts()])
       if (!removesFromAlerts) {
@@ -241,6 +258,9 @@ export function OrdersPage() {
                   <td>{toPersianNumber(rowIndex + 1)}</td>
                   <td>
                     {order.trackingCode}
+                    <div className="table-subtext">
+                      {String(order.channel || '').toLowerCase() === 'pos' ? '🧾 صندوق (POS)' : '🌐 آنلاین'}
+                    </div>
                     {order.orderKind === 'InternalUse' ? <div className="table-subtext">مصرف داخلی</div> : null}
                     {order.orderKind === 'Complimentary' ? <div className="table-subtext">مهمان / رایگان</div> : null}
                     {order.isExcludedFromAccounting ? <div className="table-subtext">خارج از حسابداری</div> : null}
@@ -284,34 +304,98 @@ export function OrdersPage() {
                         </button>
                       </>
                     ) : null}
-                    {order.status === 'Paid' && order.fulfillmentStatus === 'Registered' ? (
-                      <button
-                        type="button"
-                        className="ghost-button"
-                        disabled={actingOrderId === order.id}
-                        onClick={() => runOrderAction(order, 'preparing')}
-                      >
-                        شروع آماده‌سازی
-                      </button>
+                    {order.status === 'Paid' && (order.fulfillmentStatus === 'Registered' || order.fulfillmentStatus === 'None' || !order.fulfillmentStatus) ? (
+                      String(order.channel || '').toLowerCase() === 'pos' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={actingOrderId === order.id}
+                            onClick={() => runOrderAction(order, 'preparing', { sendSms: false })}
+                          >
+                            شروع آماده‌سازی
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={actingOrderId === order.id}
+                            onClick={() => runOrderAction(order, 'ready-no-sms')}
+                          >
+                            آماده شد
+                          </button>
+                          {order.customerPhone && String(order.customerPhone).trim().toUpperCase() !== 'POS' ? (
+                            <button
+                              type="button"
+                              className="ghost-button"
+                              disabled={actingOrderId === order.id}
+                              onClick={() => runOrderAction(order, 'ready', { sendSms: true })}
+                            >
+                              آماده شد + پیامک
+                            </button>
+                          ) : null}
+                        </>
+                      ) : (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <select
+                            aria-label="زمان تقریبی آماده‌سازی"
+                            value={prepEtaByOrder[order.id] ?? '15'}
+                            onChange={(e) => setPrepEtaByOrder((prev) => ({ ...prev, [order.id]: e.target.value }))}
+                            style={{ minHeight: '30px', padding: '0 0.4rem', fontSize: '0.78rem', width: 'auto' }}
+                          >
+                            <option value="">بدون زمان</option>
+                            <option value="10">۱۰ دقیقه</option>
+                            <option value="15">۱۵ دقیقه</option>
+                            <option value="20">۲۰ دقیقه</option>
+                            <option value="30">۳۰ دقیقه</option>
+                            <option value="45">۴۵ دقیقه</option>
+                          </select>
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={actingOrderId === order.id}
+                            onClick={() => {
+                              const eta = Number(prepEtaByOrder[order.id] ?? 15) || null
+                              runOrderAction(order, 'preparing', {
+                                estimatedMinutes: eta,
+                                sendSms: Boolean(eta),
+                              })
+                            }}
+                          >
+                            شروع آماده‌سازی
+                          </button>
+                        </div>
+                      )
                     ) : null}
                     {order.status === 'Paid' && order.fulfillmentStatus === 'Preparing' ? (
-                      <button
-                        type="button"
-                        className="ghost-button"
-                        disabled={actingOrderId === order.id}
-                        onClick={() => runOrderAction(order, 'ready')}
-                      >
-                        آماده شد
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          disabled={actingOrderId === order.id}
+                          onClick={() => runOrderAction(order, 'ready-no-sms')}
+                        >
+                          آماده شد (بدون پیامک)
+                        </button>
+                        {order.customerPhone && String(order.customerPhone).trim().toUpperCase() !== 'POS' ? (
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={actingOrderId === order.id}
+                            onClick={() => runOrderAction(order, 'ready', { sendSms: true })}
+                          >
+                            آماده شد + پیامک
+                          </button>
+                        ) : null}
+                      </>
                     ) : null}
-                    {order.status === 'Paid' && order.fulfillmentStatus === 'Ready' ? (
+                    {order.status === 'Paid' && order.fulfillmentStatus === 'Ready' && String(order.channel || '').toLowerCase() !== 'pos' ? (
                       <button
                         type="button"
                         className="ghost-button"
                         disabled={actingOrderId === order.id}
                         onClick={() => runOrderAction(order, 'complete')}
                       >
-                        تحویل شد
+                        تحویل داده شد
                       </button>
                     ) : null}
                   </td>

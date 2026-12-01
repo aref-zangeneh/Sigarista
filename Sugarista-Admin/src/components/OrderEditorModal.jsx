@@ -74,6 +74,7 @@ export function OrderEditorModal() {
   const [exclusionReason, setExclusionReason] = useState('')
   const [restoreOnDelete, setRestoreOnDelete] = useState(true)
   const [settleReason, setSettleReason] = useState('')
+  const [prepEtaMinutes, setPrepEtaMinutes] = useState('15')
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
   useEffect(() => {
@@ -181,26 +182,79 @@ export function OrderEditorModal() {
 
                 <div className="oem-fulfillment-btns">
                   {fulfillmentStatus === 'Registered' ? (
-                    <button
-                      type="button"
-                      className="oem-step-btn"
-                      disabled={saving}
-                      onClick={() => updateOrderFulfillment(selectedOrder.id, 'Preparing')}
-                    >
-                      شروع آماده‌سازی
-                    </button>
+                    String(selectedOrder.channel || '').toLowerCase() === 'pos' ? (
+                      <button
+                        type="button"
+                        className="oem-step-btn"
+                        disabled={saving}
+                        onClick={() => updateOrderFulfillment(selectedOrder.id, 'Preparing', { sendSms: false, isPosOrder: true })}
+                      >
+                        شروع آماده‌سازی
+                      </button>
+                    ) : (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <select
+                          aria-label="زمان تقریبی آماده‌سازی"
+                          value={prepEtaMinutes}
+                          onChange={(e) => setPrepEtaMinutes(e.target.value)}
+                          style={{ minHeight: '32px', padding: '0 0.45rem', fontSize: '0.8rem', width: 'auto' }}
+                        >
+                          <option value="">بدون زمان تقریبی</option>
+                          <option value="10">۱۰ دقیقه</option>
+                          <option value="15">۱۵ دقیقه</option>
+                          <option value="20">۲۰ دقیقه</option>
+                          <option value="30">۳۰ دقیقه</option>
+                          <option value="45">۴۵ دقیقه</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="oem-step-btn"
+                          disabled={saving}
+                          onClick={() =>
+                            updateOrderFulfillment(selectedOrder.id, 'Preparing', {
+                              estimatedMinutes: Number(prepEtaMinutes) || null,
+                              sendSms: Boolean(Number(prepEtaMinutes)),
+                            })
+                          }
+                        >
+                          شروع آماده‌سازی
+                        </button>
+                      </div>
+                    )
                   ) : null}
                   {fulfillmentStatus === 'Registered' || fulfillmentStatus === 'Preparing' ? (
-                    <button
-                      type="button"
-                      className="oem-step-btn oem-step-btn--primary"
-                      disabled={saving}
-                      onClick={() => updateOrderFulfillment(selectedOrder.id, 'Ready')}
-                    >
-                      آماده شد (پیامک)
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="oem-step-btn"
+                        disabled={saving}
+                        onClick={() =>
+                          updateOrderFulfillment(selectedOrder.id, 'Ready', {
+                            sendSms: false,
+                            isPosOrder: String(selectedOrder.channel || '').toLowerCase() === 'pos',
+                          })
+                        }
+                      >
+                        آماده شد (بدون پیامک)
+                      </button>
+                      {selectedOrder.customerPhone && String(selectedOrder.customerPhone).trim().toUpperCase() !== 'POS' ? (
+                        <button
+                          type="button"
+                          className="oem-step-btn oem-step-btn--primary"
+                          disabled={saving}
+                          onClick={() =>
+                            updateOrderFulfillment(selectedOrder.id, 'Ready', {
+                              sendSms: true,
+                              isPosOrder: String(selectedOrder.channel || '').toLowerCase() === 'pos',
+                            })
+                          }
+                        >
+                          آماده شد + پیامک
+                        </button>
+                      ) : null}
+                    </>
                   ) : null}
-                  {fulfillmentStatus === 'Ready' ? (
+                  {fulfillmentStatus === 'Ready' && String(selectedOrder.channel || '').toLowerCase() !== 'pos' ? (
                     <button
                       type="button"
                       className="oem-step-btn oem-step-btn--success"

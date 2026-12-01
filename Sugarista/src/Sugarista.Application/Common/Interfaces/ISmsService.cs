@@ -14,4 +14,11 @@ public interface ISmsService
         string customerName,
         string deliveryTimeLabel,
         CancellationToken cancellationToken = default);
+
+    Task SendOrderPreparingAsync(
+        string phoneNumber,
+        string trackingCode,
+        string customerName,
+        int estimatedMinutes,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

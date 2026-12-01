@@ -103,6 +103,7 @@ export function MenuItemsPage() {
   const [bulkMarkup, setBulkMarkup] = useState('30')
   const [volumeUnitOverrides, setVolumeUnitOverrides] = useState({})
   const [openSections, setOpenSections] = useState(DEFAULT_OPEN_SECTIONS)
+  const [activeTab, setActiveTab] = useState(() => (menuItemForm.id ? 'editor' : 'list'))
   const editorFormRef = useRef(null)
   const prevEditingIdRef = useRef(menuItemForm.id ?? '')
 
@@ -154,14 +155,21 @@ export function MenuItemsPage() {
   useEffect(() => {
     const currentId = menuItemForm.id ?? ''
     if (currentId && currentId !== prevEditingIdRef.current) {
-      scrollToEditor()
+      setActiveTab('editor')
+      setTimeout(() => scrollToEditor(), 0)
     }
     prevEditingIdRef.current = currentId
   }, [menuItemForm.id, scrollToEditor])
 
   const handleStartNewItem = () => {
     resetMenuItemForm()
-    scrollToEditor()
+    setActiveTab('editor')
+    setTimeout(() => scrollToEditor(), 0)
+  }
+
+  const handleBackToList = () => {
+    resetMenuItemForm()
+    setActiveTab('list')
   }
 
   const selectedCategory = useMemo(
@@ -331,6 +339,42 @@ export function MenuItemsPage() {
 
   return (
       <section className="mi-page menu-minimal-scope">
+        <div className="mi-tabs-bar" role="tablist" aria-label="بخش‌های مدیریت آیتم‌های منو">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'list'}
+            className={`mi-tab-btn ${activeTab === 'list' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('list')}
+          >
+            📋 لیست آیتم‌های منو
+            {menuItemOptions?.length ? (
+              <span className="mi-tab-count">{toPersianNumber(menuItemOptions.length)}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'editor'}
+            className={`mi-tab-btn ${activeTab === 'editor' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('editor')}
+          >
+            {menuItemForm.id
+              ? `✏️ ویرایش: ${menuItemForm.persianName || 'آیتم انتخاب‌شده'}`
+              : '➕ ساخت آیتم جدید'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'extras'}
+            className={`mi-tab-btn ${activeTab === 'extras' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('extras')}
+          >
+            ⚙️ قیمت‌گذاری، پکیج‌ها و آپشن‌ها
+          </button>
+        </div>
+
+        {activeTab === 'editor' ? (
         <form ref={editorFormRef} className="panel mi-editor-panel" onSubmit={handleMenuItemSubmit}>
           <div className="panel-head">
             <div>
@@ -343,6 +387,9 @@ export function MenuItemsPage() {
               <p>آیتم‌های منو هم در بخش پرفروش‌ها و هم در منوی عمومی نمایش داده می‌شوند.</p>
             </div>
             <div className="mi-head-actions">
+              <button type="button" className="ghost-button" onClick={handleBackToList}>
+                ← بازگشت به لیست
+              </button>
               <GeminiDraftButton
                 section="menu-item"
                 label="تولید توضیحات با Gemini"
@@ -1111,6 +1158,9 @@ export function MenuItemsPage() {
                 : 'پس از تکمیل اطلاعات بالا، روی ذخیره بزنید تا آیتم به منو اضافه شود.'}
             </span>
             <div className="mi-form-footer-actions">
+              <button type="button" className="ghost-button" onClick={handleBackToList}>
+                انصراف / لیست
+              </button>
               <button type="button" className="ghost-button" onClick={resetMenuItemForm}>
                 پاک کردن فرم
               </button>
@@ -1120,7 +1170,9 @@ export function MenuItemsPage() {
             </div>
           </div>
         </form>
+        ) : null}
 
+        {activeTab === 'list' ? (
         <section className="panel mi-list-panel">
           <div className="panel-head">
             <div>
@@ -1146,7 +1198,10 @@ export function MenuItemsPage() {
             searchPlaceholder="جستجو در آیتم‌های منو..."
           />
         </section>
+        ) : null}
 
+        {activeTab === 'extras' ? (
+        <>
         <section className="panel pricing-panel">
           <div className="panel-head">
             <div>
@@ -1219,6 +1274,8 @@ export function MenuItemsPage() {
           formatMoney={formatMoney}
           focusMenuItemId={menuItemForm.id ?? ''}
         />
+        </>
+        ) : null}
 
         <MenuItemPriceHistoryModal
           menuItem={priceHistoryMenuItem}

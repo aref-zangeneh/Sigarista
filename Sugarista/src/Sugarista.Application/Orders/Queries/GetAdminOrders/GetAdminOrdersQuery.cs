@@ -59,7 +59,8 @@ public record AdminOrderListItemDto(
     decimal ManualDiscountAmount = 0m,
     string? ManualDiscountReason = null,
     string? ManualDiscountAppliedBy = null,
-    string? ManagerNote = null);
+    string? ManagerNote = null,
+    string Channel = "Online");
 
 public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, PaginatedList<AdminOrderListItemDto>>
 {
@@ -265,7 +266,8 @@ public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, P
                 order.ManualDiscountAmount,
                 order.ManualDiscountReason,
                 order.ManualDiscountAppliedBy,
-                includeManagerNote ? order.ManagerNote : null))
+                includeManagerNote ? order.ManagerNote : null,
+                order.Channel.ToString()))
             .ToPaginatedListAsync(pagination, cancellationToken);
     }
 

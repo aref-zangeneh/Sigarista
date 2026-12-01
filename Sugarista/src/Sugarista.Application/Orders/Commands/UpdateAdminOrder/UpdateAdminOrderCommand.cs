@@ -67,7 +67,8 @@ public record AdminOrderDetailDto(
     string? ManualDiscountAppliedBy = null,
     IReadOnlyCollection<AdminOrderDiscountDto>? Discounts = null,
     string? ManagerNote = null,
-    Guid? CustomerId = null);
+    Guid? CustomerId = null,
+    string Channel = "Online");
 
 public record AdminOrderDiscountDto(
     Guid Id,
@@ -445,6 +446,7 @@ public static class AdminOrderMapper
                     discount.RedeemedAt))
                 .ToArray(),
             includeManagerNote ? order.ManagerNote : null,
-            order.CustomerId);
+            order.CustomerId,
+            order.Channel.ToString());
     }
 }

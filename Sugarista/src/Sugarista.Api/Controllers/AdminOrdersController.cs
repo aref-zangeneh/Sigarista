@@ -169,12 +169,15 @@ public class AdminOrdersController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(
-            new UpdateOrderFulfillmentCommand(id, request.FulfillmentStatus),
+            new UpdateOrderFulfillmentCommand(id, request.FulfillmentStatus, request.SendSms, request.EstimatedMinutes),
             cancellationToken));
     }
 }
 
-public record UpdateOrderFulfillmentRequest(FulfillmentStatus FulfillmentStatus);
+public record UpdateOrderFulfillmentRequest(
+    FulfillmentStatus FulfillmentStatus,
+    bool SendSms = true,
+    int? EstimatedMinutes = null);
 
 public record SetOrderAccountingExclusionRequest(bool Exclude, string? Reason = null);
 

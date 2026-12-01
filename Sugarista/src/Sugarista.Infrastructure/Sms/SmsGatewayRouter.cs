@@ -32,7 +32,14 @@ public sealed class SmsGatewayRouter(
     {
         if (await UseGatewayAsync(cancellationToken))
         {
-            var body = $"سلام {customerName} عزیز، سفارش شما با کد {trackingCode} آماده شد. نوشیدنی‌های شوگاریستا در انتظار شماست.";
+            var defaultBody = $"سلام {customerName} عزیز، سفارش شما با کد {trackingCode} آماده شد. نوشیدنی‌های شوگاریستا در انتظار شماست.";
+            var body = await ResolveTemplateBodyAsync(
+                ["order-ready", "آماده شدن سفارش"],
+                defaultBody,
+                customerName,
+                trackingCode,
+                estimatedMinutes: null,
+                cancellationToken);
             await smsGateway.SendSystemAsync(phoneNumber, body, "order-ready", cancellationToken);
             return;
         }
@@ -44,6 +51,71 @@ public sealed class SmsGatewayRouter(
         }
 
         await legacyLoggingService.SendOrderReadyAsync(phoneNumber, trackingCode, customerName, cancellationToken);
+    }
+
+    public async Task SendOrderPreparingAsync(
+        string phoneNumber,
+        string trackingCode,
+        string customerName,
+        int estimatedMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        var defaultBody = $"سلام {customerName} عزیز، آماده‌سازی سفارش {trackingCode} شما در کافه شوگاریستا شروع شد. زمان تقریبی آماده شدن: {estimatedMinutes} دقیقه.";
+        var body = await ResolveTemplateBodyAsync(
+            ["order-preparing", "شروع آماده‌سازی سفارش"],
+            defaultBody,
+            customerName,
+            trackingCode,
+            estimatedMinutes,
+            cancellationToken);
+
+        if (await UseGatewayAsync(cancellationToken))
+        {
+            await smsGateway.SendSystemAsync(phoneNumber, body, "order-preparing", cancellationToken);
+            return;
+        }
+
+        if (UseLegacyKavenegar())
+        {
+            await legacyKavenegarMaintenanceService.SendAsync(phoneNumber, body, cancellationToken);
+            return;
+        }
+
+        await legacyLoggingMaintenanceService.SendAsync(phoneNumber, body, cancellationToken);
+    }
+
+    private async Task<string> ResolveTemplateBodyAsync(
+        string[] candidateNames,
+        string fallbackBody,
+        string customerName,
+        string trackingCode,
+        int? estimatedMinutes,
+        CancellationToken cancellationToken)
+    {
+        var lowered = candidateNames.Select(n => n.ToLowerInvariant()).ToArray();
+        var template = await dbContext.SmsTemplates
+            .AsNoTracking()
+            .Where(t => t.IsActive && lowered.Contains(t.Name.ToLower()))
+            .OrderByDescending(t => t.IsDefault)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var body = string.IsNullOrWhiteSpace(template?.Body) ? fallbackBody : template.Body;
+        var safeName = string.IsNullOrWhiteSpace(customerName) ? "مشتری گرامی" : customerName.Trim();
+        body = body
+            .Replace("{name}", safeName, StringComparison.OrdinalIgnoreCase)
+            .Replace("{customerName}", safeName, StringComparison.OrdinalIgnoreCase)
+            .Replace("{code}", trackingCode, StringComparison.OrdinalIgnoreCase)
+            .Replace("{trackingCode}", trackingCode, StringComparison.OrdinalIgnoreCase);
+
+        if (estimatedMinutes.HasValue)
+        {
+            var mins = estimatedMinutes.Value.ToString();
+            body = body
+                .Replace("{minutes}", mins, StringComparison.OrdinalIgnoreCase)
+                .Replace("{estimatedMinutes}", mins, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return body;
     }
 
     public async Task SendPickupScheduleChangedAsync(

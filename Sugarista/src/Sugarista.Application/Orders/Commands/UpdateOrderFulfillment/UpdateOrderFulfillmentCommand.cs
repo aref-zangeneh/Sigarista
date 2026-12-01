@@ -6,7 +6,11 @@ using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Orders.Commands.UpdateOrderFulfillment;
 
-public record UpdateOrderFulfillmentCommand(Guid OrderId, FulfillmentStatus FulfillmentStatus)
+public record UpdateOrderFulfillmentCommand(
+    Guid OrderId,
+    FulfillmentStatus FulfillmentStatus,
+    bool SendSms = true,
+    int? EstimatedMinutes = null)
     : IRequest<AdminOrderDetailDto>;
 
 public class UpdateOrderFulfillmentCommandValidator : AbstractValidator<UpdateOrderFulfillmentCommand>
@@ -64,20 +68,52 @@ public class UpdateOrderFulfillmentCommandHandler : IRequestHandler<UpdateOrderF
             order.UpdateFulfillment(request.FulfillmentStatus);
         }
 
-        if (request.FulfillmentStatus == FulfillmentStatus.Ready && order.ReadySmsSentAt is null)
+        var hasRealPhone = !string.IsNullOrWhiteSpace(order.CustomerPhone) &&
+                           !string.Equals(order.CustomerPhone.Trim(), "POS", StringComparison.OrdinalIgnoreCase);
+
+        if (request.FulfillmentStatus == FulfillmentStatus.Preparing &&
+            request.EstimatedMinutes is > 0 &&
+            request.SendSms &&
+            hasRealPhone)
         {
             try
             {
-                await _smsService.SendOrderReadyAsync(
+                await _smsService.SendOrderPreparingAsync(
                     order.CustomerPhone,
                     order.TrackingCode,
                     order.CustomerName,
+                    request.EstimatedMinutes.Value,
                     cancellationToken);
-                order.MarkReadySmsSent();
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send ready SMS for order {OrderId}", order.Id);
+                _logger.LogError(ex, "Failed to send preparing ETA SMS for order {OrderId}", order.Id);
+            }
+        }
+
+        if (request.FulfillmentStatus == FulfillmentStatus.Ready)
+        {
+            if (request.SendSms && order.ReadySmsSentAt is null && hasRealPhone)
+            {
+                try
+                {
+                    await _smsService.SendOrderReadyAsync(
+                        order.CustomerPhone,
+                        order.TrackingCode,
+                        order.CustomerName,
+                        cancellationToken);
+                    order.MarkReadySmsSent();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send ready SMS for order {OrderId}", order.Id);
+                }
+            }
+
+            // POS orders complete in 2 steps (شروع آماده‌سازی -> آماده شد) with no separate "تحویل داده شد" click needed.
+            if (order.Channel == OrderChannel.Pos)
+            {
+                order.UpdateFulfillment(FulfillmentStatus.Completed);
             }
         }
 

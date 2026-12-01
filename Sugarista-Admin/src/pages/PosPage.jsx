@@ -737,6 +737,7 @@ function PosSplitPaymentModal({
   walletEnabled = false,
   walletBalance = 0,
   initialWalletAmount = '',
+  adminBankCards = [],
   submitting,
   onClose,
   onConfirm,
@@ -745,11 +746,32 @@ function PosSplitPaymentModal({
   const [cardInput, setCardInput] = useState('')
   const [cardToCardInput, setCardToCardInput] = useState('')
   const [cardToCardRef, setCardToCardRef] = useState('')
+  const [splitBankCardId, setSplitBankCardId] = useState(() => {
+    const def = adminBankCards.find((c) => c.isDefault) || adminBankCards[0]
+    return def?.id || ''
+  })
   const [walletInput, setWalletInput] = useState(initialWalletAmount ? String(initialWalletAmount) : '')
 
   useEscapeKey(!submitting, onClose)
 
   const availableWallet = walletEnabled ? Math.max(0, Math.floor(Number(walletBalance) || 0)) : 0
+
+  const selectedSplitBankCard = useMemo(
+    () => adminBankCards.find((c) => c.id === splitBankCardId) || adminBankCards[0] || null,
+    [adminBankCards, splitBankCardId],
+  )
+
+  const combinedCardToCardRef = useMemo(() => {
+    const parts = []
+    if (selectedSplitBankCard) {
+      const bankTitle = (selectedSplitBankCard.bankName || selectedSplitBankCard.title || '').trim()
+      const last4 = String(selectedSplitBankCard.cardNumber || '').replace(/\D/g, '').slice(-4)
+      if (bankTitle && last4) parts.push(`${bankTitle} (••••${last4})`)
+      else if (bankTitle) parts.push(bankTitle)
+    }
+    if (cardToCardRef.trim()) parts.push(cardToCardRef.trim())
+    return parts.join(' · ').slice(0, 100)
+  }, [selectedSplitBankCard, cardToCardRef])
 
   const summary = useMemo(
     () =>
@@ -758,9 +780,9 @@ function PosSplitPaymentModal({
         Card: cardInput,
         CardToCard: cardToCardInput,
         Wallet: walletInput,
-        cardToCardReference: cardToCardRef,
+        cardToCardReference: combinedCardToCardRef,
       }),
-    [payableTotal, cashInput, cardInput, cardToCardInput, walletInput, cardToCardRef],
+    [payableTotal, cashInput, cardInput, cardToCardInput, walletInput, combinedCardToCardRef],
   )
 
   const walletExceedsBalance = summary.walletAmount > availableWallet
@@ -904,13 +926,33 @@ function PosSplitPaymentModal({
                 onChange={(event) => setCardToCardInput(event.target.value)}
               />
               {summary.cardToCardAmount > 0 ? (
-                <input
-                  type="text"
-                  className="pos-meta-input pos-split-ref-input"
-                  placeholder="شماره پیگیری / ۴ رقم آخر کارت (اختیاری)..."
-                  value={cardToCardRef}
-                  onChange={(event) => setCardToCardRef(event.target.value)}
-                />
+                <>
+                  {adminBankCards.length > 0 ? (
+                    <div className="pos-c2c-quick-banks" style={{ marginTop: 6 }}>
+                      {adminBankCards.map((card) => {
+                        const active = selectedSplitBankCard?.id === card.id
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            className={`pos-c2c-bank-chip ${active ? 'is-selected' : ''}`}
+                            onClick={() => setSplitBankCardId(card.id)}
+                          >
+                            {active ? '✓ ' : ''}
+                            {card.bankName || card.title} (••••{String(card.cardNumber || '').slice(-4)})
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : null}
+                  <input
+                    type="text"
+                    className="pos-meta-input pos-split-ref-input"
+                    placeholder="شماره پیگیری / نام بانک (اختیاری)..."
+                    value={cardToCardRef}
+                    onChange={(event) => setCardToCardRef(event.target.value)}
+                  />
+                </>
               ) : null}
             </div>
 
@@ -1135,7 +1177,11 @@ export function PosPage() {
   const [customerSearchMode, setCustomerSearchMode] = useState('phone') // 'phone' | 'name'
   const skipNextCustomerSearchRef = useRef(false)
   const [adminBankCards, setAdminBankCards] = useState([])
+  const [adminBankCardsLoading, setAdminBankCardsLoading] = useState(false)
   const [selectedBankCardId, setSelectedBankCardId] = useState('')
+  const [c2cCustomBank, setC2cCustomBank] = useState('')
+  const [c2cTransferRef, setC2cTransferRef] = useState('')
+  const [c2cModalError, setC2cModalError] = useState('')
   const [cardToCardModalOpen, setCardToCardModalOpen] = useState(false)
   const [copiedCardNumber, setCopiedCardNumber] = useState(false)
   const [discountCode, setDiscountCode] = useState('')
@@ -1184,6 +1230,25 @@ export function PosPage() {
     }
   }, [session.token])
 
+  const loadAdminBankCards = useCallback(async () => {
+    setAdminBankCardsLoading(true)
+    try {
+      const data = await apiRequest('/admin/bank-cards?activeOnly=true', { token: session.token })
+      const list = Array.isArray(data) ? data : []
+      setAdminBankCards(list)
+      if (list.length > 0) {
+        const defaultCard = list.find((c) => c.isDefault) || list[0]
+        setSelectedBankCardId((prev) => (prev && list.some((c) => c.id === prev) ? prev : defaultCard.id))
+      } else {
+        setSelectedBankCardId('')
+      }
+    } catch {
+      setAdminBankCards([])
+    } finally {
+      setAdminBankCardsLoading(false)
+    }
+  }, [session.token])
+
   useEffect(() => {
     loadBootstrap()
 
@@ -1191,17 +1256,8 @@ export function PosPage() {
       .then((data) => setDeliveryOptions(Array.isArray(data) ? data : []))
       .catch(() => setDeliveryOptions([]))
 
-    apiRequest('/admin/bank-cards?activeOnly=true', { token: session.token })
-      .then((data) => {
-        const list = Array.isArray(data) ? data : []
-        setAdminBankCards(list)
-        if (list.length > 0) {
-          const defaultCard = list.find((c) => c.isDefault) || list[0]
-          setSelectedBankCardId((prev) => prev || defaultCard.id)
-        }
-      })
-      .catch(() => setAdminBankCards([]))
-  }, [loadBootstrap, session.token])
+    loadAdminBankCards()
+  }, [loadBootstrap, loadAdminBankCards, session.token])
 
   useEffect(() => {
     if (!message) return undefined
@@ -1319,10 +1375,34 @@ export function PosPage() {
     [adminBankCards, selectedBankCardId],
   )
 
+  const buildCardToCardReference = useCallback((card, customBankName, transferRef) => {
+    const parts = []
+    if (card) {
+      const bankTitle = (card.bankName || card.title || '').trim()
+      const last4 = String(card.cardNumber || '').replace(/\D/g, '').slice(-4)
+      if (bankTitle && last4) {
+        parts.push(`${bankTitle} (••••${last4})`)
+      } else if (bankTitle) {
+        parts.push(bankTitle)
+      } else if (last4) {
+        parts.push(`کارت ••••${last4}`)
+      }
+    } else if ((customBankName || '').trim()) {
+      parts.push(customBankName.trim())
+    }
+    if ((transferRef || '').trim()) {
+      parts.push(`پیگیری: ${transferRef.trim()}`)
+    }
+    return parts.join(' · ').slice(0, 100)
+  }, [])
+
   const handleOpenCardToCard = useCallback(() => {
     setCopiedCardNumber(false)
+    setC2cModalError('')
+    setC2cTransferRef('')
     setCardToCardModalOpen(true)
-  }, [])
+    loadAdminBankCards()
+  }, [loadAdminBankCards])
 
   const handleCopySelectedCardNumber = useCallback(async () => {
     if (!selectedBankCard?.cardNumber) return
@@ -1748,7 +1828,13 @@ export function PosPage() {
           manualDiscountValue: result.manualDiscountValue ?? (manualDiscountPreview.amount > 0 ? manualDiscountPreview.value : null),
           manualDiscountAmount: result.manualDiscountAmount ?? manualDiscountPreview.amount,
           manualDiscountReason: result.manualDiscountReason ?? (manualDiscountPreview.amount > 0 ? manualDiscountReason : ''),
-          paymentLegs: result.paymentLegs ?? extraOptions.paymentAllocations ?? [],
+          paymentLegs:
+            (result.paymentLegs && result.paymentLegs.length > 0)
+              ? result.paymentLegs
+              : extraOptions.paymentAllocations ??
+                (action === 'PayCardToCard' && extraOptions.paymentReference
+                  ? [{ method: 'CardToCard', amount: result.totalAmount ?? effectivePayableTotal, reference: extraOptions.paymentReference }]
+                  : []),
           siteSettings,
           orderKind: result.orderKind ?? orderKind,
           complimentaryReason: result.complimentaryReason ?? complimentaryReason,
@@ -1765,8 +1851,11 @@ export function PosPage() {
       }
 
       await loadBootstrap()
+      return { ok: true }
     } catch (submitError) {
-      setError(getReadableError(submitError))
+      const readable = getReadableError(submitError)
+      setError(readable)
+      return { ok: false, error: readable }
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -3547,11 +3636,11 @@ export function PosPage() {
             <div className="pos-modal-head">
               <div>
                 <h3>📲 پرداخت کارت به کارت</h3>
-                <p>کارت مقصد را انتخاب کنید و شماره کارت را برای مشتری بخوانید یا نمایش دهید.</p>
+                <p>بانک / کارت مقصد را انتخاب کنید تا روی سفارش و فیش ثبت شود.</p>
               </div>
               <button
                 type="button"
-                className="pos-icon-close"
+                className="pos-modal-close"
                 disabled={submitting}
                 onClick={() => setCardToCardModalOpen(false)}
                 aria-label="بستن"
@@ -3560,67 +3649,132 @@ export function PosPage() {
               </button>
             </div>
 
-            <div className="pos-c2c-amount-bar">
-              <span>مبلغ قابل پرداخت:</span>
-              <strong>{formatPrice(effectivePayableTotal)} تومان</strong>
+            <div className="pos-c2c-body">
+              <div className="pos-c2c-amount-bar">
+                <span>مبلغ قابل پرداخت</span>
+                <strong>{formatPrice(effectivePayableTotal)} تومان</strong>
+              </div>
+
+              {adminBankCardsLoading && adminBankCards.length === 0 ? (
+                <div className="pos-empty-hint" style={{ textAlign: 'center', padding: '0.8rem' }}>
+                  در حال بارگذاری کارت‌های بانکی...
+                </div>
+              ) : adminBankCards.length > 0 ? (
+                <>
+                  <div className="pos-c2c-section-label">انتخاب بانک مقصد</div>
+                  <div className="pos-c2c-card-picker" role="radiogroup" aria-label="انتخاب کارت بانکی">
+                    {adminBankCards.map((card) => {
+                      const isSelected = selectedBankCard?.id === card.id
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          className={`pos-c2c-card-pill ${isSelected ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            setSelectedBankCardId(card.id)
+                            setCopiedCardNumber(false)
+                            setC2cModalError('')
+                          }}
+                        >
+                          <span className="pos-c2c-card-pill-top">
+                            <strong>{card.bankName || card.title || 'کارت بانکی'}</strong>
+                            {isSelected ? <span className="pos-c2c-selected-check">✓</span> : null}
+                          </span>
+                          <span className="pos-c2c-card-holder">{card.cardHolderName}</span>
+                          <small className="pos-c2c-card-last4" dir="ltr" data-latin-digits="true">
+                            •••• {String(card.cardNumber || '').slice(-4)}
+                          </small>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {selectedBankCard ? (
+                    <div className="pos-c2c-stage">
+                      <BankCardVisual card={selectedBankCard} size="normal" />
+                      <div className="pos-c2c-bold-strip">
+                        <div>
+                          <div className="pos-c2c-strip-caption">
+                            شماره کارت ({selectedBankCard.bankName} — {selectedBankCard.cardHolderName})
+                          </div>
+                          <div className="pos-c2c-bold-number" dir="ltr" data-latin-digits="true">
+                            {formatCardNumberGroups(selectedBankCard.cardNumber)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="pos-secondary-button"
+                          onClick={handleCopySelectedCardNumber}
+                        >
+                          {copiedCardNumber ? 'کپی شد ✓' : '📋 کپی شماره'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="pos-c2c-fallback-box">
+                  <div className="pos-c2c-section-label">انتخاب بانک مقصد (سریع)</div>
+                  <div className="pos-c2c-quick-banks">
+                    {['بانک ملت', 'بانک سامان', 'بلوبانک', 'بانک ملی', 'بانک پاسارگاد', 'بانک کشاورزی', 'بانک تجارت', 'بانک صادرات'].map(
+                      (bankName) => (
+                        <button
+                          key={bankName}
+                          type="button"
+                          className={`pos-c2c-bank-chip ${c2cCustomBank === bankName ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            setC2cCustomBank(bankName)
+                            setC2cModalError('')
+                          }}
+                        >
+                          {c2cCustomBank === bankName ? '✓ ' : ''}
+                          {bankName}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    className="pos-meta-input"
+                    placeholder="یا نام بانک دلخواه را بنویسید (مثلاً بانک شهر)..."
+                    value={c2cCustomBank}
+                    onChange={(event) => {
+                      setC2cCustomBank(event.target.value)
+                      setC2cModalError('')
+                    }}
+                  />
+                  <p className="pos-c2c-settings-hint">
+                    برای نمایش کارت گرافیکی و شماره کارت ثابت، از{' '}
+                    <Link to="/admin/site-settings" onClick={() => setCardToCardModalOpen(false)}>
+                      تنظیمات سایت ← کارت‌های بانکی ادمین
+                    </Link>{' '}
+                    کارت‌های کافه را ثبت کنید.
+                  </p>
+                </div>
+              )}
+
+              <div className="pos-c2c-ref-wrap">
+                <label htmlFor="pos-c2c-transfer-ref">شماره پیگیری / ۴ رقم آخر کارت مشتری (اختیاری)</label>
+                <input
+                  id="pos-c2c-transfer-ref"
+                  type="text"
+                  className="pos-meta-input"
+                  placeholder="مثلاً ۴۵۱۲ یا کد رهگیری انتقال..."
+                  value={c2cTransferRef}
+                  onChange={(event) => setC2cTransferRef(event.target.value)}
+                />
+              </div>
+
+              {c2cModalError ? (
+                <div className="pos-modal-error" role="alert">
+                  {c2cModalError}
+                </div>
+              ) : null}
             </div>
 
-            {adminBankCards.length > 0 ? (
-              <>
-                {adminBankCards.length > 1 ? (
-                  <div className="pos-c2c-card-picker">
-                    {adminBankCards.map((card) => (
-                      <button
-                        key={card.id}
-                        type="button"
-                        className={`pos-c2c-card-pill ${selectedBankCard?.id === card.id ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setSelectedBankCardId(card.id)
-                          setCopiedCardNumber(false)
-                        }}
-                      >
-                        <strong>{card.bankName}</strong>
-                        <small>{card.cardHolderName}</small>
-                        <small dir="ltr" data-latin-digits="true">•••• {card.cardNumber.slice(-4)}</small>
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                {selectedBankCard ? (
-                  <div className="pos-c2c-stage">
-                    <BankCardVisual card={selectedBankCard} size="large" />
-                    <div className="pos-c2c-bold-strip">
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>
-                          شماره کارت جهت واریز ({selectedBankCard.bankName} — {selectedBankCard.cardHolderName})
-                        </div>
-                        <div className="pos-c2c-bold-number" dir="ltr" data-latin-digits="true">
-                          {formatCardNumberGroups(selectedBankCard.cardNumber)}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="pos-secondary-button"
-                        onClick={handleCopySelectedCardNumber}
-                      >
-                        {copiedCardNumber ? 'کپی شد ✓' : '📋 کپی شماره کارت'}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <div className="pos-empty-hint" style={{ textAlign: 'center', padding: '1rem' }}>
-                هنوز کارت بانکی ادمین تعریف نشده است. می‌توانید همین الان پرداخت را ثبت کنید یا از{' '}
-                <Link to="/site-settings" onClick={() => setCardToCardModalOpen(false)}>
-                  تنظیمات سایت ← کارت‌های بانکی ادمین
-                </Link>{' '}
-                کارت‌های کافه را تعریف کنید.
-              </div>
-            )}
-
-            <div className="pos-modal-actions" style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+            <div className="pos-c2c-footer">
               <button
                 type="button"
                 className="pos-secondary-button"
@@ -3634,11 +3788,21 @@ export function PosPage() {
                 className="pos-primary-button"
                 disabled={submitting || !cart.length}
                 onClick={async () => {
-                  setCardToCardModalOpen(false)
-                  await submitOrder('PayCardToCard')
+                  setC2cModalError('')
+                  const paymentReference = buildCardToCardReference(
+                    selectedBankCard,
+                    c2cCustomBank,
+                    c2cTransferRef,
+                  )
+                  const outcome = await submitOrder('PayCardToCard', { paymentReference })
+                  if (outcome?.ok) {
+                    setCardToCardModalOpen(false)
+                  } else if (outcome?.error) {
+                    setC2cModalError(outcome.error)
+                  }
                 }}
               >
-                {submitting ? 'در حال ثبت...' : '✓ تایید و ثبت پرداخت کارت به کارت'}
+                {submitting ? 'در حال ثبت و آماده‌سازی فیش...' : '✓ تایید پرداخت و چاپ فیش'}
               </button>
             </div>
           </div>
@@ -3662,6 +3826,7 @@ export function PosPage() {
           walletEnabled={Boolean(customerLookup?.exists && customerLookup?.walletEnabled)}
           walletBalance={Number(customerLookup?.walletBalance) || 0}
           initialWalletAmount={splitPaymentInitialWallet}
+          adminBankCards={adminBankCards}
           submitting={submitting}
           onClose={() => {
             setSplitPaymentModalOpen(false)

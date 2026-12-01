@@ -92,23 +92,33 @@ export function formatPaymentBreakdown(method, paymentLegs = []) {
     : []
 
   const grouped = new Map()
+  const refsByMethod = new Map()
   for (const leg of validLegs) {
     const key = leg.method || leg.Method
     if (!key) continue
     grouped.set(key, (grouped.get(key) || 0) + Number(leg.amount || leg.Amount || 0))
+    const ref = normalizeText(leg.reference ?? leg.Reference)
+    if (ref && !refsByMethod.has(key)) {
+      refsByMethod.set(key, ref)
+    }
   }
 
   if (grouped.size > 1 || (method === 'Split' && grouped.size > 0)) {
     const parts = Array.from(grouped.entries()).map(([key, amt]) => {
       const label = SHORT_LEG_LABELS[key] ?? PAYMENT_LABELS[key] ?? key
-      return `${formatReceiptMoney(amt)} ${label}`
+      const ref = key === 'CardToCard' ? refsByMethod.get(key) : ''
+      return ref
+        ? `${formatReceiptMoney(amt)} ${label} (${ref})`
+        : `${formatReceiptMoney(amt)} ${label}`
     })
     return `پرداخت ترکیبی (${parts.join(' + ')})`
   }
 
   if (grouped.size === 1) {
     const [singleMethod] = grouped.keys()
-    return PAYMENT_LABELS[singleMethod] ?? PAYMENT_LABELS[method] ?? singleMethod
+    const baseLabel = PAYMENT_LABELS[singleMethod] ?? PAYMENT_LABELS[method] ?? singleMethod
+    const ref = singleMethod === 'CardToCard' ? refsByMethod.get(singleMethod) : ''
+    return ref ? `${baseLabel} (${ref})` : baseLabel
   }
 
   return PAYMENT_LABELS[method] ?? method ?? 'پرداخت صندوق'

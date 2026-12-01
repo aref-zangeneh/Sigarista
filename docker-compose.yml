@@ -18,6 +18,8 @@ services:
     build:
       context: ./Sugarista
       dockerfile: src/Sugarista.Api/Dockerfile
+      args:
+        NUGET_SOURCE: ${NUGET_SOURCE:-https://api.nuget.org/v3/index.json}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]

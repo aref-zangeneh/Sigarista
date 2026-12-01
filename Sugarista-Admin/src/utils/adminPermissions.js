@@ -126,6 +126,9 @@ export const PERMISSIONS = {
     update: 'admin.customer-demands.update',
     delete: 'admin.customer-demands.delete',
   },
+  'live-visitors': {
+    view: 'admin.dashboard.view',
+  },
   'content-calendar': {
     view: 'admin.content-calendar.view',
     occasionsCreate: 'admin.content-calendar.occasions-create',

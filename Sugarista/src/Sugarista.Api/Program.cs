@@ -193,6 +193,7 @@ builder.Services.AddSwaggerGen(options =>
     options.CustomSchemaIds(type => type.FullName!.Replace("+", ".")));
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<Sugarista.Api.Monitoring.SystemTelemetryCollector>();
+builder.Services.AddSingleton<Sugarista.Api.Services.LiveVisitorPresenceStore>();
 
 var app = builder.Build();
 

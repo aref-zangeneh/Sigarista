@@ -63,6 +63,7 @@ import { SmsSettingsPage } from './pages/SmsSettingsPage'
 import { OrderListPage } from './pages/OrderListPage.jsx'
 import { IncidentsPage } from './pages/IncidentsPage.jsx'
 import { CustomerDemandsPage } from './pages/CustomerDemandsPage.jsx'
+import { LiveVisitorsPage } from './pages/LiveVisitorsPage.jsx'
 import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
 import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
@@ -74,6 +75,7 @@ const pageComponents = {
   salon: SalonStatePage,
   incidents: IncidentsPage,
   'customer-demands': CustomerDemandsPage,
+  'live-visitors': LiveVisitorsPage,
   'content-calendar': ContentCalendarPage,
   categories: CategoryPage,
   'menu-items': MenuItemsPage,

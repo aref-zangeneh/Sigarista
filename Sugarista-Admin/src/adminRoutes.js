@@ -6,6 +6,7 @@ export const adminRoutes = [
   { id: 'salon', path: 'salon-state', label: 'وضعیت سالن' },
   { id: 'incidents', path: 'incidents', label: 'ثبت و مدیریت حوادث' },
   { id: 'customer-demands', path: 'customer-demands', label: 'نیازمندی‌های مشتریان' },
+  { id: 'live-visitors', path: 'live-visitors', label: 'بازدیدکنندگان آنلاین' },
   { id: 'content-calendar', path: 'content-calendar', label: 'تقویم محتوایی' },
   { id: 'categories', path: 'category', label: 'دسته‌بندی‌ها' },
   { id: 'menu-items', path: 'menu-items', label: 'آیتم‌های منو' },

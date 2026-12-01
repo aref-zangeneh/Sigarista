@@ -58,6 +58,20 @@ export function WalletsPage() {
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [expiringCashback, setExpiringCashback] = useState(false)
 
+  // Bulk wallet adjust modal
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkMode, setBulkMode] = useState('credit') // 'credit' | 'debit'
+  const [bulkAmount, setBulkAmount] = useState('')
+  const [bulkDescription, setBulkDescription] = useState('')
+  const [bulkScope, setBulkScope] = useState('all') // 'all' | 'positive_balance'
+  const [bulkAsCashback, setBulkAsCashback] = useState(false)
+  const [bulkExpiryDays, setBulkExpiryDays] = useState('')
+  const [bulkClampToZero, setBulkClampToZero] = useState(false)
+  const [bulkExcludeSearch, setBulkExcludeSearch] = useState('')
+  const [bulkSearchResults, setBulkSearchResults] = useState([])
+  const [bulkExcludedCustomers, setBulkExcludedCustomers] = useState([])
+  const [bulkSaving, setBulkSaving] = useState(false)
+
   // Directory tab
   const [walletFilters, setWalletFilters] = useState(INITIAL_WALLET_FILTERS)
   const [walletsData, setWalletsData] = useState({ items: [], totalCount: 0, pageNumber: 1, totalPages: 1 })
@@ -417,6 +431,28 @@ export function WalletsPage() {
               {expiringCashback
                 ? 'در حال تسویه...'
                 : `تسویه ${toPersianNumber(summary.dueExpiredCashbackCount)} کش‌بک منقضی`}
+            </button>
+          ) : null}
+
+          {canManage ? (
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => {
+                setBulkMode('credit')
+                setBulkAmount('')
+                setBulkDescription('')
+                setBulkScope('all')
+                setBulkAsCashback(false)
+                setBulkExpiryDays('')
+                setBulkClampToZero(false)
+                setBulkExcludeSearch('')
+                setBulkSearchResults([])
+                setBulkExcludedCustomers([])
+                setBulkOpen(true)
+              }}
+            >
+              ⚡ افزایش / کسر گروهی
             </button>
           ) : null}
 
@@ -1311,6 +1347,290 @@ export function WalletsPage() {
           </div>
         </div>
       )}
+
+      {bulkOpen ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !bulkSaving && setBulkOpen(false)}
+        >
+          <form
+            className="panel form-panel modal-card"
+            style={{ maxWidth: '580px', width: '94vw', maxHeight: '90vh', overflowY: 'auto' }}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (bulkSaving) return
+              const numericAmount = Number(bulkAmount)
+              if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+                setError('لطفاً مبلغ معتبر و بزرگ‌تر از صفر وارد کنید.')
+                return
+              }
+              if (!bulkDescription.trim()) {
+                setError('توضیح / علت تغییر گروهی الزامی است.')
+                return
+              }
+              const signedAmount = bulkMode === 'debit' ? -Math.round(numericAmount) : Math.round(numericAmount)
+              const scopeLabel = bulkScope === 'positive_balance' ? 'مشتریان دارای موجودی مثبت' : 'همه مشتریان فعال'
+              const excludeText =
+                bulkExcludedCustomers.length > 0
+                  ? ` (به جز ${toPersianNumber(bulkExcludedCustomers.length)} مشتری استثناشده)`
+                  : ''
+              const ok = window.confirm(
+                `آیا مطمئن هستید که مبلغ ${formatPrice(Math.round(numericAmount))} تومان به صورت گروهی به کیف پول ${scopeLabel}${excludeText} ${bulkMode === 'debit' ? 'کسر' : 'اضافه'} شود؟`,
+              )
+              if (!ok) return
+
+              setBulkSaving(true)
+              setError('')
+              setMessage('')
+              try {
+                const res = await apiRequest('/admin/wallets/bulk-adjust', {
+                  method: 'POST',
+                  token: session.token,
+                  body: {
+                    amount: signedAmount,
+                    description: bulkDescription.trim(),
+                    scope: bulkScope,
+                    excludedCustomerIds: bulkExcludedCustomers.map((c) => c.customerId),
+                    clampToZeroOnDebit: bulkMode === 'debit' ? bulkClampToZero : false,
+                    asCashback: bulkMode === 'credit' ? bulkAsCashback : false,
+                    cashbackExpiryDays:
+                      bulkMode === 'credit' && bulkAsCashback && Number(bulkExpiryDays) > 0
+                        ? Number(bulkExpiryDays)
+                        : null,
+                  },
+                })
+                setBulkOpen(false)
+                setMessage(
+                  `عملیات گروهی انجام شد: ${toPersianNumber(res.affectedCount ?? 0)} مشتری بروزرسانی شد، ${toPersianNumber(res.excludedCount ?? 0)} استثنا و ${toPersianNumber(res.skippedCount ?? 0)} رد شد (جمع کل: ${formatPrice(Math.abs(res.totalDelta ?? 0))} تومان).`,
+                )
+                refreshAll()
+              } catch (err) {
+                setError(err.message || 'خطا در اجرای تغییر گروهی کیف پول.')
+              } finally {
+                setBulkSaving(false)
+              }
+            }}
+          >
+            <div className="panel-head">
+              <div>
+                <h3>⚡ افزایش یا کسر گروهی کیف پول مشتریان</h3>
+                <p>اعمال شارژ/هدیه یا کسر گروهی با قابلیت استثنا کردن مشتریان دلخواه</p>
+              </div>
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={bulkSaving}
+                onClick={() => setBulkOpen(false)}
+              >
+                بستن
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <button
+                type="button"
+                className={bulkMode === 'credit' ? 'primary-button' : 'ghost-button'}
+                onClick={() => setBulkMode('credit')}
+              >
+                ➕ افزایش گروهی
+              </button>
+              <button
+                type="button"
+                className={bulkMode === 'debit' ? 'primary-button' : 'ghost-button'}
+                style={bulkMode === 'debit' ? { background: '#dc2626', borderColor: '#dc2626' } : undefined}
+                onClick={() => setBulkMode('debit')}
+              >
+                ➖ کسر گروهی
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: '0.75rem' }}>
+              <label>
+                <span>مبلغ (تومان) *</span>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  className="ltr-input"
+                  placeholder="مثلاً 50000"
+                  value={bulkAmount}
+                  onChange={(e) => setBulkAmount(e.target.value)}
+                />
+              </label>
+
+              <label>
+                <span>محدوده مشتریان</span>
+                <select value={bulkScope} onChange={(e) => setBulkScope(e.target.value)}>
+                  <option value="all">همه مشتریان فعال</option>
+                  <option value="positive_balance">فقط مشتریان دارای موجودی مثبت</option>
+                </select>
+              </label>
+
+              <label>
+                <span>توضیح / علت عملیات (در تاریخچه همه مشتریان ثبت می‌شود) *</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={300}
+                  placeholder={bulkMode === 'credit' ? 'مثلاً: هدیه ویژه مشتریان شوگاریستا' : 'مثلاً: اصلاح گروهی اعتبار'}
+                  value={bulkDescription}
+                  onChange={(e) => setBulkDescription(e.target.value)}
+                />
+              </label>
+
+              {bulkMode === 'credit' ? (
+                <div style={{ display: 'grid', gap: '0.5rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={bulkAsCashback}
+                      onChange={(e) => setBulkAsCashback(e.target.checked)}
+                    />
+                    <span>ثبت به عنوان هدیه / کش‌بک (با قابلیت تعیین روز انقضا)</span>
+                  </label>
+                  {bulkAsCashback ? (
+                    <label>
+                      <span>مهلت انقضای هدیه (روز — اختیاری)</span>
+                      <input
+                        type="number"
+                        min="1"
+                        className="ltr-input"
+                        placeholder="مثلاً 30 (خالی = بدون انقضا)"
+                        value={bulkExpiryDays}
+                        onChange={(e) => setBulkExpiryDays(e.target.value)}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+              ) : (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={bulkClampToZero}
+                    onChange={(e) => setBulkClampToZero(e.target.checked)}
+                  />
+                  <span>در صورت کم بودن موجودی مشتری، تا سقف صفر کسر شود (به‌جای رد کردن)</span>
+                </label>
+              )}
+
+              {/* Exclude specific customers */}
+              <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '0.75rem', display: 'grid', gap: '0.5rem' }}>
+                <label>
+                  <span>استثنا کردن مشتریان خاص (جستجو با نام یا شماره موبایل)</span>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <input
+                      type="search"
+                      placeholder="نام یا شماره موبایل مشتری را بنویسید..."
+                      value={bulkExcludeSearch}
+                      onChange={async (e) => {
+                        const val = e.target.value
+                        setBulkExcludeSearch(val)
+                        if (val.trim().length < 2) {
+                          setBulkSearchResults([])
+                          return
+                        }
+                        try {
+                          const data = await apiRequest(
+                            `/admin/wallets?page=1&pageSize=8&search=${encodeURIComponent(val.trim())}`,
+                            { token: session.token },
+                          )
+                          setBulkSearchResults(Array.isArray(data?.items) ? data.items : [])
+                        } catch {
+                          setBulkSearchResults([])
+                        }
+                      }}
+                    />
+                  </div>
+                </label>
+
+                {bulkSearchResults.length > 0 ? (
+                  <div style={{ display: 'grid', gap: '0.3rem', maxHeight: '140px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '8px', padding: '0.35rem' }}>
+                    {bulkSearchResults.map((c) => {
+                      const alreadyExcluded = bulkExcludedCustomers.some((x) => x.customerId === c.customerId)
+                      return (
+                        <div key={c.customerId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.25rem 0.4rem' }}>
+                          <span>
+                            <strong>{c.customerName}</strong> ({c.phoneNumber}) — مانده: {formatPrice(c.balance)} ت
+                          </span>
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={alreadyExcluded}
+                            onClick={() => {
+                              if (!alreadyExcluded) {
+                                setBulkExcludedCustomers((prev) => [...prev, c])
+                              }
+                            }}
+                          >
+                            {alreadyExcluded ? '✓ استثنا شد' : '+ استثنا'}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+
+                {bulkExcludedCustomers.length > 0 ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    {bulkExcludedCustomers.map((c) => (
+                      <span
+                        key={c.customerId}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '999px',
+                          background: 'rgba(220, 38, 38, 0.1)',
+                          color: '#dc2626',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {c.customerName} ({c.phoneNumber})
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBulkExcludedCustomers((prev) => prev.filter((x) => x.customerId !== c.customerId))
+                          }
+                          style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', padding: 0, fontWeight: 800 }}
+                          aria-label="حذف از استثناها"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <small style={{ color: 'var(--muted)' }}>هیچ مشتری استثنا نشده است.</small>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+              <button type="button" className="ghost-button" disabled={bulkSaving} onClick={() => setBulkOpen(false)}>
+                انصراف
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={bulkSaving}
+                style={bulkMode === 'debit' ? { background: '#dc2626', borderColor: '#dc2626' } : undefined}
+              >
+                {bulkSaving
+                  ? 'در حال اعمال...'
+                  : bulkMode === 'debit'
+                    ? 'اجرای کسر گروهی'
+                    : 'اجرای افزایش گروهی'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   )
 }

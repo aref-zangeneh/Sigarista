@@ -12,8 +12,8 @@ document.addEventListener("alpine:init", () => {
       text: "سفارش خود و دوستانتان را بدون نیاز به پرداخت آنلاین اینجا یادداشت کنید تا هنگام مراجعه به صندوق راحت اعلام کنید."
     },
     "menu.header.profile": {
-      label: "کارت مهر و پروفایل مشتری",
-      text: "فقط با وارد کردن شماره موبایل، کارت مهر دیجیتال، امتیاز وفاداری، موجودی کیف پول و تخفیف‌های خود را ببینید."
+      label: "باشگاه مشتریان و پروفایل",
+      text: "فقط با وارد کردن شماره موبایل، کارت وفاداری، امتیازها، موجودی کیف پول و تخفیف‌های خود را ببینید."
     },
     "menu.browse.categories": {
       label: "دسته‌بندی‌های منو",
@@ -112,8 +112,8 @@ document.addEventListener("alpine:init", () => {
       text: "مشتریان دارای بسته اشتراک فعال می‌توانند سهمیه روزانه خود را روی سفارش اعمال کنند."
     },
     "menu.profile.stamps": {
-      label: "کارت مهر دیجیتال",
-      text: "با هر سفارش پرداخت‌شده یک مهر دیجیتال دریافت می‌کنید؛ با تکمیل کارت، جایزه تخفیف سفارش بعدی فعال می‌شود."
+      label: "کارت وفاداری",
+      text: "با هر سفارش پرداخت‌شده یک امتیاز روی کارت وفاداری شما ثبت می‌شود؛ با تکمیل کارت، جایزه تخفیف سفارش بعدی فعال می‌شود."
     },
     "menu.profile.tier": {
       label: "سطح عضویت",
@@ -1116,6 +1116,24 @@ document.addEventListener("alpine:init", () => {
       if (this.profilePhone) {
         this.loadProfile();
       }
+    },
+    profileGreetingName() {
+      const raw = (this.profile?.persianName || this.customerSession?.persianName || "").trim();
+      if (!raw) return "مشتری عزیز";
+      const genericNames = new Set([
+        "مهمان",
+        "مهمان گرامی",
+        "مشتری",
+        "مشتری عزیز",
+        "کاربر",
+        "کاربر گرامی",
+        "کاربر عزیز",
+        "POS"
+      ]);
+      if (genericNames.has(raw)) return "مشتری عزیز";
+      const ascii = this.toEnglishDigits(raw).replace(/[\s+\-()]/g, "");
+      if (!ascii || /^\d+$/.test(ascii)) return "مشتری عزیز";
+      return raw.endsWith("عزیز") ? raw : `${raw} عزیز`;
     },
     // ── ورود موبایلی با کد تایید پیامکی (OTP) ──────────────────────────────
     // مشتری شماره موبایلش را وارد می‌کند، کد ۶ رقمی پیامک می‌شود و پس از تایید

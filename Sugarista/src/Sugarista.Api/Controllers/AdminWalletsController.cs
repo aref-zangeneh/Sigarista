@@ -8,6 +8,7 @@ using Sugarista.Application.WalletPackages;
 using Sugarista.Application.WalletPackages.DeleteWalletPackage;
 using Sugarista.Application.WalletPackages.UpsertWalletPackage;
 using Sugarista.Application.Wallets.Commands.ApplyWalletTopUpPackage;
+using Sugarista.Application.Wallets.Commands.BulkAdjustWallets;
 using Sugarista.Application.Wallets.Commands.ExpireDueCashback;
 using Sugarista.Application.Wallets.Commands.UpdateWalletSettings;
 using Sugarista.Application.Wallets.Queries.GetAdminWallets;
@@ -160,6 +161,22 @@ public class AdminWalletsController : ApiControllerBase
         CancellationToken cancellationToken = default)
     {
         return Ok(await Mediator.Send(new ExpireDueCashbackCommand(), cancellationToken));
+    }
+
+    [HttpPost("bulk-adjust")]
+    [RequirePermission(AdminPermissions.Wallets.Update)]
+    public async Task<ActionResult<BulkAdjustWalletsResultDto>> BulkAdjust(
+        [FromBody] BulkAdjustWalletsCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Ok(await Mediator.Send(command, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPut("settings")]

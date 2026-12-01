@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Customers.Queries.GetCustomerProfile;
@@ -226,19 +227,6 @@ public class GetCustomerProfileQueryHandler : IRequestHandler<GetCustomerProfile
                     packageEntry.BonusAmount))
                 .ToListAsync(cancellationToken);
 
-            var recentMovements = await _dbContext.WalletTransactions
-                .AsNoTracking()
-                .Where(transaction => walletEntity != null && transaction.WalletId == walletEntity.Id)
-                .OrderByDescending(transaction => transaction.CreatedAt)
-                .Take(10)
-                .Select(transaction => new CustomerProfileWalletMovementDto(
-                    transaction.Type,
-                    transaction.Amount,
-                    transaction.BalanceAfter,
-                    transaction.Description,
-                    transaction.CreatedAt))
-                .ToListAsync(cancellationToken);
-
             wallet = new CustomerProfileWalletDto(
                 walletEntity?.Balance ?? 0m,
                 cashbackPercent,
@@ -246,7 +234,7 @@ public class GetCustomerProfileQueryHandler : IRequestHandler<GetCustomerProfile
                 settings.WalletCashbackExpiryDays,
                 settings.WalletPaymentMaxPercent,
                 topUpPackages,
-                recentMovements);
+                Array.Empty<CustomerProfileWalletMovementDto>());
         }
 
         var completedCards = settings.StampCardOrdersPerCard > 0
@@ -369,9 +357,38 @@ public class GetCustomerProfileQueryHandler : IRequestHandler<GetCustomerProfile
                 SubscriptionService.ParseCategoryIds(settings.PersonalCupCategoryIds));
         }
 
+        var resolvedDisplayName = CustomerDirectoryService.IsMeaningfulCustomerName(customer.PersianName, customer.PhoneNumber)
+            ? customer.PersianName.Trim()
+            : string.Empty;
+
+        if (string.IsNullOrEmpty(resolvedDisplayName))
+        {
+            var normalizedMobile = SmsTextUtilities.NormalizeMobile(customer.PhoneNumber);
+            if (normalizedMobile is not null)
+            {
+                var contact = await _dbContext.SmsContacts
+                    .AsNoTracking()
+                    .Where(entry => entry.Mobile == normalizedMobile)
+                    .Select(entry => new { entry.FirstName, entry.LastName })
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (contact is not null)
+                {
+                    var combined = string.Join(' ', new[] { contact.FirstName, contact.LastName }
+                        .Where(part => !string.IsNullOrWhiteSpace(part))
+                        .Select(part => part!.Trim()));
+
+                    if (CustomerDirectoryService.IsMeaningfulCustomerName(combined, customer.PhoneNumber))
+                    {
+                        resolvedDisplayName = combined;
+                    }
+                }
+            }
+        }
+
         return new CustomerProfileDto(
             customer.Id,
-            customer.PersianName,
+            resolvedDisplayName,
             customer.LoyaltyPoints,
             paidOrderCount,
             totalSpent,

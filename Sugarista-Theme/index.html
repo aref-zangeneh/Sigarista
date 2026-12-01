@@ -123,8 +123,8 @@
               <button
                 type="button"
                 class="menu-page-icon-btn profile-trigger"
-                aria-label="کارت مهر و پروفایل من"
-                title="کارت مهر و پروفایل"
+                aria-label="باشگاه مشتریان و پروفایل من"
+                title="باشگاه مشتریان"
                 @click="openProfile()"
               >
                 <i class="bi bi-person-badge"></i>
@@ -136,7 +136,7 @@
                 x-show="hasTip('menu.header.profile')"
                 x-cloak
                 :class="{ 'is-open': isTipOpen('menu.header.profile') }"
-                aria-label="راهنمای پروفایل و کارت مهر"
+                aria-label="راهنمای باشگاه مشتریان و پروفایل"
                 @click.stop="toggleTip('menu.header.profile', $event)"
                 @mouseenter="hoverTip('menu.header.profile', $event)"
                 @mouseleave="leaveTip()"
@@ -2623,7 +2623,7 @@
         <!-- مرحله ۱: ورود شماره موبایل -->
         <template x-if="authStep === 'phone'">
           <div>
-            <p class="auth-popup-sub" x-text="settings.authPopupDescription || 'شماره موبایلت را وارد کن تا با کد تایید پیامکی وارد حسابت شوی و امتیازها، کارت مهر و بج‌هایت همیشه آماده باشد.'"></p>
+            <p class="auth-popup-sub" x-text="settings.authPopupDescription || 'شماره موبایلت را وارد کن تا با کد تایید پیامکی وارد حسابت شوی و امتیازها، کارت وفاداری و بج‌هایت همیشه آماده باشد.'"></p>
             <div class="mb-3">
               <input
                 type="tel"
@@ -2705,7 +2705,7 @@
         <span class="profile-badge-icon">
           <i class="bi" :class="(!profilePhone && authStep === 'otp') ? 'bi-shield-check' : 'bi-person-badge'"></i>
         </span>
-        <h2 id="profile-title" class="h5 mb-1" x-text="(!profilePhone && authStep === 'otp') ? 'تایید شماره موبایل' : 'کارت مهر مشتری'"></h2>
+        <h2 id="profile-title" class="h5 mb-1" x-text="(!profilePhone && authStep === 'otp') ? 'تایید شماره موبایل' : 'باشگاه مشتریان'"></h2>
 
         <!-- مرحلهٔ احراز هویت پیامکی (OTP) از پروفایل -->
         <template x-if="!profilePhone">
@@ -2787,8 +2787,7 @@
             <template x-if="profile">
               <div>
                 <p class="profile-greeting">
-                  سلام <strong x-text="profile.persianName"></strong>
-                  <em class="profile-greeting-note">مشتری عزیز — این‌جا مال توئه</em>
+                  سلام <strong x-text="profileGreetingName()"></strong>
                 </p>
 
                 <div class="profile-stats">
@@ -2913,8 +2912,8 @@
                   </p>
                 </div>
 
-                <!-- کیف پول و کش‌بک -->
-                <div class="profile-wallet-box" x-show="profile.wallet" x-cloak>
+                <!-- کیف پول (نمای مینیمال بدون تاریخچه) -->
+                <div class="profile-wallet-box profile-wallet-box--minimal" x-show="profile.wallet" x-cloak>
                   <div class="profile-wallet-head">
                     <div class="d-flex align-items-center gap-2">
                       <h3><i class="bi bi-wallet2"></i> کیف پول</h3>
@@ -2923,7 +2922,7 @@
                         class="menu-tip-btn menu-tip-btn--sm"
                         x-show="hasTip('menu.profile.wallet')"
                         :class="{ 'is-open': isTipOpen('menu.profile.wallet') }"
-                        aria-label="راهنمای کیف پول و کش‌بک"
+                        aria-label="راهنمای کیف پول"
                         @click.stop="toggleTip('menu.profile.wallet', $event)"
                         @mouseenter="hoverTip('menu.profile.wallet', $event)"
                         @mouseleave="leaveTip()"
@@ -2934,35 +2933,8 @@
                     <span class="profile-wallet-balance" x-text="formatPrice(profile.wallet?.balance ?? 0)"></span>
                   </div>
                   <p class="profile-wallet-note" x-show="profile.wallet?.cashbackPercent > 0">
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                    <span
-                      x-text="`${toPersianNumber(profile.wallet.cashbackPercent)}٪ کش‌بک هر سفارش به کیف پولت برمی‌گردد`"
-                    ></span>
-                  </p>
-                  <ul class="profile-wallet-moves" x-show="(profile.wallet?.recentMovements ?? []).length">
-                    <template x-for="(move, index) in (profile.wallet?.recentMovements ?? [])" :key="index">
-                      <li>
-                        <span class="profile-wallet-move-type" x-text="walletMoveLabel(move.type)"></span>
-                        <span
-                          class="profile-wallet-move-amount"
-                          :class="move.amount > 0 ? 'is-in' : 'is-out'"
-                          x-text="(move.amount > 0 ? '+' : '−') + formatPriceCompact(Math.abs(move.amount))"
-                        ></span>
-                        <span class="profile-wallet-move-desc" x-text="move.description"></span>
-                        <span class="profile-wallet-move-date" x-text="formatShamsi(move.createdAt)"></span>
-                      </li>
-                    </template>
-                  </ul>
-                  <p class="profile-wallet-empty" x-show="!(profile.wallet?.recentMovements ?? []).length">
-                    همین حالا کیف پولت را در کافه شارژ کن و از کش‌بک بهره‌مند شو.
-                  </p>
-                  <p class="profile-wallet-hint" x-show="profile.wallet?.expiryDays > 0">
-                    <i class="bi bi-hourglass-split"></i>
-                    <span x-text="`کش‌بک‌های مصرف‌نشده پس از ${toPersianNumber(profile.wallet.expiryDays)} روز منقضی می‌شوند`"></span>
-                  </p>
-                  <p class="profile-wallet-hint" x-show="profile.wallet?.paymentMaxPercent > 0 && profile.wallet?.paymentMaxPercent < 100">
-                    <i class="bi bi-percent"></i>
-                    <span x-text="`حداکثر ${toPersianNumber(profile.wallet.paymentMaxPercent)}٪ هر سفارش با کیف پول پرداختنی است`"></span>
+                    <i class="bi bi-stars"></i>
+                    <span x-text="`${toPersianNumber(profile.wallet.cashbackPercent)}٪ کش‌بک روی هر سفارش`"></span>
                   </p>
                   <div class="profile-topup-packages" x-show="(profile.wallet?.topUpPackages ?? []).length">
                     <strong>بسته‌های شارژ:</strong>
@@ -3010,17 +2982,17 @@
                   </p>
                 </div>
 
-                <!-- کارت مهر جاری -->
+                <!-- کارت وفاداری -->
                 <div class="profile-stamps-box">
                   <h3 class="d-flex align-items-center justify-content-between gap-2">
                     <span class="d-inline-flex align-items-center gap-2">
-                      <span>کارت مهر فعلی</span>
+                      <span>کارت وفاداری</span>
                       <button
                         type="button"
                         class="menu-tip-btn menu-tip-btn--sm"
                         x-show="hasTip('menu.profile.stamps')"
                         :class="{ 'is-open': isTipOpen('menu.profile.stamps') }"
-                        aria-label="راهنمای کارت مهر دیجیتال"
+                        aria-label="راهنمای کارت وفاداری"
                         @click.stop="toggleTip('menu.profile.stamps', $event)"
                         @mouseenter="hoverTip('menu.profile.stamps', $event)"
                         @mouseleave="leaveTip()"
@@ -3029,7 +3001,7 @@
                       >؟</button>
                     </span>
                     <span class="profile-stamps-count" x-show="profile.stampCardEnabled"
-                      x-text="`${toPersianNumber(profile.currentCardStamps)} از ${toPersianNumber(profile.ordersPerCard)} مهر`"></span>
+                      x-text="`${toPersianNumber(profile.currentCardStamps)} از ${toPersianNumber(profile.ordersPerCard)} سفارش`"></span>
                   </h3>
                   <div class="profile-stamps" x-show="profile.stampCardEnabled && profile.ordersPerCard > 0">
                     <template x-for="(filled, index) in profileStampSlots()" :key="index">
@@ -3039,8 +3011,8 @@
                     </template>
                   </div>
                   <p class="profile-stamps-hint" x-show="profile.stampCardEnabled"
-                     x-text="`هر ${toPersianNumber(profile.ordersPerCard)} سفارش پرداخت‌شده = یک مهر جدید`"></p>
-                  <p class="profile-stamps-hint" x-show="!profile.stampCardEnabled">کارت مهر در حال حاضر غیرفعال است.</p>
+                     x-text="`با تکمیل ${toPersianNumber(profile.ordersPerCard)} سفارش پرداخت‌شده، جایزهٔ ویژهٔ شما فعال می‌شود`"></p>
+                  <p class="profile-stamps-hint" x-show="!profile.stampCardEnabled">کارت وفاداری در حال حاضر غیرفعال است.</p>
                 </div>
 
                 <!-- جایزهٔ آماده -->

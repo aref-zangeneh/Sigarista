@@ -500,12 +500,6 @@ public class AdminMenuQuickStockController : ApiControllerBase
         }
         else if (orderedLots.Count > 0)
         {
-            var totalLotsQty = orderedLots.Sum(l => l.RemainingQuantity);
-            if (wasteQty > totalLotsQty)
-            {
-                return BadRequest(new { detail = $"تعداد ضایعات ({wasteQty:0.##}) از کل موجودی پارت‌ها ({totalLotsQty:0.##}) بیشتر است." });
-            }
-
             var remainingToDeduct = wasteQty;
             foreach (var lot in orderedLots)
             {
@@ -524,11 +518,6 @@ public class AdminMenuQuickStockController : ApiControllerBase
         }
         else if (stock is not null)
         {
-            if (wasteQty > stock.CurrentQuantity)
-            {
-                return BadRequest(new { detail = $"تعداد ضایعات ({wasteQty:0.##}) از موجودی فعلی ({stock.CurrentQuantity:0.##}) بیشتر است." });
-            }
-
             stock.SetStock(Math.Max(0m, stock.CurrentQuantity - wasteQty), stock.MinAlertQuantity);
         }
 

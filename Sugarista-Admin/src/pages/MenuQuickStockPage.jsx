@@ -25,6 +25,13 @@ const EXPIRY_PRESETS = [
   { days: 7, label: '+۷ روز' },
 ]
 
+function parseNumber(raw) {
+  const clean = normalizeAsciiDigits(String(raw ?? '')).replace(/[,٬،\s]/g, '').trim()
+  if (!clean) return null
+  const num = Number(clean)
+  return Number.isFinite(num) ? num : null
+}
+
 function parseOptionalMoney(raw) {
   const clean = normalizeAsciiDigits(String(raw ?? '')).replace(/[,٬\s]/g, '').trim()
   if (!clean) return null
@@ -108,6 +115,7 @@ export function MenuQuickStockPage() {
     saveUnitCostToItem: false,
   })
   const [wasteBusy, setWasteBusy] = useState(false)
+  const [wasteModalError, setWasteModalError] = useState('')
 
   const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
   const canAddToOrderList = hasPermission(session, PERMISSIONS['order-list']?.create)
@@ -469,9 +477,11 @@ export function MenuQuickStockPage() {
 
   const openWasteModal = (item) => {
     const draftCost = drafts[item.id]?.purchasePrice
-    const initialCost = draftCost && Number(parseNumber(draftCost)) > 0
-      ? String(parseNumber(draftCost))
-      : (item.purchasePrice ? String(item.purchasePrice) : '')
+    const parsedDraft = parseNumber(draftCost)
+    const initialCost = parsedDraft && parsedDraft > 0
+      ? String(Math.round(parsedDraft))
+      : (item.purchasePrice && Number(item.purchasePrice) > 0 ? String(Math.round(Number(item.purchasePrice))) : '')
+    setWasteModalError('')
     setWasteModalItem(item)
     setWasteForm({
       quantity: '1',
@@ -488,10 +498,15 @@ export function MenuQuickStockPage() {
     const qty = parseNumber(wasteForm.quantity)
     const unitCost = wasteForm.unitCost ? parseNumber(wasteForm.unitCost) : null
     if (!qty || qty <= 0) {
-      setError('تعداد ضایعات باید بزرگ‌تر از صفر باشد.')
+      setWasteModalError('تعداد ضایعات باید بزرگ‌تر از صفر باشد.')
+      return
+    }
+    if (unitCost !== null && unitCost < 0) {
+      setWasteModalError('قیمت خرید نمی‌تواند منفی باشد.')
       return
     }
     setWasteBusy(true)
+    setWasteModalError('')
     setError('')
     setMessage('')
     try {
@@ -512,7 +527,9 @@ export function MenuQuickStockPage() {
       setMessage(res?.message || 'ضایعات ثبت شد.')
       setWasteModalItem(null)
     } catch (err) {
-      setError(getReadableError(err))
+      const readable = getReadableError(err)
+      setWasteModalError(readable)
+      setError(readable)
     } finally {
       setWasteBusy(false)
     }
@@ -1314,14 +1331,32 @@ export function MenuQuickStockPage() {
               />
             </label>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.79rem', cursor: 'pointer' }}>
               <input
                 type="checkbox"
+                style={{ width: '16px', height: '16px', flex: '0 0 auto', padding: 0, margin: 0 }}
                 checked={wasteForm.saveUnitCostToItem}
                 onChange={(e) => setWasteForm((f) => ({ ...f, saveUnitCostToItem: e.target.checked }))}
               />
               <span>ذخیره این قیمت خرید روی آیتم برای دفعات بعد</span>
             </label>
+
+            {wasteModalError ? (
+              <div
+                role="alert"
+                style={{
+                  padding: '0.6rem 0.8rem',
+                  borderRadius: '10px',
+                  background: 'rgba(220, 38, 38, 0.1)',
+                  border: '1px solid rgba(220, 38, 38, 0.35)',
+                  color: '#b91c1c',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                }}
+              >
+                {wasteModalError}
+              </div>
+            ) : null}
 
             {(() => {
               const q = parseNumber(wasteForm.quantity) || 0

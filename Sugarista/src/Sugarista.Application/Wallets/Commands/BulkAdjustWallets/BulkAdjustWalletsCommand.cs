@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Accounting.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -36,10 +37,14 @@ public class BulkAdjustWalletsCommandHandler
     : IRequestHandler<BulkAdjustWalletsCommand, BulkAdjustWalletsResultDto>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IAccountingService? _accountingService;
 
-    public BulkAdjustWalletsCommandHandler(IApplicationDbContext dbContext)
+    public BulkAdjustWalletsCommandHandler(
+        IApplicationDbContext dbContext,
+        IAccountingService? accountingService = null)
     {
         _dbContext = dbContext;
+        _accountingService = accountingService;
     }
 
     public async Task<BulkAdjustWalletsResultDto> Handle(
@@ -62,6 +67,17 @@ public class BulkAdjustWalletsCommandHandler
 
         var existingWallets = await _dbContext.CustomerWallets
             .ToDictionaryAsync(w => w.CustomerId, cancellationToken);
+
+        // Preload net cashback/gift pool per wallet so bulk debits reduce
+        // cashback & gift totals first before touching regular balance.
+        var netCashbackByWalletId = amount < 0m
+            ? await _dbContext.WalletTransactions
+                .AsNoTracking()
+                .Where(t => t.Type == WalletTransactionType.Cashback)
+                .GroupBy(t => t.WalletId)
+                .Select(g => new { WalletId = g.Key, Net = g.Sum(x => x.Amount) })
+                .ToDictionaryAsync(x => x.WalletId, x => Math.Max(0m, x.Net), cancellationToken)
+            : new Dictionary<Guid, decimal>();
 
         var affectedCount = 0;
         var skippedCount = 0;
@@ -119,13 +135,32 @@ public class BulkAdjustWalletsCommandHandler
                     continue;
                 }
 
-                wallet.Debit(actualDebit);
-                _dbContext.WalletTransactions.Add(new WalletTransaction(
-                    wallet.Id,
-                    WalletTransactionType.Adjustment,
-                    -actualDebit,
-                    wallet.Balance,
-                    description));
+                netCashbackByWalletId.TryGetValue(wallet.Id, out var availableCashback);
+                var cashbackPortion = Math.Min(actualDebit, Math.Max(0m, availableCashback));
+                var regularPortion = actualDebit - cashbackPortion;
+
+                if (cashbackPortion > 0m)
+                {
+                    wallet.Debit(cashbackPortion);
+                    _dbContext.WalletTransactions.Add(new WalletTransaction(
+                        wallet.Id,
+                        WalletTransactionType.Cashback,
+                        -cashbackPortion,
+                        wallet.Balance,
+                        description));
+                    netCashbackByWalletId[wallet.Id] = availableCashback - cashbackPortion;
+                }
+
+                if (regularPortion > 0m)
+                {
+                    wallet.Debit(regularPortion);
+                    _dbContext.WalletTransactions.Add(new WalletTransaction(
+                        wallet.Id,
+                        WalletTransactionType.Adjustment,
+                        -regularPortion,
+                        wallet.Balance,
+                        description));
+                }
 
                 affectedCount++;
                 totalDelta -= actualDebit;
@@ -157,6 +192,15 @@ public class BulkAdjustWalletsCommandHandler
         if (affectedCount > 0)
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (_accountingService is not null && totalDelta != 0m)
+            {
+                await _accountingService.PostWalletAdjustmentAsync(
+                    Guid.NewGuid(),
+                    totalDelta,
+                    $"{description} ({affectedCount} مشتری)",
+                    cancellationToken);
+            }
         }
 
         return new BulkAdjustWalletsResultDto(

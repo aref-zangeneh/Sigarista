@@ -64,6 +64,18 @@ public interface IAccountingService
         string description,
         CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
 
+    /// <summary>
+    /// Posts a non-cash wallet credit (promo gift / bulk cashback) or wallet debit/reversal
+    /// so CustomerWalletLiability (2030) stays reconciled with CustomerWallets.Balance.
+    /// Positive delta: DR ComplimentaryHospitalityExpense (5030) / CR CustomerWalletLiability (2030).
+    /// Negative delta: DR CustomerWalletLiability (2030) / CR ComplimentaryHospitalityExpense (5030).
+    /// </summary>
+    Task<Guid?> PostWalletAdjustmentAsync(
+        Guid sourceId,
+        decimal signedDelta,
+        string description,
+        CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
+
     Task<Guid?> PostSubscriptionSaleAsync(
         Guid subscriptionId,
         decimal amount,
@@ -885,6 +897,80 @@ internal sealed class AccountingService : IAccountingService
             0m,
             rounded,
             "افزایش بدهی کیف پول مشتریان"));
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+        return entry.Id;
+    }
+
+    public async Task<Guid?> PostWalletAdjustmentAsync(
+        Guid sourceId,
+        decimal signedDelta,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        var rounded = Math.Round(signedDelta, 2, MidpointRounding.AwayFromZero);
+        if (rounded == 0m)
+        {
+            return null;
+        }
+
+        if (sourceId != Guid.Empty &&
+            await AlreadyPostedAsync(JournalSourceType.WalletTopUp, sourceId, cancellationToken))
+        {
+            return null;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var walletLiabilityAccount = await GetAccountAsync(AccountingAccountCodes.CustomerWalletLiability, cancellationToken);
+        var promoExpenseAccount = await GetAccountAsync(AccountingAccountCodes.ComplimentaryHospitalityExpense, cancellationToken);
+
+        var tehranNow = _dateTime.UtcNow.ToOffset(TimeSpan.FromHours(3.5));
+        var entryDate = DateOnly.FromDateTime(tehranNow.DateTime);
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+        var absAmount = Math.Abs(rounded);
+        var isCredit = rounded > 0m;
+
+        var entry = new JournalEntry(
+            reference,
+            entryDate,
+            JournalSourceType.WalletTopUp,
+            string.IsNullOrWhiteSpace(description)
+                ? (isCredit ? "اعطای اعتبار / هدیه به کیف پول مشتریان" : "کسر و تعدیل کیف پول مشتریان")
+                : description.Trim(),
+            sourceId == Guid.Empty ? null : sourceId);
+
+        if (isCredit)
+        {
+            entry.AddLine(new JournalLine(
+                entry.Id,
+                promoExpenseAccount.Id,
+                absAmount,
+                0m,
+                "هزینه اعتبار هدیه / کش‌بک کیف پول مشتریان"));
+            entry.AddLine(new JournalLine(
+                entry.Id,
+                walletLiabilityAccount.Id,
+                0m,
+                absAmount,
+                "افزایش بدهی کیف پول مشتریان"));
+        }
+        else
+        {
+            entry.AddLine(new JournalLine(
+                entry.Id,
+                walletLiabilityAccount.Id,
+                absAmount,
+                0m,
+                "کاهش بدهی کیف پول مشتریان (کسر / برگشت کش‌بک و اعتبار)"));
+            entry.AddLine(new JournalLine(
+                entry.Id,
+                promoExpenseAccount.Id,
+                0m,
+                absAmount,
+                "برگشت هزینه هدیه / کش‌بک و تعدیل کیف پول"));
+        }
 
         entry.ValidateBalanced();
         await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);

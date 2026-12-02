@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Extensions;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Common.Models;
+using Sugarista.Application.Common.Text;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Wallets.Queries.GetAdminWallets;
@@ -51,10 +52,57 @@ public class GetAdminWalletsQueryHandler : IRequestHandler<GetAdminWalletsQuery,
 
         if (!string.IsNullOrWhiteSpace(pagination.Search))
         {
-            var search = pagination.Search.Trim().ToLowerInvariant();
+            var rawSearch = (DigitNormalizer.ToEnglishDigits(pagination.Search) ?? pagination.Search).Trim();
+            var normalizedPersian = rawSearch
+                .Replace('ي', 'ی')
+                .Replace('ك', 'ک')
+                .ToLowerInvariant();
+            var normalizedArabic = normalizedPersian
+                .Replace('ی', 'ي')
+                .Replace('ک', 'ك');
+
+            var digitsOnly = new string(rawSearch.Where(char.IsAsciiDigit).ToArray());
+            var phoneTail = digitsOnly.StartsWith("98") && digitsOnly.Length > 2
+                ? digitsOnly[2..]
+                : digitsOnly.StartsWith('0') && digitsOnly.Length > 1
+                    ? digitsOnly[1..]
+                    : digitsOnly;
+
+            // Also find customers whose FirstName/LastName match in SmsContacts
+            var matchedContactPhones = new List<string>();
+            if (!string.IsNullOrWhiteSpace(normalizedPersian))
+            {
+                var contactMobiles = await _dbContext.SmsContacts
+                    .AsNoTracking()
+                    .Where(s =>
+                        (s.FirstName != null && (s.FirstName.ToLower().Contains(normalizedPersian) || s.FirstName.ToLower().Contains(normalizedArabic))) ||
+                        (s.LastName != null && (s.LastName.ToLower().Contains(normalizedPersian) || s.LastName.ToLower().Contains(normalizedArabic))) ||
+                        (s.FirstName != null && s.LastName != null && (s.FirstName + " " + s.LastName).ToLower().Contains(normalizedPersian)))
+                    .Select(s => s.Mobile)
+                    .Take(100)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var mobile in contactMobiles)
+                {
+                    if (!string.IsNullOrWhiteSpace(mobile))
+                    {
+                        matchedContactPhones.Add(mobile);
+                        if (mobile.StartsWith("98") && mobile.Length == 12)
+                        {
+                            matchedContactPhones.Add("0" + mobile[2..]);
+                            matchedContactPhones.Add("+" + mobile);
+                        }
+                    }
+                }
+            }
+
             customersQuery = customersQuery.Where(c =>
-                c.PersianName.ToLower().Contains(search) ||
-                c.PhoneNumber.Contains(search));
+                c.PersianName.ToLower().Contains(normalizedPersian) ||
+                c.PersianName.ToLower().Contains(normalizedArabic) ||
+                c.PhoneNumber.Contains(normalizedPersian) ||
+                (digitsOnly.Length >= 2 && c.PhoneNumber.Contains(digitsOnly)) ||
+                (phoneTail.Length >= 2 && c.PhoneNumber.Contains(phoneTail)) ||
+                (matchedContactPhones.Count > 0 && matchedContactPhones.Contains(c.PhoneNumber)));
         }
 
         var joined =

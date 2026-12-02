@@ -9,6 +9,7 @@ import {
   buildWalletTransactionsQueryString,
   computeBalancePreview,
   getWalletTxMeta,
+  normalizeDigits,
   parseWalletAmount,
   QUICK_TOPUP_PRESETS,
   WALLET_TX_TYPE_OPTIONS,
@@ -69,6 +70,8 @@ export function WalletsPage() {
   const [bulkClampToZero, setBulkClampToZero] = useState(false)
   const [bulkExcludeSearch, setBulkExcludeSearch] = useState('')
   const [bulkSearchResults, setBulkSearchResults] = useState([])
+  const [bulkSearchLoading, setBulkSearchLoading] = useState(false)
+  const [bulkSearchError, setBulkSearchError] = useState('')
   const [bulkExcludedCustomers, setBulkExcludedCustomers] = useState([])
   const [bulkSaving, setBulkSaving] = useState(false)
 
@@ -199,6 +202,47 @@ export function WalletsPage() {
       loadTransactions(txFilters)
     }
   }, [activeTab, txFilters, loadTransactions])
+
+  useEffect(() => {
+    if (!bulkOpen || !session?.token) return undefined
+    const query = normalizeDigits(bulkExcludeSearch).trim()
+    if (!query) {
+      setBulkSearchResults([])
+      setBulkSearchError('')
+      setBulkSearchLoading(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setBulkSearchLoading(true)
+    setBulkSearchError('')
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await apiRequest(
+          `/admin/wallets?page=1&pageSize=12&search=${encodeURIComponent(query)}`,
+          { token: session.token },
+        )
+        if (!cancelled) {
+          setBulkSearchResults(Array.isArray(data?.items) ? data.items : [])
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setBulkSearchResults([])
+          setBulkSearchError(err?.message || 'خطا در جستجوی مشتریان.')
+        }
+      } finally {
+        if (!cancelled) {
+          setBulkSearchLoading(false)
+        }
+      }
+    }, 220)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [bulkOpen, bulkExcludeSearch, session?.token])
 
   const refreshAll = async () => {
     await Promise.all([
@@ -1363,8 +1407,8 @@ export function WalletsPage() {
             onSubmit={async (e) => {
               e.preventDefault()
               if (bulkSaving) return
-              const numericAmount = Number(bulkAmount)
-              if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+              const numericAmount = parseWalletAmount(bulkAmount)
+              if (!numericAmount || numericAmount <= 0) {
                 setError('لطفاً مبلغ معتبر و بزرگ‌تر از صفر وارد کنید.')
                 return
               }
@@ -1372,6 +1416,7 @@ export function WalletsPage() {
                 setError('توضیح / علت تغییر گروهی الزامی است.')
                 return
               }
+              const parsedExpiryDays = Number(normalizeDigits(bulkExpiryDays).trim())
               const signedAmount = bulkMode === 'debit' ? -Math.round(numericAmount) : Math.round(numericAmount)
               const scopeLabel = bulkScope === 'positive_balance' ? 'مشتریان دارای موجودی مثبت' : 'همه مشتریان فعال'
               const excludeText =
@@ -1398,8 +1443,8 @@ export function WalletsPage() {
                     clampToZeroOnDebit: bulkMode === 'debit' ? bulkClampToZero : false,
                     asCashback: bulkMode === 'credit' ? bulkAsCashback : false,
                     cashbackExpiryDays:
-                      bulkMode === 'credit' && bulkAsCashback && Number(bulkExpiryDays) > 0
-                        ? Number(bulkExpiryDays)
+                      bulkMode === 'credit' && bulkAsCashback && Number.isFinite(parsedExpiryDays) && parsedExpiryDays > 0
+                        ? Math.round(parsedExpiryDays)
                         : null,
                   },
                 })
@@ -1452,11 +1497,10 @@ export function WalletsPage() {
               <label>
                 <span>مبلغ (تومان) *</span>
                 <input
-                  type="number"
-                  min="1"
+                  type="text"
+                  inputMode="numeric"
                   required
-                  className="ltr-input"
-                  placeholder="مثلاً 50000"
+                  placeholder="مثلاً ۵۰۰۰۰"
                   value={bulkAmount}
                   onChange={(e) => setBulkAmount(e.target.value)}
                 />
@@ -1487,6 +1531,7 @@ export function WalletsPage() {
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
+                      style={{ width: '16px', height: '16px', flex: '0 0 auto', padding: 0, margin: 0 }}
                       checked={bulkAsCashback}
                       onChange={(e) => setBulkAsCashback(e.target.checked)}
                     />
@@ -1496,10 +1541,9 @@ export function WalletsPage() {
                     <label>
                       <span>مهلت انقضای هدیه (روز — اختیاری)</span>
                       <input
-                        type="number"
-                        min="1"
-                        className="ltr-input"
-                        placeholder="مثلاً 30 (خالی = بدون انقضا)"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="مثلاً ۳۰ (خالی = بدون انقضا)"
                         value={bulkExpiryDays}
                         onChange={(e) => setBulkExpiryDays(e.target.value)}
                       />
@@ -1510,6 +1554,7 @@ export function WalletsPage() {
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
+                    style={{ width: '16px', height: '16px', flex: '0 0 auto', padding: 0, margin: 0 }}
                     checked={bulkClampToZero}
                     onChange={(e) => setBulkClampToZero(e.target.checked)}
                   />
@@ -1520,32 +1565,27 @@ export function WalletsPage() {
               {/* Exclude specific customers */}
               <div style={{ borderTop: '1px dashed var(--border)', paddingTop: '0.75rem', display: 'grid', gap: '0.5rem' }}>
                 <label>
-                  <span>استثنا کردن مشتریان خاص (جستجو با نام یا شماره موبایل)</span>
+                  <span>استثنا کردن مشتریان خاص (جستجو با نام، فامیل یا شماره موبایل)</span>
                   <div style={{ display: 'flex', gap: '0.4rem' }}>
                     <input
                       type="search"
-                      placeholder="نام یا شماره موبایل مشتری را بنویسید..."
+                      placeholder="نام، فامیل یا شماره موبایل مشتری را بنویسید..."
                       value={bulkExcludeSearch}
-                      onChange={async (e) => {
-                        const val = e.target.value
-                        setBulkExcludeSearch(val)
-                        if (val.trim().length < 2) {
-                          setBulkSearchResults([])
-                          return
-                        }
-                        try {
-                          const data = await apiRequest(
-                            `/admin/wallets?page=1&pageSize=8&search=${encodeURIComponent(val.trim())}`,
-                            { token: session.token },
-                          )
-                          setBulkSearchResults(Array.isArray(data?.items) ? data.items : [])
-                        } catch {
-                          setBulkSearchResults([])
-                        }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.preventDefault()
                       }}
+                      onChange={(e) => setBulkExcludeSearch(e.target.value)}
                     />
                   </div>
                 </label>
+
+                {bulkSearchLoading ? (
+                  <small style={{ color: 'var(--muted)' }}>در حال جستجوی مشتریان...</small>
+                ) : bulkSearchError ? (
+                  <small style={{ color: '#dc2626' }}>{bulkSearchError}</small>
+                ) : bulkExcludeSearch.trim() && bulkSearchResults.length === 0 ? (
+                  <small style={{ color: 'var(--muted)' }}>مشتری با این نام یا شماره پیدا نشد.</small>
+                ) : null}
 
                 {bulkSearchResults.length > 0 ? (
                   <div style={{ display: 'grid', gap: '0.3rem', maxHeight: '140px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '8px', padding: '0.35rem' }}>

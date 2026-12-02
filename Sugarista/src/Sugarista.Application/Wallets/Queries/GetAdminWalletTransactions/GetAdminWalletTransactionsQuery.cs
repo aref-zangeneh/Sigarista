@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Extensions;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Common.Models;
+using Sugarista.Application.Common.Text;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Wallets.Queries.GetAdminWalletTransactions;
@@ -109,12 +110,30 @@ public class GetAdminWalletTransactionsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(pagination.Search))
         {
-            var search = pagination.Search.Trim().ToLowerInvariant();
+            var rawSearch = (DigitNormalizer.ToEnglishDigits(pagination.Search) ?? pagination.Search).Trim();
+            var normalizedPersian = rawSearch
+                .Replace('ي', 'ی')
+                .Replace('ك', 'ک')
+                .ToLowerInvariant();
+            var normalizedArabic = normalizedPersian
+                .Replace('ی', 'ي')
+                .Replace('ک', 'ك');
+            var digitsOnly = new string(rawSearch.Where(char.IsAsciiDigit).ToArray());
+            var phoneTail = digitsOnly.StartsWith("98") && digitsOnly.Length > 2
+                ? digitsOnly[2..]
+                : digitsOnly.StartsWith('0') && digitsOnly.Length > 1
+                    ? digitsOnly[1..]
+                    : digitsOnly;
+
             query = query.Where(t =>
-                t.Description.ToLower().Contains(search) ||
-                t.Wallet.Customer.PersianName.ToLower().Contains(search) ||
-                t.Wallet.Customer.PhoneNumber.Contains(search) ||
-                (t.Order != null && t.Order.TrackingCode.ToLower().Contains(search)));
+                t.Description.ToLower().Contains(normalizedPersian) ||
+                t.Description.ToLower().Contains(normalizedArabic) ||
+                t.Wallet.Customer.PersianName.ToLower().Contains(normalizedPersian) ||
+                t.Wallet.Customer.PersianName.ToLower().Contains(normalizedArabic) ||
+                t.Wallet.Customer.PhoneNumber.Contains(normalizedPersian) ||
+                (digitsOnly.Length >= 2 && t.Wallet.Customer.PhoneNumber.Contains(digitsOnly)) ||
+                (phoneTail.Length >= 2 && t.Wallet.Customer.PhoneNumber.Contains(phoneTail)) ||
+                (t.Order != null && t.Order.TrackingCode.ToLower().Contains(normalizedPersian)));
         }
 
         return await query

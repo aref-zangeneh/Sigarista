@@ -97,12 +97,56 @@ public class AdjustCustomerWalletCommandHandler : IRequestHandler<AdjustCustomer
         }
         else
         {
-            await WalletService.AdjustAsync(
-                _dbContext,
-                wallet,
-                request.Amount,
-                request.Description ?? $"اصلاح دستی کیف پولِ {customer.PersianName}",
-                cancellationToken);
+            var debitAmount = -request.Amount;
+            var debitDesc = string.IsNullOrWhiteSpace(request.Description)
+                ? $"اصلاح دستی کیف پولِ {customer.PersianName}"
+                : request.Description.Trim();
+
+            var netCashbackPool = Math.Max(0m, await _dbContext.WalletTransactions
+                .AsNoTracking()
+                .Where(t => t.WalletId == wallet.Id && t.Type == WalletTransactionType.Cashback)
+                .SumAsync(t => (decimal?)t.Amount, cancellationToken) ?? 0m);
+
+            var cashbackPortion = Math.Min(debitAmount, netCashbackPool);
+            var regularPortion = debitAmount - cashbackPortion;
+
+            Guid lastTxId = Guid.Empty;
+            if (cashbackPortion > 0m)
+            {
+                wallet.Debit(cashbackPortion);
+                var cashbackTx = new WalletTransaction(
+                    wallet.Id,
+                    WalletTransactionType.Cashback,
+                    -cashbackPortion,
+                    wallet.Balance,
+                    debitDesc);
+                _dbContext.WalletTransactions.Add(cashbackTx);
+                lastTxId = cashbackTx.Id;
+            }
+
+            if (regularPortion > 0m)
+            {
+                wallet.Debit(regularPortion);
+                var adjTx = new WalletTransaction(
+                    wallet.Id,
+                    WalletTransactionType.Adjustment,
+                    -regularPortion,
+                    wallet.Balance,
+                    debitDesc);
+                _dbContext.WalletTransactions.Add(adjTx);
+                lastTxId = adjTx.Id;
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (_accountingService is not null)
+            {
+                await _accountingService.PostWalletAdjustmentAsync(
+                    lastTxId,
+                    -debitAmount,
+                    debitDesc,
+                    cancellationToken);
+            }
         }
 
         // Fresh load so the response matches what is actually stored.

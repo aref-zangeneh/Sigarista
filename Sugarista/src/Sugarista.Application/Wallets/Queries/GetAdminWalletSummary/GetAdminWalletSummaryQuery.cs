@@ -65,7 +65,7 @@ public class GetAdminWalletSummaryQueryHandler : IRequestHandler<GetAdminWalletS
             groupedTotals.FirstOrDefault(x => x.Type == type)?.Sum ?? 0m;
 
         var totalTopUp = SumFor(WalletTransactionType.TopUp);
-        var totalCashback = SumFor(WalletTransactionType.Cashback);
+        var totalCashback = Math.Max(0m, SumFor(WalletTransactionType.Cashback));
         var totalPurchase = Math.Abs(SumFor(WalletTransactionType.Purchase));
         var totalRefund = SumFor(WalletTransactionType.Refund);
         var netAdjustment = SumFor(WalletTransactionType.Adjustment);

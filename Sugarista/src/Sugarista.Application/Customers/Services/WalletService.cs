@@ -256,8 +256,7 @@ public static class WalletService
                 // Skip prior expiry log lines when calculating spend consumption
                 // against still-unretired lots, because retired lots already had
                 // ExpiresAt cleared.
-                var isExpiryLine = tx.Type == WalletTransactionType.Adjustment &&
-                                   tx.Description.StartsWith("انقضای کش‌بک", StringComparison.Ordinal);
+                var isExpiryLine = tx.Description.StartsWith("انقضای کش‌بک", StringComparison.Ordinal);
                 if (isExpiryLine)
                 {
                     continue;
@@ -301,7 +300,7 @@ public static class WalletService
                 wallet.Debit(expireAmount);
                 dbContext.WalletTransactions.Add(new WalletTransaction(
                     wallet.Id,
-                    WalletTransactionType.Adjustment,
+                    WalletTransactionType.Cashback,
                     -expireAmount,
                     wallet.Balance,
                     $"انقضای کش‌بک ({tx.Description})"));

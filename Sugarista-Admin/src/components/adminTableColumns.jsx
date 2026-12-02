@@ -138,7 +138,16 @@ export function buildMenuItemColumns({
         const stockState = qty <= 0 ? 'is-out' : qty <= minAlert ? 'is-low' : 'is-ok'
         return (
           <>
-            {row.original.isActive ? 'نمایش داده می‌شود' : 'مخفی'}
+            {!row.original.isActive
+              ? 'مخفی (کلاً غیرفعال)'
+              : row.original.showInPublicMenu === false
+                ? 'فقط در POS'
+                : 'نمایش در منو و POS'}
+            {row.original.isActive && row.original.showInPublicMenu === false ? (
+              <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
+                مخفی از منوی مشتری
+              </div>
+            ) : null}
             <div className="table-subtext">
               {row.original.isOrderable ? 'قابل سفارش' : 'فعلا غیرقابل سفارش'}
             </div>

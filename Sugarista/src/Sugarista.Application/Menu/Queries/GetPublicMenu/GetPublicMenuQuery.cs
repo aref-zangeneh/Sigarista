@@ -182,7 +182,7 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
 
         var menuRows = await _dbContext.MenuItems
             .AsNoTracking()
-            .Where(item => item.IsActive && item.Category.IsActive)
+            .Where(item => item.IsActive && item.ShowInPublicMenu && item.Category.IsActive)
             .OrderBy(item => item.Category.DisplayOrder)
             .ThenBy(item => item.DisplayOrder)
             .ThenBy(item => item.Name)

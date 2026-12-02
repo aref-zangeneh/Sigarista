@@ -4780,6 +4780,11 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<bool>("ShowInPublicMenu")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("SmallName")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");

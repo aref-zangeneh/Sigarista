@@ -53,7 +53,8 @@ public record AdminMenuItemDto(
     bool TrackInventory = false,
     decimal? StockQuantity = null,
     decimal? MinStockAlert = null,
-    int PriceHistoryCount = 0);
+    int PriceHistoryCount = 0,
+    bool ShowInPublicMenu = true);
 
 public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQuery, PaginatedList<AdminMenuItemDto>>
 {
@@ -128,7 +129,8 @@ public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQu
                 false,
                 null,
                 null,
-                0))
+                0,
+                item.ShowInPublicMenu))
             .ToPaginatedListAsync(pagination, cancellationToken);
 
         var pageItemIds = pageResult.Items.Select(item => item.Id).ToList();

@@ -94,6 +94,7 @@ public class DuplicateMenuItemCommandHandler
         clone.UpdateRecipeDescription(source.RecipeDescription);
         clone.SetIsBundle(source.IsBundle);
         clone.SetPurchasePrice(source.PurchasePrice);
+        clone.SetShowInPublicMenu(source.ShowInPublicMenu);
 
         _dbContext.MenuItems.Add(clone);
 

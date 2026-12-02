@@ -163,6 +163,12 @@ public class MenuItem : BaseAuditableEntity
     public bool IsActive { get; private set; } = true;
 
     /// <summary>
+    /// When false, the item is hidden from the customer-facing digital menu
+    /// while remaining fully available and orderable in POS (as long as <see cref="IsActive"/> is true).
+    /// </summary>
+    public bool ShowInPublicMenu { get; private set; } = true;
+
+    /// <summary>
     /// True when this menu item is a curated bundle/combo composed of one or more
     /// standalone <see cref="MenuItemBundleItem"/> components sold together at a special bundle price.
     /// </summary>
@@ -183,6 +189,11 @@ public class MenuItem : BaseAuditableEntity
     public void SetIsBundle(bool isBundle)
     {
         IsBundle = isBundle;
+    }
+
+    public void SetShowInPublicMenu(bool showInPublicMenu)
+    {
+        ShowInPublicMenu = showInPublicMenu;
     }
 
     public void SetPurchasePrice(decimal? purchasePrice)

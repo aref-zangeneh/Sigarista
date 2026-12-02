@@ -105,6 +105,10 @@ public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
             .HasDefaultValue(false)
             .IsRequired();
 
+        builder.Property(item => item.ShowInPublicMenu)
+            .HasDefaultValue(true)
+            .IsRequired();
+
         builder.HasIndex(item => item.IsBundle);
 
         builder.Property(item => item.Allergens)

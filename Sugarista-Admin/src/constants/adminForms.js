@@ -61,6 +61,7 @@ export const emptyMenuItemForm = {
   shortLabel: '',
   displayOrder: 0,
   isActive: true,
+  showInPublicMenu: true,
   price: '',
   purchasePrice: '',
   trackInventory: false,

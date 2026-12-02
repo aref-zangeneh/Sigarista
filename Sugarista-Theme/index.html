@@ -2013,59 +2013,60 @@
           </div>
 
           <div class="mb-3 modal-note-box" :class="{ 'modal-note-box--highlighted': addToCartModal?.mode === 'note' }">
-            <div class="modal-note-head">
-              <div class="d-flex align-items-center gap-2">
-                <label class="form-label mb-0" for="modal-item-note">
-                  <i class="bi bi-person-heart"></i>
-                  <span>توضیحات سفارش</span>
-                </label>
-                <button
-                  type="button"
-                  class="menu-tip-btn menu-tip-btn--sm"
-                  x-show="hasTip('menu.modal.note_person')"
-                  :class="{ 'is-open': isTipOpen('menu.modal.note_person') }"
-                  aria-label="راهنمای انتخاب نفر و توضیح یادداشت"
-                  @click.stop="toggleTip('menu.modal.note_person', $event)"
-                  @mouseenter="hoverTip('menu.modal.note_person', $event)"
-                  @mouseleave="leaveTip()"
-                  @focus="hoverTip('menu.modal.note_person', $event)"
-                  @blur="leaveTip()"
-                >؟</button>
+            <!-- تفکیک شفاف: انتخاب نفر فقط در حالت یادداشت حضوری -->
+            <div class="modal-note-section" x-show="addToCartModal?.mode === 'note'" x-cloak>
+              <div class="modal-note-head">
+                <span class="modal-note-label">
+                  <i class="bi bi-person"></i>
+                  <span>برای چه کسی؟</span>
+                  <small class="modal-note-opt">(اختیاری)</small>
+                </span>
+                <small class="modal-note-active-tag" x-show="addToCartModal?.noteTag" x-text="addToCartModal?.noteTag"></small>
               </div>
-              <small class="modal-note-active-tag" x-show="addToCartModal?.noteTag" x-text="addToCartModal?.noteTag"></small>
+              <div class="modal-note-guests" role="group" aria-label="انتخاب سریع نفر">
+                <template x-for="guestChip in modalNoteGuestOptions" :key="`modal-note-guest-${guestChip}`">
+                  <button
+                    type="button"
+                    class="modal-note-guest-chip"
+                    :class="{ active: addToCartModal?.noteTag === guestChip }"
+                    @click="selectModalNoteGuest(guestChip)"
+                    x-text="guestChip"
+                  ></button>
+                </template>
+              </div>
             </div>
-            <div class="modal-note-guests" role="group" aria-label="انتخاب سریع نفر">
-              <template x-for="guestChip in modalNoteGuestOptions" :key="`modal-note-guest-${guestChip}`">
-                <button
-                  type="button"
-                  class="modal-note-guest-chip"
-                  :class="{ active: addToCartModal?.noteTag === guestChip }"
-                  @click="selectModalNoteGuest(guestChip)"
-                  x-text="guestChip"
-                ></button>
-              </template>
+
+            <!-- توضیح شفاف برای باریستا / آماده‌سازی -->
+            <div class="modal-note-section">
+              <div class="modal-note-head">
+                <label class="modal-note-label mb-0" for="modal-item-note">
+                  <i class="bi bi-chat-left-text"></i>
+                  <span>توضیح برای باریستا</span>
+                  <small class="modal-note-opt">(اختیاری)</small>
+                </label>
+              </div>
+              <div class="modal-note-presets" role="group" aria-label="توضیحات سریع">
+                <template x-for="preset in modalQuickNotePresets" :key="`modal-preset-${preset}`">
+                  <button
+                    type="button"
+                    class="modal-note-preset-chip"
+                    :class="{ active: hasModalQuickPreset(preset) }"
+                    @click="toggleModalQuickPreset(preset)"
+                  >
+                    <i class="bi" :class="hasModalQuickPreset(preset) ? 'bi-check2' : 'bi-plus'"></i>
+                    <span x-text="preset"></span>
+                  </button>
+                </template>
+              </div>
+              <input
+                id="modal-item-note"
+                type="text"
+                class="form-control form-control-sm mt-2"
+                placeholder="مثلاً بدون خامه، کم‌شیرین، داغ‌تر..."
+                :value="addToCartModal?.noteText || ''"
+                @input="if (addToCartModal) addToCartModal.noteText = $event.target.value"
+              >
             </div>
-            <div class="modal-note-presets mt-2" role="group" aria-label="توضیحات سریع">
-              <template x-for="preset in modalQuickNotePresets" :key="`modal-preset-${preset}`">
-                <button
-                  type="button"
-                  class="modal-note-preset-chip"
-                  :class="{ active: hasModalQuickPreset(preset) }"
-                  @click="toggleModalQuickPreset(preset)"
-                >
-                  <i class="bi" :class="hasModalQuickPreset(preset) ? 'bi-check2' : 'bi-plus'"></i>
-                  <span x-text="preset"></span>
-                </button>
-              </template>
-            </div>
-            <input
-              id="modal-item-note"
-              type="text"
-              class="form-control form-control-sm mt-2"
-              placeholder="نام دلخواه یا توضیح دیگر (مثلاً علی، بدون خامه)..."
-              :value="addToCartModal?.noteText || ''"
-              @input="if (addToCartModal) addToCartModal.noteText = $event.target.value"
-            >
           </div>
 
           <div class="modal-qty-price-row">
@@ -2093,25 +2094,24 @@
         </div>
 
         <div class="add-cart-modal-foot">
-          <div class="add-cart-modal-actions" :class="{ 'add-cart-modal-actions--note-first': addToCartModal?.mode === 'note' }">
+          <div class="add-cart-modal-actions">
             <button
               type="button"
-              class="btn rounded-pill add-cart-submit-main"
-              :class="addToCartModal?.mode === 'note' ? 'btn-outline-dark add-cart-submit-compact' : 'btn-dark flex-grow-1'"
-              x-show="!salesClosed"
+              class="btn btn-dark rounded-pill flex-grow-1 add-cart-submit-main"
+              x-show="addToCartModal?.mode !== 'note' && !salesClosed"
               @click="confirmAddToCart()"
             >
               <i class="bi bi-bag-plus"></i>
-              <span x-text="addToCartModal?.mode === 'note' ? 'سبد آنلاین' : 'افزودن به سبد خرید'"></span>
+              <span>افزودن به سبد خرید</span>
             </button>
             <button
               type="button"
-              class="btn rounded-pill add-cart-submit-note"
-              :class="addToCartModal?.mode === 'note' || salesClosed ? 'btn-note-primary flex-grow-1' : 'btn-note-secondary'"
+              class="btn btn-note-primary rounded-pill flex-grow-1 add-cart-submit-note"
+              x-show="addToCartModal?.mode === 'note' || salesClosed"
               @click="confirmAddToNotes()"
             >
               <i class="bi bi-journal-plus"></i>
-              <span x-text="addToCartModal?.mode === 'note' || salesClosed ? 'افزودن به یادداشت سفارش' : 'یادداشت'"></span>
+              <span>افزودن به یادداشت سفارش</span>
             </button>
           </div>
         </div>
@@ -2221,7 +2221,7 @@
               @click="setNotesViewMode('list')"
             >
               <i class="bi bi-list-ul"></i>
-              <span>لیست و نفرات</span>
+              <span>لیست من</span>
             </button>
             <button
               type="button"
@@ -2230,33 +2230,21 @@
               @click="setNotesViewMode('counter')"
             >
               <i class="bi bi-person-workspace"></i>
-              <span>نمای صندوق (درشت)</span>
+              <span>نمای خوانا برای صندوق</span>
             </button>
           </div>
-          <button
-            type="button"
-            class="menu-tip-btn menu-tip-btn--sm"
-            x-show="hasTip('menu.notes.counter_mode')"
-            :class="{ 'is-open': isTipOpen('menu.notes.counter_mode') }"
-            aria-label="راهنمای نمای صندوق"
-            @click.stop="toggleTip('menu.notes.counter_mode', $event)"
-            @mouseenter="hoverTip('menu.notes.counter_mode', $event)"
-            @mouseleave="leaveTip()"
-            @focus="hoverTip('menu.notes.counter_mode', $event)"
-            @blur="leaveTip()"
-          >؟</button>
         </div>
 
         <div class="notes-drawer-body">
           <template x-if="!notes.length">
             <div class="cart-empty notes-empty">
               <i class="bi bi-journal-bookmark"></i>
-              <p class="mb-1 fw-bold">یادداشت سفارش شما خالی است.</p>
+              <p class="mb-1 fw-bold">یادداشت شما خالی است</p>
               <small class="text-secondary d-block mb-3">
-                روی دکمهٔ «یادداشت» کنار هر آیتم منو بزنید، سایز و گزینه‌های دلخواه خود و دوستانتان را انتخاب کنید تا موقع سفارش در صندوق چیزی فراموش نشود.
+                آیتم‌های دلخواهتان را از منو «یادداشت» کنید تا موقع سفارش حضوری در صندوق راحت بخوانید.
               </small>
               <button type="button" class="btn btn-dark btn-sm rounded-pill px-4" @click="closeNotesDrawer()">
-                مرور منو و افزودن آیتم
+                بازگشت به منو
               </button>
             </div>
           </template>
@@ -2410,32 +2398,19 @@
             </template>
 
             <div class="notes-memo-box mt-3">
-              <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                <label class="form-label small fw-bold mb-0" for="notes-general-memo">
-                  <i class="bi bi-pencil-square"></i>
-                  <span>یادداشت کلی (مثلاً شماره میز یا توضیح به صندوق)</span>
-                </label>
-                <button
-                  type="button"
-                  class="menu-tip-btn menu-tip-btn--sm"
-                  x-show="hasTip('menu.notes.memo')"
-                  :class="{ 'is-open': isTipOpen('menu.notes.memo') }"
-                  aria-label="راهنمای یادداشت کلی"
-                  @click.stop="toggleTip('menu.notes.memo', $event)"
-                  @mouseenter="hoverTip('menu.notes.memo', $event)"
-                  @mouseleave="leaveTip()"
-                  @focus="hoverTip('menu.notes.memo', $event)"
-                  @blur="leaveTip()"
-                >؟</button>
-              </div>
-              <textarea
+              <label class="form-label small fw-bold mb-1 d-flex align-items-center gap-1" for="notes-general-memo">
+                <i class="bi bi-pencil-square"></i>
+                <span>توضیح کلی سفارش</span>
+                <small class="text-secondary fw-normal">(اختیاری)</small>
+              </label>
+              <input
                 id="notes-general-memo"
+                type="text"
                 class="form-control form-control-sm"
-                rows="2"
-                placeholder="شماره میز، بیرون‌بر یا هر توضیح کلی دیگر..."
+                placeholder="مثلاً شماره میز یا بیرون‌بر..."
                 x-model="notesMemo"
                 @input="saveNotesMemo()"
-              ></textarea>
+              >
             </div>
           </div>
 
@@ -2528,76 +2503,41 @@
 
           <div class="notes-drawer-total-row">
             <div>
-              <small class="text-secondary d-block">جمع تقریبی یادداشت (<span x-text="toPersianNumber(notesCount)"></span> مورد)</small>
+              <small class="text-secondary d-block">جمع تقریبی (<span x-text="toPersianNumber(notesCount)"></span> مورد)</small>
               <strong class="fs-6" x-text="formatPrice(notesTotal)"></strong>
             </div>
             <div class="d-flex align-items-center gap-2">
-              <div class="d-inline-flex align-items-center gap-1">
-                <button
-                  type="button"
-                  class="btn btn-outline-secondary btn-sm rounded-pill"
-                  @click="copyNotesToClipboard()"
-                  title="کپی متن سفارش برای اشتراک‌گذاری"
-                >
-                  <i class="bi" :class="notesCopied ? 'bi-check2' : 'bi-copy'"></i>
-                  <span x-text="notesCopied ? 'کپی شد!' : 'کپی متن'"></span>
-                </button>
-                <button
-                  type="button"
-                  class="menu-tip-btn menu-tip-btn--sm"
-                  x-show="hasTip('menu.notes.copy')"
-                  :class="{ 'is-open': isTipOpen('menu.notes.copy') }"
-                  aria-label="راهنمای کپی متن یادداشت"
-                  @click.stop="toggleTip('menu.notes.copy', $event)"
-                  @mouseenter="hoverTip('menu.notes.copy', $event)"
-                  @mouseleave="leaveTip()"
-                  @focus="hoverTip('menu.notes.copy', $event)"
-                  @blur="leaveTip()"
-                >؟</button>
-              </div>
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm rounded-pill"
+                @click="copyNotesToClipboard()"
+                title="کپی متن سفارش"
+              >
+                <i class="bi" :class="notesCopied ? 'bi-check2' : 'bi-copy'"></i>
+                <span x-text="notesCopied ? 'کپی شد' : 'کپی'"></span>
+              </button>
               <button
                 type="button"
                 class="btn btn-outline-danger btn-sm rounded-pill"
                 x-show="!notesClearConfirm"
                 @click="promptClearNotes()"
                 title="پاک کردن یادداشت"
+                aria-label="پاک کردن یادداشت"
               >
                 <i class="bi bi-trash3"></i>
               </button>
             </div>
           </div>
 
-          <div class="notes-drawer-actions-row">
+          <div class="notes-drawer-actions-row" x-show="!salesClosed">
             <button
               type="button"
-              class="btn btn-note-primary rounded-pill flex-grow-1"
-              @click="setNotesViewMode(notesViewMode === 'counter' ? 'list' : 'counter')"
+              class="btn btn-dark rounded-pill flex-grow-1"
+              @click="moveNotesToCart()"
             >
-              <i class="bi" :class="notesViewMode === 'counter' ? 'bi-pencil' : 'bi-person-workspace'"></i>
-              <span x-text="notesViewMode === 'counter' ? 'بازگشت به ویرایش لیست' : 'نمایش درشت برای صندوق'"></span>
+              <i class="bi bi-bag-check"></i>
+              <span>تبدیل به سفارش آنلاین</span>
             </button>
-            <div class="d-inline-flex align-items-center gap-1" x-show="!salesClosed">
-              <button
-                type="button"
-                class="btn btn-dark rounded-pill"
-                @click="moveNotesToCart()"
-              >
-                <i class="bi bi-bag-check"></i>
-                <span>انتقال به سبد آنلاین</span>
-              </button>
-              <button
-                type="button"
-                class="menu-tip-btn menu-tip-btn--sm"
-                x-show="hasTip('menu.notes.move_to_cart')"
-                :class="{ 'is-open': isTipOpen('menu.notes.move_to_cart') }"
-                aria-label="راهنمای انتقال یادداشت به سبد آنلاین"
-                @click.stop="toggleTip('menu.notes.move_to_cart', $event)"
-                @mouseenter="hoverTip('menu.notes.move_to_cart', $event)"
-                @mouseleave="leaveTip()"
-                @focus="hoverTip('menu.notes.move_to_cart', $event)"
-                @blur="leaveTip()"
-              >؟</button>
-            </div>
           </div>
         </div>
       </aside>

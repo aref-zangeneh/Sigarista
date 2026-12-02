@@ -1059,6 +1059,19 @@ export function MenuItemsPage() {
                   />
                   <span>قابل سفارش باشد</span>
                 </label>
+                <label className="mi-toggle-chip" title="در صورت برداشتن این تیک، آیتم از منوی دیجیتال مشتری محو می‌شود ولی در صندوق فروش (POS) همچنان موجود و قابل فروش است.">
+                  <input
+                    type="checkbox"
+                    checked={menuItemForm.showInPublicMenu !== false}
+                    onChange={(event) =>
+                      setMenuItemForm((currentForm) => ({
+                        ...currentForm,
+                        showInPublicMenu: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>نمایش در منوی مشتری (خاموش = فقط در POS)</span>
+                </label>
               </div>
             </CollapsibleFormSection>
 

@@ -43,7 +43,8 @@ public record UpsertMenuItemCommand(
     bool TrackInventory = false,
     decimal? StockQuantity = null,
     decimal? MinStockAlert = null,
-    string? PriceChangeNote = null) : IRequest<Guid>;
+    string? PriceChangeNote = null,
+    bool ShowInPublicMenu = true) : IRequest<Guid>;
 
 public class UpsertMenuItemCommandValidator : AbstractValidator<UpsertMenuItemCommand>
 {
@@ -177,6 +178,7 @@ public class UpsertMenuItemCommandHandler : IRequestHandler<UpsertMenuItemComman
                 request.Price);
 
             existingItem.SetPurchasePrice(request.PurchasePrice);
+            existingItem.SetShowInPublicMenu(request.ShowInPublicMenu);
 
             await SyncInventoryStockAsync(
                 existingItem.Id,
@@ -239,6 +241,7 @@ public class UpsertMenuItemCommandHandler : IRequestHandler<UpsertMenuItemComman
                 request.Price);
 
             menuItem.SetPurchasePrice(request.PurchasePrice);
+            menuItem.SetShowInPublicMenu(request.ShowInPublicMenu);
 
             _dbContext.MenuItems.Add(menuItem);
 

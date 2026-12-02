@@ -1579,11 +1579,13 @@
     >
       <div
         class="add-cart-modal"
+        :class="{ 'add-cart-modal--note': addToCartModal?.mode === 'note' }"
         x-show="addToCartModal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-cart-title"
       >
+        <div class="sheet-grabber" aria-hidden="true"></div>
         <div class="add-cart-modal-head">
           <div>
             <div class="d-inline-flex align-items-center gap-1" x-show="addToCartModal?.mode === 'note'" x-cloak>
@@ -2181,31 +2183,27 @@
         aria-modal="true"
         aria-labelledby="notes-drawer-title"
       >
+        <div class="sheet-grabber" aria-hidden="true"></div>
         <div class="notes-drawer-head">
-          <div>
-            <div class="d-flex align-items-center gap-2">
-              <h3 id="notes-drawer-title" class="h5 mb-1">یادداشت سفارش حضوری</h3>
-              <span class="notes-head-badge" x-show="notesCount > 0" x-text="toPersianNumber(notesCount) + ' مورد'"></span>
-              <button
-                type="button"
-                class="menu-tip-btn menu-tip-btn--sm"
-                x-show="hasTip('menu.notes.drawer')"
-                :class="{ 'is-open': isTipOpen('menu.notes.drawer') }"
-                aria-label="راهنمای یادداشت سفارش حضوری"
-                @click.stop="toggleTip('menu.notes.drawer', $event)"
-                @mouseenter="hoverTip('menu.notes.drawer', $event)"
-                @mouseleave="leaveTip()"
-                @focus="hoverTip('menu.notes.drawer', $event)"
-                @blur="leaveTip()"
-              >؟</button>
-            </div>
-            <p class="mb-0 text-secondary small">
-              سفارش خود و همراهانتان را این‌جا جمع کنید و در صندوق از روی صفحه بخوانید یا نشان دهید.
-            </p>
+          <div class="notes-drawer-head-main">
+            <h3 id="notes-drawer-title" class="notes-drawer-title">یادداشت سفارش</h3>
+            <span class="notes-head-badge" x-show="notesCount > 0" x-text="toPersianNumber(notesCount) + ' مورد'"></span>
+            <button
+              type="button"
+              class="menu-tip-btn menu-tip-btn--sm"
+              x-show="hasTip('menu.notes.drawer')"
+              :class="{ 'is-open': isTipOpen('menu.notes.drawer') }"
+              aria-label="راهنمای یادداشت سفارش حضوری"
+              @click.stop="toggleTip('menu.notes.drawer', $event)"
+              @mouseenter="hoverTip('menu.notes.drawer', $event)"
+              @mouseleave="leaveTip()"
+              @focus="hoverTip('menu.notes.drawer', $event)"
+              @blur="leaveTip()"
+            >؟</button>
           </div>
           <button
             type="button"
-            class="btn btn-light btn-sm rounded-circle"
+            class="notes-close-btn"
             x-ref="notesClose"
             aria-label="بستن یادداشت سفارش"
             @click="closeNotesDrawer()"

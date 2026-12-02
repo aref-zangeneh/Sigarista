@@ -7,31 +7,41 @@
 }
 
 :root {
-  --bg: #f8f5f0;
-  --surface: #ffffff;
-  --surface-soft: #f3eee6;
-  --text: #1c1714;
-  --muted: #6e635b;
-  --line: #e9e2d8;
-  --line-strong: #d8cdc0;
-  --primary: #241b15;
-  --on-primary: #ffffff;
-  --accent: #a66c2e;
-  --accent-strong: #87541f;
-  --on-accent: #ffffff;
-  --accent-soft: rgba(166, 108, 46, 0.11);
-  --accent-border: rgba(166, 108, 46, 0.28);
-  --danger-soft: rgba(192, 57, 43, 0.09);
-  --shadow-sm: 0 2px 8px rgba(36, 27, 21, 0.04);
-  --shadow: 0 8px 28px rgba(36, 27, 21, 0.07);
-  --shadow-hover: 0 14px 34px rgba(36, 27, 21, 0.11);
+  /* ── Sugarista Signature Café Palette ── */
+  --brand-magenta: #AA3171;
+  --brand-ivory: #FEFDF1;
+  --brand-gold: #E5AA2F;
+  --brand-navy: #0C344F;
+
+  /* Light Mode (Day): Warm Ivory + Deep Navy + Berry Magenta + Café Gold */
+  --bg: #FEFDF1;
+  --surface: #FFFFFF;
+  --surface-soft: #F7F3E3;
+  --text: #0C344F;
+  --muted: #4E677A;
+  --line: rgba(12, 52, 79, 0.11);
+  --line-strong: rgba(12, 52, 79, 0.22);
+  --primary: #0C344F;
+  --on-primary: #FEFDF1;
+  --accent: #AA3171;
+  --accent-strong: #8B235A;
+  --on-accent: #FEFDF1;
+  --accent-soft: rgba(170, 49, 113, 0.10);
+  --accent-border: rgba(170, 49, 113, 0.28);
+  --gold: #E5AA2F;
+  --gold-soft: rgba(229, 170, 47, 0.16);
+  --gold-border: rgba(229, 170, 47, 0.42);
+  --danger-soft: rgba(170, 49, 113, 0.12);
+  --shadow-sm: 0 2px 10px rgba(12, 52, 79, 0.06);
+  --shadow: 0 10px 28px rgba(12, 52, 79, 0.09);
+  --shadow-hover: 0 16px 36px rgba(12, 52, 79, 0.14);
   --radius-xl: 24px;
   --radius-lg: 18px;
   --radius-md: 14px;
   --radius-sm: 10px;
   --sticky-nav-height: 7.75rem;
-  --sticky-shell-bg: rgba(248, 245, 240, 0.88);
-  --bar-bg: rgba(255, 255, 255, 0.94);
+  --sticky-shell-bg: rgba(254, 253, 241, 0.90);
+  --bar-bg: rgba(254, 253, 241, 0.96);
   --mobile-bar-h: 60px;
   --floating-bar-h: 56px;
 }
@@ -78,10 +88,21 @@ a {
 .menu-page-header {
   position: relative;
   background:
-    radial-gradient(ellipse 80% 70% at 85% -20%, var(--accent-soft), transparent 70%),
+    radial-gradient(ellipse 68% 72% at 88% -18%, var(--accent-soft), transparent 70%),
+    radial-gradient(ellipse 56% 64% at 10% -15%, var(--gold-soft), transparent 68%),
     var(--surface);
   border-bottom: 1px solid var(--line);
-  padding: 1.15rem 0 1.05rem;
+  padding: 1.2rem 0 1.05rem;
+}
+
+.menu-page-header::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, var(--brand-navy) 0%, var(--brand-magenta) 52%, var(--brand-gold) 100%);
+  pointer-events: none;
 }
 
 .menu-page-header-inner {
@@ -3592,26 +3613,30 @@ textarea:focus-visible,
    ============================================================ */
 
 :root[data-theme="dark"] {
-  --bg: #12100e;
-  --surface: #1c1916;
-  --surface-soft: #25211d;
-  --text: #f5efe8;
-  --muted: #a89d93;
-  --line: #2e2924;
-  --line-strong: #423b34;
-  --primary: #f0e6d8;
-  --on-primary: #1a1410;
-  --accent: #dfa962;
-  --accent-strong: #ebb976;
-  --on-accent: #1a1410;
-  --accent-soft: rgba(223, 169, 98, 0.14);
-  --accent-border: rgba(223, 169, 98, 0.32);
-  --danger-soft: rgba(248, 113, 113, 0.14);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.42);
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-  --shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.62);
-  --sticky-shell-bg: rgba(18, 16, 14, 0.88);
-  --bar-bg: rgba(28, 25, 22, 0.96);
+  /* Night Mode (Dark): Midnight Navy (#0C344F) + Warm Ivory (#FEFDF1) + Café Gold (#E5AA2F) + Berry Magenta (#AA3171) */
+  --bg: #082235;
+  --surface: #0C344F;
+  --surface-soft: #134161;
+  --text: #FEFDF1;
+  --muted: #B6C7D4;
+  --line: rgba(254, 253, 241, 0.13);
+  --line-strong: rgba(254, 253, 241, 0.24);
+  --primary: #AA3171;
+  --on-primary: #FEFDF1;
+  --accent: #E5AA2F;
+  --accent-strong: #F2BE4E;
+  --on-accent: #0C344F;
+  --accent-soft: rgba(229, 170, 47, 0.16);
+  --accent-border: rgba(229, 170, 47, 0.38);
+  --gold: #E5AA2F;
+  --gold-soft: rgba(229, 170, 47, 0.18);
+  --gold-border: rgba(229, 170, 47, 0.42);
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --shadow-sm: 0 2px 10px rgba(3, 15, 24, 0.45);
+  --shadow: 0 12px 30px rgba(3, 15, 24, 0.56);
+  --shadow-hover: 0 18px 40px rgba(3, 15, 24, 0.68);
+  --sticky-shell-bg: rgba(8, 34, 53, 0.90);
+  --bar-bg: rgba(12, 52, 79, 0.96);
 }
 
 :root[data-theme="dark"] .btn-dark {
@@ -3725,18 +3750,57 @@ body,
 }
 
 :root[data-theme="dark"] .sales-notice {
-  background: #241f0d;
-  border-color: #57491a;
-  color: #fbbf24;
+  background: rgba(229, 170, 47, 0.14);
+  border-color: rgba(229, 170, 47, 0.42);
+  color: #F2BE4E;
 }
 
 :root[data-theme="dark"] .product-foot {
-  background: rgba(255, 255, 255, 0.015);
+  background: rgba(254, 253, 241, 0.025);
 }
 
 :root[data-theme="dark"] .product-add-btn:focus-visible {
   background: var(--accent);
-  color: #1a1410;
+  color: var(--on-accent);
+}
+
+/* Signature Brand Polish (Day & Night) */
+.category-tab.active {
+  box-shadow: 0 4px 14px rgba(12, 52, 79, 0.22);
+}
+
+:root[data-theme="dark"] .category-tab.active {
+  box-shadow: 0 4px 16px rgba(170, 49, 113, 0.42);
+}
+
+.product-card:hover {
+  border-color: var(--gold-border);
+}
+
+:root[data-theme="dark"] .product-card:hover {
+  border-color: var(--accent-border);
+}
+
+.featured-card {
+  border-color: var(--gold-border);
+}
+
+:root[data-theme="dark"] .featured-card {
+  border-color: var(--accent-border);
+}
+
+.cart-bar {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid rgba(229, 170, 47, 0.35);
+  box-shadow: 0 12px 28px rgba(12, 52, 79, 0.28);
+}
+
+:root[data-theme="dark"] .cart-bar {
+  background: linear-gradient(135deg, #AA3171 0%, #8B235A 100%);
+  color: var(--brand-ivory);
+  border-color: rgba(229, 170, 47, 0.45);
+  box-shadow: 0 12px 30px rgba(3, 15, 24, 0.55);
 }
 
 :root[data-theme="dark"] .size-option.active {

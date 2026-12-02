@@ -569,6 +569,10 @@ document.addEventListener("alpine:init", () => {
         root.dataset.bsTheme = next;
         root.style.colorScheme = next;
       }
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute("content", next === "dark" ? "#0C344F" : "#FEFDF1");
+      }
       this.themeIsDark = next === "dark";
       this.$nextTick?.();
     },

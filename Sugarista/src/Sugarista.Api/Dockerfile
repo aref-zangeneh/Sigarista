@@ -14,13 +14,11 @@ COPY src/Sugarista.Api/Sugarista.Api.csproj src/Sugarista.Api/
 # api.nuget.org (Akamai) times out from restricted networks.
 ARG NUGET_SOURCE=https://api.nuget.org/v3/index.json
 ARG NUGET_FALLBACK_SOURCE=https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json
-RUN --mount=type=cache,id=sugarista-nuget,target=/root/.nuget/packages \
-    dotnet restore "src/Sugarista.Api/Sugarista.Api.csproj" --source "$NUGET_SOURCE" --disable-parallel \
+RUN dotnet restore "src/Sugarista.Api/Sugarista.Api.csproj" --source "$NUGET_SOURCE" --disable-parallel \
     || dotnet restore "src/Sugarista.Api/Sugarista.Api.csproj" --source "$NUGET_FALLBACK_SOURCE" --disable-parallel
 
 COPY . .
-RUN --mount=type=cache,id=sugarista-nuget,target=/root/.nuget/packages \
-    dotnet publish "src/Sugarista.Api/Sugarista.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
+RUN dotnet publish "src/Sugarista.Api/Sugarista.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

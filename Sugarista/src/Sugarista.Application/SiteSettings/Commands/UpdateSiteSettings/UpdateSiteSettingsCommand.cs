@@ -182,7 +182,7 @@ public class UpdateSiteSettingsCommandValidator : AbstractValidator<UpdateSiteSe
     {
         RuleFor(command => command.CafeName).NotEmpty().MaximumLength(150);
         RuleFor(command => command.BrowserTitle).NotEmpty().MaximumLength(200);
-        RuleFor(command => command.MetaDescription).NotEmpty().MaximumLength(500);
+        RuleFor(command => command.MetaDescription).MaximumLength(500);
         RuleFor(command => command.ContactPhone).MaximumLength(50);
         RuleFor(command => command.Address).MaximumLength(500);
         RuleFor(command => command.InstagramUrl).MaximumLength(300);

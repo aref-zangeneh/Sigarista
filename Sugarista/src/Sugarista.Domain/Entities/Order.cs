@@ -187,6 +187,11 @@ public class Order : BaseAuditableEntity
     /// <summary>Human-readable name of the admin user who applied the POS manual discount.</summary>
     public string? ManualDiscountAppliedBy { get; private set; }
 
+    /// <summary>UTC timestamp when the automatic post-order cashback reminder SMS was dispatched for this order.</summary>
+    public DateTimeOffset? CashbackSmsSentAt { get; private set; }
+
+    public void MarkCashbackSmsSent() => CashbackSmsSentAt = DateTimeOffset.UtcNow;
+
     public void AddLine(OrderLine line) => Lines.Add(line);
 
     public void AddPayment(OrderPayment payment) => Payments.Add(payment);

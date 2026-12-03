@@ -188,6 +188,15 @@ public class AdminWalletsController : ApiControllerBase
         return Ok(await Mediator.Send(command, cancellationToken));
     }
 
+    [HttpPost("dispatch-cashback-sms")]
+    [RequirePermission(AdminPermissions.Wallets.Update)]
+    public async Task<ActionResult<Sugarista.Application.Wallets.Services.PostOrderCashbackSmsDispatchResultDto>> DispatchCashbackSmsNow(
+        [FromServices] Sugarista.Application.Wallets.Services.PostOrderCashbackSmsDispatcher dispatcher,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await dispatcher.DispatchDueCashbackSmsAsync(ignoreQuietHours: true, cancellationToken));
+    }
+
     [HttpGet("packages")]
     [RequirePermission(AdminPermissions.Wallets.View)]
     public async Task<ActionResult<IReadOnlyCollection<AdminWalletPackageDto>>> GetPackages(

@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddScoped<MaintenanceReminderDispatcher>();
         services.AddScoped<CustomerWinBackDispatcher>();
+        services.AddScoped<Sugarista.Application.Wallets.Services.PostOrderCashbackSmsDispatcher>();
         services.AddScoped<AbandonedCartReminderDispatcher>();
         services.AddScoped<IAffiliateTierEngine, AffiliateTierEngine>();
         services.AddScoped<IAffiliateTrackingService, AffiliateTrackingService>();
@@ -107,6 +108,7 @@ public static class DependencyInjection
         });
         services.AddHostedService<MaintenanceReminderTickerService>();
         services.AddHostedService<CustomerWinBackTickerService>();
+        services.AddHostedService<PostOrderCashbackSmsTickerService>();
         services.AddHostedService<AffiliateTierEvaluationTickerService>();
         services.AddHostedService<AbandonedCartTickerService>();
         services.AddHostedService<ReportScheduleRunnerService>();

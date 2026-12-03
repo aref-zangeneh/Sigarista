@@ -198,6 +198,67 @@ public class AdminRecipesController : ApiControllerBase
             Ingredients: ingredients));
     }
 
+    [HttpGet("{menuItemId:guid}/card")]
+    [RequireAnyPermission(
+        AdminPermissions.Recipes.View,
+        AdminPermissions.Orders.View,
+        AdminPermissions.Pos.View)]
+    public async Task<ActionResult<RecipeCardItemDto>> GetCardByMenuItem(
+        Guid menuItemId,
+        CancellationToken cancellationToken)
+    {
+        var menuItem = await _dbContext.MenuItems
+            .AsNoTracking()
+            .Include(m => m.Category)
+            .FirstOrDefaultAsync(m => m.Id == menuItemId, cancellationToken);
+
+        if (menuItem is null)
+        {
+            return NotFound("آیتم منو یافت نشد.");
+        }
+
+        var card = await _dbContext.MenuItemRecipeCards
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.MenuItemId == menuItemId, cancellationToken);
+
+        var ingredients = await _dbContext.RecipeItems
+            .AsNoTracking()
+            .Where(r => r.MenuItemId == menuItemId)
+            .OrderBy(r => r.Ingredient.PersianName)
+            .Select(r => new RecipeCardIngredientDto(
+                r.Id,
+                r.IngredientId,
+                r.Ingredient.PersianName,
+                r.Ingredient.Unit,
+                r.Quantity,
+                r.ShowToCustomer))
+            .ToListAsync(cancellationToken);
+
+        var bullets = card?.GetBulletPoints() ?? [];
+        var effectiveImage = !string.IsNullOrWhiteSpace(card?.CardImageUrl)
+            ? card!.CardImageUrl
+            : menuItem.ImageUrl;
+
+        return Ok(new RecipeCardItemDto(
+            MenuItemId: menuItem.Id,
+            PersianName: menuItem.PersianName,
+            EnglishName: menuItem.EnglishName,
+            CategoryId: menuItem.CategoryId,
+            CategoryName: menuItem.Category?.Name ?? string.Empty,
+            IsActive: menuItem.IsActive,
+            ProductImageUrl: menuItem.ImageUrl,
+            CardImageUrl: card?.CardImageUrl,
+            EffectiveImageUrl: effectiveImage,
+            RecipeDescription: menuItem.RecipeDescription,
+            BulletPoints: bullets,
+            ServingTemp: card?.ServingTemp,
+            GlasswareOrPlate: card?.GlasswareOrPlate,
+            PrepSeconds: card?.PrepSeconds,
+            BaristaTip: card?.BaristaTip,
+            HasCustomCard: card is not null,
+            Ingredients: ingredients));
+    }
+
     [HttpGet("{menuItemId:guid}")]
     [RequirePermission(AdminPermissions.Recipes.View)]
     public async Task<ActionResult<MenuItemRecipeDto>> GetByMenuItem(Guid menuItemId, CancellationToken cancellationToken)

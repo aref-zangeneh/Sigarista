@@ -5553,6 +5553,9 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<string>("CancelReason")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("CashbackSmsSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -7292,6 +7295,19 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<decimal>("WalletCashbackPercent")
                         .HasColumnType("numeric");
+
+                    b.Property<int>("WalletCashbackSmsDelayHours")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("WalletCashbackSmsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("WalletCashbackSmsMinOrderAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("WalletCashbackSmsTemplate")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<bool>("WalletEnabled")
                         .HasColumnType("boolean");

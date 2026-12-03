@@ -324,6 +324,24 @@ public class SiteSettings : BaseAuditableEntity
     public string PickupRefundPolicyNote { get; set; } =
         "در صورت لغو سفارش پرداختشده تا مهلت مجاز، مبلغ طبق سیاست کافه به کیف پول شما برگشت داده میشود.";
 
+    /// <summary>
+    /// Automatic post-order cashback reminder SMS: when enabled, sends an SMS
+    /// N hours after a qualifying paid order informing the customer of the cashback credited.
+    /// </summary>
+    public bool WalletCashbackSmsEnabled { get; set; } = false;
+
+    /// <summary>Hours to wait after a paid order before sending the cashback notification SMS (1..720).</summary>
+    public int WalletCashbackSmsDelayHours { get; set; } = 24;
+
+    /// <summary>Minimum order total (Toman) required to trigger the post-order cashback SMS (0 = any qualifying cashback order).</summary>
+    public decimal WalletCashbackSmsMinOrderAmount { get; set; } = 0m;
+
+    /// <summary>
+    /// Editable Persian SMS template supporting {name}, {cashback}, {balance}, {orderTotal}, {code}.
+    /// </summary>
+    public string WalletCashbackSmsTemplate { get; set; } =
+        "سلام {name} عزیز، از خریدتان در کافه شوگاریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.";
+
     /// <summary>Master switch for the custom drink builder in the digital menu.</summary>
     public bool CustomDrinkBuilderEnabled { get; set; } = true;
 

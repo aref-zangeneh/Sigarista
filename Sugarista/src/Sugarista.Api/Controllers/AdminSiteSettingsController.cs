@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -45,6 +47,238 @@ public class AdminSiteSettingsController : ApiControllerBase
     {
         return Ok(await Mediator.Send(command, cancellationToken));
     }
+
+    private static readonly Dictionary<string, PropertyInfo> PatchableSiteSettingProperties =
+        typeof(Sugarista.Domain.Entities.SiteSettings)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(p => p.CanWrite && p.SetMethod?.IsPublic == true)
+            .ToDictionary(p => p.Name, p => p, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Updates only the subset of SiteSettings fields submitted by a single settings section,
+    /// avoiding full-form payload transfer and preventing unrelated section validation errors.
+    /// </summary>
+    [HttpPatch("section")]
+    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    public async Task<ActionResult<PatchSiteSettingsSectionResultDto>> PatchSection(
+        [FromBody] Dictionary<string, JsonElement> fields,
+        CancellationToken cancellationToken)
+    {
+        if (fields is null || fields.Count == 0)
+        {
+            return BadRequest(new { message = "هیچ فیلدی برای ذخیره ارسال نشده است." });
+        }
+
+        var settings = await _dbContext.SiteSettings
+            .OrderBy(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (settings is null)
+        {
+            settings = new Sugarista.Domain.Entities.SiteSettings();
+            _dbContext.SiteSettings.Add(settings);
+        }
+
+        var updatedCount = 0;
+
+        foreach (var (rawKey, element) in fields)
+        {
+            if (!PatchableSiteSettingProperties.TryGetValue(rawKey, out var prop))
+            {
+                continue;
+            }
+
+            if (!TryConvertPatchValue(prop.PropertyType, element, out var convertedValue, out var errorMessage))
+            {
+                return BadRequest(new { message = $"مقدار نامعتبر برای فیلد «{rawKey}»: {errorMessage}" });
+            }
+
+            var validationError = ValidatePatchedSettingField(prop.Name, convertedValue);
+            if (validationError is not null)
+            {
+                return BadRequest(new { message = validationError });
+            }
+
+            prop.SetValue(settings, convertedValue);
+            updatedCount++;
+        }
+
+        if (updatedCount > 0)
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return Ok(new PatchSiteSettingsSectionResultDto(settings.Id, updatedCount));
+    }
+
+    private static bool TryConvertPatchValue(
+        Type targetType,
+        JsonElement element,
+        out object? result,
+        out string error)
+    {
+        error = string.Empty;
+        result = null;
+
+        var underlying = Nullable.GetUnderlyingType(targetType);
+        var isNullable = underlying is not null || !targetType.IsValueType;
+        var coreType = underlying ?? targetType;
+
+        if (element.ValueKind == JsonValueKind.Null || element.ValueKind == JsonValueKind.Undefined)
+        {
+            if (coreType == typeof(string))
+            {
+                result = underlying is null ? string.Empty : null;
+                return true;
+            }
+
+            if (isNullable)
+            {
+                result = null;
+                return true;
+            }
+
+            error = "مقدار نمی‌تواند خالی باشد.";
+            return false;
+        }
+
+        try
+        {
+            if (coreType == typeof(string))
+            {
+                var str = element.ValueKind == JsonValueKind.String
+                    ? element.GetString()
+                    : element.ToString();
+                result = str?.Trim() ?? string.Empty;
+                return true;
+            }
+
+            if (coreType == typeof(bool))
+            {
+                if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    result = element.GetBoolean();
+                    return true;
+                }
+
+                if (element.ValueKind == JsonValueKind.String && bool.TryParse(element.GetString(), out var parsedBool))
+                {
+                    result = parsedBool;
+                    return true;
+                }
+
+                error = "مقدار بولی نامعتبر است.";
+                return false;
+            }
+
+            if (coreType == typeof(int))
+            {
+                if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var intVal))
+                {
+                    result = intVal;
+                    return true;
+                }
+
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    var s = element.GetString()?.Trim();
+                    if (string.IsNullOrEmpty(s))
+                    {
+                        result = underlying is not null ? null : 0;
+                        return true;
+                    }
+
+                    if (int.TryParse(s, out var parsedInt))
+                    {
+                        result = parsedInt;
+                        return true;
+                    }
+                }
+
+                error = "عدد صحیح نامعتبر است.";
+                return false;
+            }
+
+            if (coreType == typeof(decimal))
+            {
+                if (element.ValueKind == JsonValueKind.Number && element.TryGetDecimal(out var decVal))
+                {
+                    result = decVal;
+                    return true;
+                }
+
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    var s = element.GetString()?.Trim();
+                    if (string.IsNullOrEmpty(s))
+                    {
+                        result = underlying is not null ? null : 0m;
+                        return true;
+                    }
+
+                    if (decimal.TryParse(s, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedDec))
+                    {
+                        result = parsedDec;
+                        return true;
+                    }
+                }
+
+                error = "عدد نامعتبر است.";
+                return false;
+            }
+
+            if (coreType == typeof(DateTimeOffset))
+            {
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    var s = element.GetString()?.Trim();
+                    if (string.IsNullOrEmpty(s))
+                    {
+                        result = underlying is not null ? null : default(DateTimeOffset);
+                        return true;
+                    }
+
+                    if (DateTimeOffset.TryParse(s, out var dto))
+                    {
+                        result = dto.ToUniversalTime();
+                        return true;
+                    }
+                }
+
+                error = "تاریخ نامعتبر است.";
+                return false;
+            }
+
+            result = JsonSerializer.Deserialize(element.GetRawText(), targetType);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private static string? ValidatePatchedSettingField(string propName, object? value) => propName switch
+    {
+        nameof(Sugarista.Domain.Entities.SiteSettings.CafeName) when string.IsNullOrWhiteSpace(value as string)
+            => "نام کافه نمی‌تواند خالی باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.LightThemeStartHour) when value is int h && (h < 0 || h > 23)
+            => "ساعت شروع تم روز باید بین ۰ تا ۲۳ باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.DarkThemeStartHour) when value is int h && (h < 0 || h > 23)
+            => "ساعت شروع تم شب باید بین ۰ تا ۲۳ باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.WalletCashbackPercent) when value is decimal p && (p < 0m || p > 100m)
+            => "درصد کش‌بک باید بین ۰ تا ۱۰۰ باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.WalletPaymentMaxPercent) when value is int p && (p < 1 || p > 100)
+            => "سقف پرداخت از کیف پول باید بین ۱ تا ۱۰۰ درصد باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.BirthdayDiscountPercent) when value is decimal p && (p < 0m || p > 100m)
+            => "درصد تخفیف تولد باید بین ۰ تا ۱۰۰ باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.StampCardRewardPercent) when value is decimal p && (p < 0m || p > 100m)
+            => "درصد پاداش کارت وفاداری باید بین ۰ تا ۱۰۰ باشد.",
+        nameof(Sugarista.Domain.Entities.SiteSettings.CustomerSessionDurationDays) when value is int d && (d < 1 || d > 365)
+            => "مدت ماندگاری ورود مشتری باید بین ۱ تا ۳۶۵ روز باشد.",
+        _ => null,
+    };
 
     [HttpPatch("order-alert-sound")]
     [RequireAnyPermission(AdminPermissions.SiteSettings.Update, AdminPermissions.Orders.Update)]
@@ -152,3 +386,5 @@ public record UpdateSeasonalThemeRequest(
     DateTimeOffset? SeasonalThemeEndsAt = null,
     string? SeasonalThemeBannerText = null,
     bool SeasonalThemeParticlesEnabled = true);
+
+public record PatchSiteSettingsSectionResultDto(Guid Id, int UpdatedFields);

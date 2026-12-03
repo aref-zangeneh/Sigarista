@@ -5,6 +5,7 @@ import { toPersianNumber, formatDateTime } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { useAdmin } from '../context/AdminContext'
 import { useEscapeKey } from '../hooks/useEscapeKey'
+import { RecipeQuickBadge, RecipeQuickModal } from './RecipeQuickModal.jsx'
 import './OrderEditorModal.css'
 
 function orderKindLabel(kind) {
@@ -76,15 +77,17 @@ export function OrderEditorModal() {
   const [settleReason, setSettleReason] = useState('')
   const [prepEtaMinutes, setPrepEtaMinutes] = useState('15')
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [recipePreviewLine, setRecipePreviewLine] = useState(null)
 
   useEffect(() => {
     setExclusionReason(selectedOrder?.excludedFromAccountingReason ?? '')
     setRestoreOnDelete(true)
     setSettleReason(selectedOrder?.complimentaryReason ?? '')
     setAdvancedOpen(false)
+    setRecipePreviewLine(null)
   }, [selectedOrder?.id, selectedOrder?.excludedFromAccountingReason, selectedOrder?.complimentaryReason])
 
-  useEscapeKey(Boolean(selectedOrder && orderEditForm), closeOrderEditor)
+  useEscapeKey(Boolean(selectedOrder && orderEditForm && !recipePreviewLine), closeOrderEditor)
 
   if (!selectedOrder || !orderEditForm) {
     return null
@@ -353,6 +356,19 @@ export function OrderEditorModal() {
                       <div className="oem-line-info">
                         <div className="oem-line-name-row">
                           <span className="oem-line-name">{line.persianName}</span>
+                          {line.menuItemId ? (
+                            <RecipeQuickBadge
+                              title={`مشاهده رسپی ${line.persianName}`}
+                              onClick={() =>
+                                setRecipePreviewLine({
+                                  menuItemId: line.menuItemId,
+                                  itemName: line.persianName,
+                                  sizeLabel: line.sizeLabel || '',
+                                  quantity: line.quantity || 1,
+                                })
+                              }
+                            />
+                          ) : null}
                           {line.sizeLabel ? <span className="oem-line-tag">{line.sizeLabel}</span> : null}
                           {line.payerLabel ? <span className="oem-line-tag">{line.payerLabel}</span> : null}
                         </div>
@@ -649,6 +665,16 @@ export function OrderEditorModal() {
           </footer>
         </form>
       </div>
+      {recipePreviewLine ? (
+        <RecipeQuickModal
+          menuItemId={recipePreviewLine.menuItemId}
+          itemName={recipePreviewLine.itemName}
+          sizeLabel={recipePreviewLine.sizeLabel}
+          orderQuantity={recipePreviewLine.quantity}
+          token={admin.session?.token}
+          onClose={() => setRecipePreviewLine(null)}
+        />
+      ) : null}
     </div>
   )
 }

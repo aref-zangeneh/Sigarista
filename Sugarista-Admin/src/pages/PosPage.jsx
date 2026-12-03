@@ -14,6 +14,7 @@ import {
 } from '../utils/posReceipt'
 import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
+import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
 import {
@@ -1146,6 +1147,7 @@ export function PosPage() {
   const [sidePanel, setSidePanel] = useState('cart')
   const [mobilePane, setMobilePane] = useState('catalog') // 'catalog' | 'order'
   const [productModal, setProductModal] = useState(null)
+  const [recipePreviewLine, setRecipePreviewLine] = useState(null)
   const [printModal, setPrintModal] = useState(null)
   const [splitPaymentModalOpen, setSplitPaymentModalOpen] = useState(false)
   const [splitPaymentInitialWallet, setSplitPaymentInitialWallet] = useState('')
@@ -2950,7 +2952,22 @@ export function PosPage() {
                               )}
                               <div className="pos-cart-line-info">
                                 <div className="pos-cart-line-title-row">
-                                  <h4>{line.name}</h4>
+                                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+                                    <h4>{line.name}</h4>
+                                    {line.menuItemId ? (
+                                      <RecipeQuickBadge
+                                        title={`مشاهده رسپی ${line.name}`}
+                                        onClick={() =>
+                                          setRecipePreviewLine({
+                                            menuItemId: line.menuItemId,
+                                            itemName: line.name,
+                                            sizeLabel: line.sizeLabel || '',
+                                            quantity: line.quantity || 1,
+                                          })
+                                        }
+                                      />
+                                    ) : null}
+                                  </div>
                                   <strong className="pos-cart-line-total">
                                     {formatPrice(line.unitPrice * line.quantity)} <small>ت</small>
                                   </strong>
@@ -4136,6 +4153,17 @@ export function PosPage() {
             setPrintModal(null)
             setMessage(`فیش مشتری و آشپزخانه سفارش #${code} (${printLabel}) با موفقیت چاپ شد.`)
           }}
+        />
+      ) : null}
+
+      {recipePreviewLine ? (
+        <RecipeQuickModal
+          menuItemId={recipePreviewLine.menuItemId}
+          itemName={recipePreviewLine.itemName}
+          sizeLabel={recipePreviewLine.sizeLabel}
+          orderQuantity={recipePreviewLine.quantity}
+          token={session.token}
+          onClose={() => setRecipePreviewLine(null)}
         />
       ) : null}
     </div>

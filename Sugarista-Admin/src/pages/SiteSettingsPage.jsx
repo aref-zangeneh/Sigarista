@@ -240,7 +240,168 @@ export function SiteSettingsPage() {
   const [tierError, setTierError] = useState('')
   const [tiersSaving, setTiersSaving] = useState(false)
 
-  const { session, apiRequest, getReadableError } = useAdmin()
+  const { session, apiRequest, getReadableError, setMessage, setError } = useAdmin()
+
+  // ── ذخیره مستقل هر بخش (فقط فیلدهای همان بخش ارسال می‌شود) ───────────
+  const [savingSectionId, setSavingSectionId] = useState('')
+  const [savedSectionId, setSavedSectionId] = useState('')
+  const [sectionErrorById, setSectionErrorById] = useState({})
+
+  const SECTION_FIELD_KEYS = {
+    'settings-blog-visibility': ['isBlogEnabled'],
+    'settings-sales': ['isOnlineOrderingAvailable', 'onlineSalesNotice'],
+    'settings-event-banner': [
+      'eventBannerEnabled',
+      'eventBannerImageUrl',
+      'eventBannerTitle',
+      'eventBannerLinkUrl',
+      'eventBannerStartsAt',
+      'eventBannerEndsAt',
+    ],
+    'settings-pickup': [
+      'pickupSchedulingEnabled',
+      'pickupSlotMinutes',
+      'pickupSlotCapacity',
+      'pickupCapacityMode',
+      'pickupMinLeadMinutes',
+      'pickupMaxDaysAhead',
+      'pickupCancelCutoffMinutes',
+      'pickupRefundMode',
+      'pickupMaxReschedules',
+      'pickupRefundPolicyNote',
+    ],
+    'settings-abandoned-cart': [
+      'abandonedCartReminderEnabled',
+      'abandonedCartHours',
+      'abandonedCartDiscountPercent',
+      'abandonedCartCodeValidityHours',
+      'abandonedCartSmsEnabled',
+      'abandonedCartSmsTemplate',
+      'abandonedCartEmailEnabled',
+      'abandonedCartEmailSubject',
+      'abandonedCartEmailTemplate',
+    ],
+    'settings-loyalty': [
+      'authPopupTitle',
+      'authPopupDescription',
+      'authPopupLoginButtonLabel',
+      'authPopupSkipButtonLabel',
+      'customerSessionDurationDays',
+      'loyaltyEnabled',
+      'loyaltyEarnTomanPerPoint',
+      'loyaltyRedeemTomanPerPoint',
+      'loyaltyPointsExpiryDays',
+      'stampCardEnabled',
+      'stampCardOrdersPerCard',
+      'stampCardRewardPercent',
+      'stampCardRewardValidityDays',
+      'membershipTiersEnabled',
+      'membershipWindowDays',
+      'membershipDowngradeEnabled',
+      'walletEnabled',
+      'walletCashbackPercent',
+      'walletCashbackMinOrderAmount',
+      'walletCashbackMaxPerOrderAmount',
+      'walletCashbackExpiryDays',
+      'walletPaymentMaxPercent',
+      'birthdayDiscountEnabled',
+      'birthdayDiscountMode',
+      'birthdayDiscountPercent',
+      'birthdayDiscountWindowDays',
+      'birthdayEditableByCustomer',
+      'birthdayGreetingMessage',
+      'personalCupDiscountEnabled',
+      'personalCupDiscountAmount',
+      'personalCupDeliveryNote',
+      'personalCupCategoryIds',
+      'subscriptionRenewalPolicy',
+      'subscriptionCancelRefundPolicy',
+      'discountAbuseProtectionEnabled',
+      'discountMaxFailedAttempts',
+      'discountLockoutMinutes',
+      'discountDailyCapPerCustomer',
+    ],
+    'settings-theme': [
+      'themeMode',
+      'timeZoneId',
+      'lightThemeStartHour',
+      'darkThemeStartHour',
+      'allowManualThemeOverride',
+    ],
+  }
+
+  const handleSaveSection = async (sectionId, fieldKeys, sectionTitle) => {
+    if (!session?.token || savingSectionId) return
+    const payload = {}
+    for (const key of fieldKeys) {
+      if (Object.prototype.hasOwnProperty.call(siteSettings, key)) {
+        payload[key] = siteSettings[key]
+      }
+    }
+
+    setSavingSectionId(sectionId)
+    setSavedSectionId('')
+    setSectionErrorById((prev) => ({ ...prev, [sectionId]: '' }))
+    setError('')
+
+    try {
+      await apiRequest('/admin/site-settings/section', {
+        method: 'PATCH',
+        token: session.token,
+        body: payload,
+      })
+      setSavedSectionId(sectionId)
+      setMessage(`تنظیمات بخش «${sectionTitle}» با موفقیت ذخیره شد.`)
+      window.setTimeout(() => {
+        setSavedSectionId((current) => (current === sectionId ? '' : current))
+      }, 3000)
+    } catch (requestError) {
+      const readable = getReadableError(requestError)
+      setSectionErrorById((prev) => ({ ...prev, [sectionId]: readable }))
+      setError(readable)
+    } finally {
+      setSavingSectionId('')
+    }
+  }
+
+  const renderSectionSaveBar = (sectionId, fieldKeys, sectionTitle) => {
+    const isThisSaving = savingSectionId === sectionId
+    const isThisSaved = savedSectionId === sectionId
+    const sectionErr = sectionErrorById[sectionId]
+    return (
+      <div
+        className="settings-section-save-bar"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+          flexWrap: 'wrap',
+          marginTop: '1rem',
+          paddingTop: '0.85rem',
+          borderTop: '1px dashed var(--border)',
+        }}
+      >
+        <div style={{ fontSize: '0.8rem' }}>
+          {sectionErr ? (
+            <span style={{ color: '#dc2626', fontWeight: 600 }}>{sectionErr}</span>
+          ) : isThisSaved ? (
+            <span style={{ color: '#059669', fontWeight: 700 }}>✓ تغییرات این بخش ذخیره شد.</span>
+          ) : (
+            <span style={{ color: 'var(--muted)' }}>فقط فیلدهای همین بخش به سرور ارسال و ذخیره می‌شود.</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="primary-button"
+          disabled={Boolean(savingSectionId) || saving}
+          onClick={() => handleSaveSection(sectionId, fieldKeys, sectionTitle)}
+        >
+          {isThisSaving ? 'در حال ذخیره...' : `ذخیره بخش ${sectionTitle}`}
+        </button>
+      </div>
+    )
+  }
 
   const loadTiers = async () => {
     if (!session?.token) return
@@ -434,6 +595,7 @@ export function SiteSettingsPage() {
               </span>
             </label>
           </div>
+          {renderSectionSaveBar('settings-blog-visibility', SECTION_FIELD_KEYS['settings-blog-visibility'], 'مجله و بلاگ')}
         </section>
 
         {/* ---------- صدای اعلان سفارش ---------- */}
@@ -633,6 +795,7 @@ export function SiteSettingsPage() {
               </label>
             )}
           </div>
+          {renderSectionSaveBar('settings-sales', SECTION_FIELD_KEYS['settings-sales'], 'فروش آنلاین')}
         </section>
 
         {/* ---------- بنر ایونت و مناسبت ---------- */}
@@ -760,6 +923,7 @@ export function SiteSettingsPage() {
               </div>
             )}
           </div>
+          {renderSectionSaveBar('settings-event-banner', SECTION_FIELD_KEYS['settings-event-banner'], 'بنر ایونت و مناسبت')}
         </section>
 
         {/* ---------- سفارش پیش از مراجعه ---------- */}
@@ -998,6 +1162,7 @@ export function SiteSettingsPage() {
               </small>
             </label>
           </div>
+          {renderSectionSaveBar('settings-pickup', SECTION_FIELD_KEYS['settings-pickup'], 'سفارش پیش از مراجعه')}
         </section>
 
         {/* ---------- سبد رهاشده ---------- */}
@@ -1189,6 +1354,7 @@ export function SiteSettingsPage() {
               </small>
             </label>
           </div>
+          {renderSectionSaveBar('settings-abandoned-cart', SECTION_FIELD_KEYS['settings-abandoned-cart'], 'سبد رهاشده')}
         </section>
 
         {/* ---------- باشگاه مشتریان ---------- */}
@@ -1937,6 +2103,7 @@ export function SiteSettingsPage() {
               </small>
             </label>
           </div>
+          {renderSectionSaveBar('settings-loyalty', SECTION_FIELD_KEYS['settings-loyalty'], 'باشگاه مشتریان')}
         </section>
 
         {/* ---------- تم و نمایش ---------- */}
@@ -2026,6 +2193,7 @@ export function SiteSettingsPage() {
               </span>
             </label>
           </div>
+          {renderSectionSaveBar('settings-theme', SECTION_FIELD_KEYS['settings-theme'], 'تم و نمایش')}
         </section>
 
         {/* ---------- بقیه بخش‌ها ---------- */}
@@ -2085,15 +2253,20 @@ export function SiteSettingsPage() {
                 )
               })}
             </div>
+            {renderSectionSaveBar(
+              `settings-${section.id}`,
+              section.fields.map(([fieldName]) => fieldName),
+              section.title,
+            )}
           </section>
         ))}
 
         <div className="settings-savebar">
           <p>
-            تغییرات پس از ذخیره، بلافاصله روی سایت مشتریان اعمال می‌شود.
+            می‌توانید هر بخش را جداگانه ذخیره کنید یا کل صفحه را یکجا ثبت کنید.
           </p>
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}
+          <button type="submit" disabled={saving || Boolean(savingSectionId)}>
+            {saving ? 'در حال ذخیره…' : 'ذخیره کل تنظیمات'}
           </button>
         </div>
       </form>

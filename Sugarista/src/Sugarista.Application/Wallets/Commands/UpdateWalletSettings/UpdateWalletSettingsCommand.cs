@@ -13,7 +13,11 @@ public record UpdateWalletSettingsCommand(
     decimal WalletCashbackMaxPerOrderAmount,
     int WalletCashbackExpiryDays,
     int WalletPaymentMaxPercent,
-    string PickupRefundMode) : IRequest<AdminWalletSettingsDto>;
+    string PickupRefundMode,
+    bool WalletCashbackSmsEnabled = false,
+    int WalletCashbackSmsDelayHours = 24,
+    decimal WalletCashbackSmsMinOrderAmount = 0m,
+    string? WalletCashbackSmsTemplate = null) : IRequest<AdminWalletSettingsDto>;
 
 public class UpdateWalletSettingsCommandValidator : AbstractValidator<UpdateWalletSettingsCommand>
 {
@@ -44,6 +48,18 @@ public class UpdateWalletSettingsCommandValidator : AbstractValidator<UpdateWall
         RuleFor(c => c.PickupRefundMode)
             .Must(mode => string.IsNullOrWhiteSpace(mode) || AllowedRefundModes.Contains(mode.Trim(), StringComparer.OrdinalIgnoreCase))
             .WithMessage("حالت بازگشت وجه باید Wallet یا Manual باشد.");
+
+        RuleFor(c => c.WalletCashbackSmsDelayHours)
+            .InclusiveBetween(1, 720)
+            .WithMessage("زمان ارسال پیامک پس از سفارش باید بین ۱ تا ۷۲۰ ساعت باشد.");
+
+        RuleFor(c => c.WalletCashbackSmsMinOrderAmount)
+            .GreaterThanOrEqualTo(0m)
+            .WithMessage("حداقل مبلغ سفارش برای ارسال پیامک کش‌بک نمی‌تواند منفی باشد.");
+
+        RuleFor(c => c.WalletCashbackSmsTemplate)
+            .MaximumLength(1000)
+            .WithMessage("متن پیامک کش‌بک نمی‌تواند بیشتر از ۱۰۰۰ کاراکتر باشد.");
     }
 }
 
@@ -75,6 +91,10 @@ public class UpdateWalletSettingsCommandHandler
             ? "Manual"
             : "Wallet";
 
+        var template = string.IsNullOrWhiteSpace(request.WalletCashbackSmsTemplate)
+            ? Sugarista.Application.Wallets.Services.PostOrderCashbackSmsDispatcher.DefaultTemplate
+            : request.WalletCashbackSmsTemplate.Trim();
+
         settings.WalletEnabled = request.WalletEnabled;
         settings.WalletCashbackPercent = request.WalletCashbackPercent;
         settings.WalletCashbackMinOrderAmount = request.WalletCashbackMinOrderAmount;
@@ -82,6 +102,10 @@ public class UpdateWalletSettingsCommandHandler
         settings.WalletCashbackExpiryDays = request.WalletCashbackExpiryDays;
         settings.WalletPaymentMaxPercent = request.WalletPaymentMaxPercent;
         settings.PickupRefundMode = normalizedRefundMode;
+        settings.WalletCashbackSmsEnabled = request.WalletCashbackSmsEnabled;
+        settings.WalletCashbackSmsDelayHours = request.WalletCashbackSmsDelayHours;
+        settings.WalletCashbackSmsMinOrderAmount = request.WalletCashbackSmsMinOrderAmount;
+        settings.WalletCashbackSmsTemplate = template;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -92,6 +116,10 @@ public class UpdateWalletSettingsCommandHandler
             settings.WalletCashbackMaxPerOrderAmount,
             settings.WalletCashbackExpiryDays,
             settings.WalletPaymentMaxPercent,
-            settings.PickupRefundMode);
+            settings.PickupRefundMode,
+            settings.WalletCashbackSmsEnabled,
+            settings.WalletCashbackSmsDelayHours,
+            settings.WalletCashbackSmsMinOrderAmount,
+            settings.WalletCashbackSmsTemplate);
     }
 }

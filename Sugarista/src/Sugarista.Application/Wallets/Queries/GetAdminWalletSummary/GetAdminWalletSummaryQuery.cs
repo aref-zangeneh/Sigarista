@@ -11,7 +11,11 @@ public record AdminWalletSettingsDto(
     decimal WalletCashbackMaxPerOrderAmount,
     int WalletCashbackExpiryDays,
     int WalletPaymentMaxPercent,
-    string PickupRefundMode);
+    string PickupRefundMode,
+    bool WalletCashbackSmsEnabled = false,
+    int WalletCashbackSmsDelayHours = 24,
+    decimal WalletCashbackSmsMinOrderAmount = 0m,
+    string WalletCashbackSmsTemplate = "");
 
 public record AdminWalletSummaryDto(
     decimal TotalBalance,
@@ -95,7 +99,13 @@ public class GetAdminWalletSummaryQueryHandler : IRequestHandler<GetAdminWalletS
             settings?.WalletCashbackMaxPerOrderAmount ?? 0m,
             settings?.WalletCashbackExpiryDays ?? 0,
             settings?.WalletPaymentMaxPercent ?? 100,
-            settings?.PickupRefundMode ?? "Wallet");
+            settings?.PickupRefundMode ?? "Wallet",
+            settings?.WalletCashbackSmsEnabled ?? false,
+            (settings?.WalletCashbackSmsDelayHours ?? 0) > 0 ? settings!.WalletCashbackSmsDelayHours : 24,
+            settings?.WalletCashbackSmsMinOrderAmount ?? 0m,
+            string.IsNullOrWhiteSpace(settings?.WalletCashbackSmsTemplate)
+                ? Sugarista.Application.Wallets.Services.PostOrderCashbackSmsDispatcher.DefaultTemplate
+                : settings.WalletCashbackSmsTemplate);
 
         return new AdminWalletSummaryDto(
             totalBalance,

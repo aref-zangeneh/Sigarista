@@ -94,6 +94,7 @@ export function WalletsPage() {
   // Settings tab
   const [settingsForm, setSettingsForm] = useState(null)
   const [settingsSaving, setSettingsSaving] = useState(false)
+  const [cashbackSmsDispatching, setCashbackSmsDispatching] = useState(false)
 
   // Adjust / Package Charge Modal
   const [adjustModal, setAdjustModal] = useState(null) // { customer, mode: 'charge' | 'debit' | 'package' }
@@ -126,6 +127,12 @@ export function WalletsPage() {
           walletCashbackExpiryDays: String(data.settings.walletCashbackExpiryDays ?? 0),
           walletPaymentMaxPercent: String(data.settings.walletPaymentMaxPercent ?? 100),
           pickupRefundMode: data.settings.pickupRefundMode || 'Wallet',
+          walletCashbackSmsEnabled: Boolean(data.settings.walletCashbackSmsEnabled),
+          walletCashbackSmsDelayHours: String(data.settings.walletCashbackSmsDelayHours || 24),
+          walletCashbackSmsMinOrderAmount: String(data.settings.walletCashbackSmsMinOrderAmount ?? 0),
+          walletCashbackSmsTemplate:
+            data.settings.walletCashbackSmsTemplate ||
+            'سلام {name} عزیز، از خریدتان در کافه شوگاریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.',
         })
       }
     } catch (err) {
@@ -424,25 +431,49 @@ export function WalletsPage() {
     setSettingsSaving(true)
     setError('')
     try {
+      const delayHours = Math.max(1, Math.min(720, Number(normalizeDigits(settingsForm.walletCashbackSmsDelayHours)) || 24))
+      const smsMinAmount = Math.max(0, Number(normalizeDigits(settingsForm.walletCashbackSmsMinOrderAmount).replace(/[,٬،\s]/g, '')) || 0)
       await apiRequest('/admin/wallets/settings', {
         method: 'PUT',
         token: session.token,
         body: {
           walletEnabled: Boolean(settingsForm.walletEnabled),
-          walletCashbackPercent: Number(settingsForm.walletCashbackPercent) || 0,
-          walletCashbackMinOrderAmount: Number(settingsForm.walletCashbackMinOrderAmount) || 0,
-          walletCashbackMaxPerOrderAmount: Number(settingsForm.walletCashbackMaxPerOrderAmount) || 0,
-          walletCashbackExpiryDays: Number(settingsForm.walletCashbackExpiryDays) || 0,
-          walletPaymentMaxPercent: Number(settingsForm.walletPaymentMaxPercent) || 100,
+          walletCashbackPercent: Number(normalizeDigits(settingsForm.walletCashbackPercent)) || 0,
+          walletCashbackMinOrderAmount: Number(normalizeDigits(settingsForm.walletCashbackMinOrderAmount)) || 0,
+          walletCashbackMaxPerOrderAmount: Number(normalizeDigits(settingsForm.walletCashbackMaxPerOrderAmount)) || 0,
+          walletCashbackExpiryDays: Number(normalizeDigits(settingsForm.walletCashbackExpiryDays)) || 0,
+          walletPaymentMaxPercent: Number(normalizeDigits(settingsForm.walletPaymentMaxPercent)) || 100,
           pickupRefundMode: settingsForm.pickupRefundMode || 'Wallet',
+          walletCashbackSmsEnabled: Boolean(settingsForm.walletCashbackSmsEnabled),
+          walletCashbackSmsDelayHours: delayHours,
+          walletCashbackSmsMinOrderAmount: smsMinAmount,
+          walletCashbackSmsTemplate: settingsForm.walletCashbackSmsTemplate?.trim() || '',
         },
       })
-      setMessage('تنظیمات کیف پول با موفقیت ذخیره شد.')
+      setMessage('تنظیمات کیف پول و پیامک خودکار با موفقیت ذخیره شد.')
       await loadSummary()
     } catch (err) {
       setError(err.message || 'خطا در ذخیره تنظیمات کیف پول.')
     } finally {
       setSettingsSaving(false)
+    }
+  }
+
+  const handleDispatchCashbackSmsNow = async () => {
+    if (!canManage || cashbackSmsDispatching) return
+    setCashbackSmsDispatching(true)
+    setError('')
+    setMessage('')
+    try {
+      const res = await apiRequest('/admin/wallets/dispatch-cashback-sms', {
+        method: 'POST',
+        token: session.token,
+      })
+      setMessage(res?.message || 'بررسی و ارسال پیامک‌های کش‌بک انجام شد.')
+    } catch (err) {
+      setError(err.message || 'خطا در ارسال پیامک‌های کش‌بک.')
+    } finally {
+      setCashbackSmsDispatching(false)
     }
   }
 
@@ -1137,10 +1168,162 @@ export function WalletsPage() {
               </div>
             </div>
 
-            {canManage && (
+            {/* Post-Order Cashback Reminder SMS Settings */}
+            <div
+              style={{
+                borderTop: '1px dashed var(--border)',
+                paddingTop: '1rem',
+                marginTop: '0.25rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.85rem',
+              }}
+            >
               <div>
+                <h4 style={{ margin: 0, fontSize: '0.96rem' }}>📲 پیامک خودکار اطلاع‌رسانی شارژ کیف پول پس از سفارش</h4>
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: 'var(--muted)' }}>
+                  پس از گذشت مدت تعیین‌شده از خریدهای بالای مبلغ مشخص، به‌طور خودکار (در ساعات ۹ تا ۲۲) پیامک شارژ کیف پول برای مشتری ارسال می‌شود. هر سفارش حداکثر یک بار پیامک دریافت می‌کند.
+                </p>
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 700 }}>
+                <input
+                  type="checkbox"
+                  style={{ width: '16px', height: '16px', flex: '0 0 auto', padding: 0, margin: 0 }}
+                  disabled={!canManage}
+                  checked={Boolean(settingsForm.walletCashbackSmsEnabled)}
+                  onChange={(e) =>
+                    setSettingsForm((prev) => ({ ...prev, walletCashbackSmsEnabled: e.target.checked }))
+                  }
+                />
+                <span>فعال‌سازی ارسال خودکار پیامک کش‌بک پس از سفارش</span>
+              </label>
+
+              <div className="wallets-settings-grid">
+                <div className="wallets-field">
+                  <label>زمان ارسال پس از سفارش (ساعت)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    disabled={!canManage}
+                    value={settingsForm.walletCashbackSmsDelayHours}
+                    onChange={(e) =>
+                      setSettingsForm((prev) => ({ ...prev, walletCashbackSmsDelayHours: e.target.value }))
+                    }
+                  />
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+                    {[
+                      { h: 24, label: '۱ روز بعد (۲۴س)' },
+                      { h: 36, label: '۱.۵ روز (۳۶س)' },
+                      { h: 48, label: '۲ روز بعد (۴۸س)' },
+                      { h: 72, label: '۳ روز بعد (۷۲س)' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.h}
+                        type="button"
+                        className="ghost-button"
+                        style={{ padding: '0.18rem 0.55rem', fontSize: '0.75rem' }}
+                        disabled={!canManage}
+                        onClick={() =>
+                          setSettingsForm((prev) => ({ ...prev, walletCashbackSmsDelayHours: String(preset.h) }))
+                        }
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="wallets-field">
+                  <label>حداقل مبلغ سفارش برای ارسال پیامک (تومان)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    disabled={!canManage}
+                    placeholder="مثلاً ۳۰۰۰۰۰"
+                    value={settingsForm.walletCashbackSmsMinOrderAmount}
+                    onChange={(e) =>
+                      setSettingsForm((prev) => ({ ...prev, walletCashbackSmsMinOrderAmount: e.target.value }))
+                    }
+                  />
+                  <small>۰ = ارسال برای همه سفارش‌هایی که کش‌بک دریافت کرده‌اند</small>
+                </div>
+              </div>
+
+              <div className="wallets-field">
+                <label>متن پیامک ارسالی به مشتری</label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  disabled={!canManage}
+                  value={settingsForm.walletCashbackSmsTemplate}
+                  onChange={(e) =>
+                    setSettingsForm((prev) => ({ ...prev, walletCashbackSmsTemplate: e.target.value }))
+                  }
+                />
+                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.25rem' }}>
+                  <small style={{ color: 'var(--muted)' }}>متغیرهای قابل درج:</small>
+                  {[
+                    { token: '{name}', label: 'نام مشتری' },
+                    { token: '{cashback}', label: 'مبلغ کش‌بک همین سفارش' },
+                    { token: '{balance}', label: 'موجودی کل کیف پول' },
+                    { token: '{orderTotal}', label: 'مبلغ سفارش' },
+                    { token: '{code}', label: 'کد پیگیری' },
+                  ].map((v) => (
+                    <button
+                      key={v.token}
+                      type="button"
+                      className="ghost-button"
+                      style={{ padding: '0.15rem 0.5rem', fontSize: '0.74rem' }}
+                      disabled={!canManage}
+                      onClick={() =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          walletCashbackSmsTemplate: `${prev.walletCashbackSmsTemplate || ''} ${v.token}`.trim(),
+                        }))
+                      }
+                    >
+                      + {v.label} ({v.token})
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  padding: '0.7rem 0.9rem',
+                  borderRadius: '10px',
+                  background: 'var(--surface-soft, rgba(0,0,0,0.03))',
+                  border: '1px solid var(--border)',
+                  fontSize: '0.82rem',
+                  lineHeight: 1.7,
+                }}
+              >
+                <strong style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.76rem', color: 'var(--muted)' }}>
+                  پیش‌نمایش پیامک نمونه:
+                </strong>
+                {(settingsForm.walletCashbackSmsTemplate || '')
+                  .replaceAll('{name}', 'امید عبادی')
+                  .replaceAll('{cashback}', '۲۵٬۰۰۰')
+                  .replaceAll('{balance}', '۷۵٬۰۰۰')
+                  .replaceAll('{orderTotal}', '۵۰۰٬۰۰۰')
+                  .replaceAll('{code}', 'SUG-1042')}
+              </div>
+            </div>
+
+            {canManage && (
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <button type="submit" disabled={settingsSaving}>
                   {settingsSaving ? 'در حال ذخیره...' : 'ذخیره تنظیمات کیف پول'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost-button"
+                  disabled={cashbackSmsDispatching || !settingsForm.walletCashbackSmsEnabled}
+                  onClick={handleDispatchCashbackSmsNow}
+                  title="بررسی و ارسال فوری پیامک سفارش‌های سررسیدشده (ابتدا تغییرات را ذخیره کنید)"
+                >
+                  {cashbackSmsDispatching ? 'در حال بررسی و ارسال...' : '📲 بررسی و ارسال پیامک‌های سررسیدشده الان'}
                 </button>
               </div>
             )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { toPersianDigits } from '../utils/persianDigits'
 import './MenuSectionMinimal.css'
 import './CustomerDemandsPage.css'
 
@@ -586,7 +587,7 @@ export function CustomerDemandsPage() {
                         <>
                           {entry.customerName || ''}
                           {entry.customerName && entry.customerPhone ? ' — ' : ''}
-                          {entry.customerPhone ? <span dir="ltr">{toPersianNumber(entry.customerPhone)}</span> : null}
+                          {entry.customerPhone ? <span dir="ltr">{toPersianDigits(entry.customerPhone)}</span> : null}
                         </>
                       ) : '—'}
                     </td>

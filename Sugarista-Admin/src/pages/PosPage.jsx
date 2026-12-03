@@ -10,6 +10,7 @@ import {
   fetchPrintAgentHealth,
   formatPaymentBreakdown,
   printPosReceipts,
+  toPersianDigits,
 } from '../utils/posReceipt'
 import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
@@ -3311,8 +3312,13 @@ export function PosPage() {
                         <strong dir="ltr" data-latin-digits="true">#{order.trackingCode}</strong>
                         <p>
                           {order.customerName}
-                          {order.customerPhone ? ` (${toPersianNumber(order.customerPhone)})` : ''} ·{' '}
-                          {toPersianNumber(order.lineCount)} قلم
+                          {order.customerPhone && order.customerPhone !== 'POS' ? (
+                            <>
+                              {' '}
+                              (<span dir="ltr">{toPersianDigits(order.customerPhone)}</span>)
+                            </>
+                          ) : null}{' '}
+                          · {toPersianNumber(order.lineCount)} قلم
                         </p>
                         <small>{formatPrice(order.totalAmount)} تومان</small>
                         {canManageManagerNote && order.managerNote ? (

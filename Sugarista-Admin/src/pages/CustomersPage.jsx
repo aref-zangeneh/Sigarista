@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatPhoneNumber } from '../utils/adminFormatters'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { formatPrice } from '../utils/posCart'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 
@@ -29,8 +30,12 @@ function statusLabel(status) {
 
 export function CustomersPage() {
   const { session, apiRequest, getReadableError } = useAdmin()
+  const canImpersonate = hasPermission(session, PERMISSIONS.customers.update)
 
   const [customers, setCustomers] = useState([])
+  const [impersonatingId, setImpersonatingId] = useState('')
+  const [impersonatePhone, setImpersonatePhone] = useState('')
+  const [impersonatePhoneBusy, setImpersonatePhoneBusy] = useState(false)
   const [totalCount, setTotalCount] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize] = useState(25)
@@ -343,6 +348,62 @@ export function CustomersPage() {
     Adjustment: 'اصلاح ادمین',
   }
 
+  const openStorefrontInNewTab = () => {
+    window.open('/', '_blank', 'noopener,noreferrer')
+  }
+
+  const handleImpersonateCustomer = async (customer) => {
+    if (!canImpersonate || !session?.token || !customer?.id || impersonatingId) return
+    setImpersonatingId(customer.id)
+    setError('')
+    setMessage('')
+    try {
+      const res = await apiRequest(`/admin/customers/${customer.id}/impersonate`, {
+        method: 'POST',
+        token: session.token,
+        credentials: 'include',
+      })
+      setMessage(
+        `نشست ۲ ساعته برای «${res?.persianName || customer.persianName}» (${formatPhoneNumber(res?.phoneNumber || customer.phoneNumber)}) ایجاد شد. سایت مشتری در تب جدید باز شد.`,
+      )
+      openStorefrontInNewTab()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setImpersonatingId('')
+    }
+  }
+
+  const handleImpersonateByPhone = async (event) => {
+    event.preventDefault()
+    if (!canImpersonate || !session?.token || impersonatePhoneBusy) return
+    const trimmed = impersonatePhone.trim()
+    if (!trimmed) {
+      setError('لطفاً شماره موبایل مشتری را وارد کنید.')
+      return
+    }
+    setImpersonatePhoneBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const res = await apiRequest('/admin/customers/impersonate-by-phone', {
+        method: 'POST',
+        token: session.token,
+        credentials: 'include',
+        body: { phoneNumber: trimmed },
+      })
+      setMessage(
+        `نشست ۲ ساعته برای «${res?.persianName || trimmed}» (${formatPhoneNumber(res?.phoneNumber || trimmed)}) ایجاد شد. سایت مشتری در تب جدید باز شد.`,
+      )
+      setImpersonatePhone('')
+      openStorefrontInNewTab()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setImpersonatePhoneBusy(false)
+    }
+  }
+
   const toggleActive = async (customer) => {
     setSavingId(customer.id)
     setError('')
@@ -381,9 +442,22 @@ export function CustomersPage() {
                 <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{formatPhoneNumber(detail.phoneNumber)}</span> — {channelLabel(detail.firstChannel)} تا {channelLabel(detail.lastChannel)}
               </p>
             </div>
-            <button type="button" className="ghost-button" onClick={() => setDetail(null)}>
-              بستن پرونده
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {canImpersonate && detail.isActive ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={impersonatingId === detail.id}
+                  onClick={() => handleImpersonateCustomer(detail)}
+                  title="باز کردن سایت مشتری با حساب این مشتری (نشست ۲ ساعته بدون تغییر دسترسی ادمین)"
+                >
+                  {impersonatingId === detail.id ? 'در حال ورود...' : '👁️ ورود به عنوان مشتری'}
+                </button>
+              ) : null}
+              <button type="button" className="ghost-button" onClick={() => setDetail(null)}>
+                بستن پرونده
+              </button>
+            </div>
           </div>
           <div className="stat-grid">
             <div className="stat-card">
@@ -710,6 +784,43 @@ export function CustomersPage() {
           </form>
         </div>
 
+        {canImpersonate ? (
+          <form
+            onSubmit={handleImpersonateByPhone}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.6rem',
+              flexWrap: 'wrap',
+              padding: '0.65rem 0.85rem',
+              marginBottom: '0.85rem',
+              borderRadius: '12px',
+              background: 'var(--bg, #f8fafc)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <div style={{ fontSize: '0.82rem' }}>
+              <strong>👁️ ورود سریع به سایت با شماره مشتری</strong>
+              <span style={{ color: 'var(--muted)', marginInlineStart: '0.45rem' }}>
+                (مشاهده دقیق سایت از دید مشتری — نشست ۲ ساعته، بدون تغییر در دسترسی ادمین)
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+              <input
+                type="tel"
+                value={impersonatePhone}
+                placeholder="شماره موبایل مشتری (مثلاً ۰۹۱۲...)"
+                onChange={(event) => setImpersonatePhone(event.target.value)}
+                style={{ width: '215px', minHeight: '34px' }}
+              />
+              <button type="submit" className="primary-button" disabled={impersonatePhoneBusy}>
+                {impersonatePhoneBusy ? 'در حال ورود...' : 'ورود به عنوان مشتری'}
+              </button>
+            </div>
+          </form>
+        ) : null}
+
         {error ? <p className="feedback feedback-error">{error}</p> : null}
         {message ? <p className="feedback feedback-success">{message}</p> : null}
         {loading ? <p>در حال بارگذاری مشتریان...</p> : null}
@@ -759,6 +870,17 @@ export function CustomersPage() {
                     <button type="button" className="ghost-button" onClick={() => openDetail(customer)}>
                       پرونده
                     </button>
+                    {canImpersonate && customer.isActive ? (
+                      <button
+                        type="button"
+                        className="ghost-button"
+                        disabled={impersonatingId === customer.id}
+                        onClick={() => handleImpersonateCustomer(customer)}
+                        title="ورود به سایت مشتری با حساب این مشتری"
+                      >
+                        {impersonatingId === customer.id ? '...' : '👁️ ورود'}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="ghost-button"

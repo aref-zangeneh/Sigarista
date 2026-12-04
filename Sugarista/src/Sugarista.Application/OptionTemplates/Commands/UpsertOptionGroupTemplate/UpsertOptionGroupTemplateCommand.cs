@@ -84,6 +84,7 @@ public class UpsertOptionGroupTemplateCommandHandler
             _dbContext.OptionGroupTemplates.Add(template);
         }
 
+        var isUpdate = request.Id.HasValue;
         var index = 0;
         foreach (var optionInput in request.Options)
         {
@@ -93,7 +94,7 @@ public class UpsertOptionGroupTemplateCommandHandler
                 optionInput.PriceDelta,
                 optionInput.IsDefault,
                 optionInput.IsActive,
-                optionInput.DisplayOrder >= 0 ? optionInput.DisplayOrder : index);
+                index);
 
             // Explicitly register newly instantiated BaseEntity children (which have
             // client-generated Guids) as Added so EF Core never mistakes them for
@@ -111,6 +112,73 @@ public class UpsertOptionGroupTemplateCommandHandler
             }
 
             index++;
+        }
+
+        // Propagate every template update (name, rules, display order, options,
+        // prices, active flags, and ingredients) automatically to all menu items
+        // already linked to this template.
+        if (isUpdate)
+        {
+            var linkedGroups = await _dbContext.MenuItemOptionGroups
+                .Include(g => g.Options)
+                .ThenInclude(o => o.Ingredients)
+                .Where(g => g.SourceTemplateId == template.Id)
+                .ToListAsync(cancellationToken);
+
+            var orderedTemplateOptions = template.Options
+                .OrderBy(o => o.DisplayOrder)
+                .ToList();
+
+            foreach (var linkedGroup in linkedGroups)
+            {
+                linkedGroup.Update(
+                    template.PersianName,
+                    template.EnglishName,
+                    template.IsRequired,
+                    template.SelectionMode,
+                    template.MinSelections,
+                    template.MaxSelections,
+                    template.DisplayOrder,
+                    template.IsActive);
+
+                foreach (var oldOption in linkedGroup.Options.ToList())
+                {
+                    if (oldOption.Ingredients.Count > 0)
+                    {
+                        _dbContext.MenuItemOptionIngredients.RemoveRange(oldOption.Ingredients.ToList());
+                    }
+                }
+
+                if (linkedGroup.Options.Count > 0)
+                {
+                    _dbContext.MenuItemOptions.RemoveRange(linkedGroup.Options.ToList());
+                    linkedGroup.Options.Clear();
+                }
+
+                var optOrder = 0;
+                foreach (var tplOpt in orderedTemplateOptions)
+                {
+                    var syncedOption = linkedGroup.AddOption(
+                        tplOpt.PersianName,
+                        tplOpt.EnglishName,
+                        tplOpt.PriceDelta,
+                        tplOpt.IsDefault,
+                        tplOpt.IsActive,
+                        optOrder++);
+
+                    _dbContext.MenuItemOptions.Add(syncedOption);
+
+                    foreach (var tplIng in tplOpt.Ingredients)
+                    {
+                        var syncedIng = new MenuItemOptionIngredient(
+                            syncedOption.Id,
+                            tplIng.IngredientId,
+                            tplIng.Quantity);
+                        syncedOption.Ingredients.Add(syncedIng);
+                        _dbContext.MenuItemOptionIngredients.Add(syncedIng);
+                    }
+                }
+            }
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

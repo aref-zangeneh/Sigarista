@@ -92,8 +92,8 @@ public class ApplyOptionGroupTemplateCommandHandler
                     continue;
                 }
 
-                // Refresh the linked group in place, keeping its current DisplayOrder on the menu item.
-                var preservedOrder = existingMatch.DisplayOrder;
+                // Refresh the linked group in place using the template's configured DisplayOrder.
+                var targetOrder = template.DisplayOrder >= 0 ? template.DisplayOrder : existingMatch.DisplayOrder;
                 foreach (var oldOpt in existingMatch.Options)
                 {
                     _dbContext.MenuItemOptionIngredients.RemoveRange(oldOpt.Ingredients);
@@ -101,15 +101,15 @@ public class ApplyOptionGroupTemplateCommandHandler
                 _dbContext.MenuItemOptions.RemoveRange(existingMatch.Options);
                 _dbContext.MenuItemOptionGroups.Remove(existingMatch);
 
-                var refreshed = BuildGroupFromTemplate(menuItemId, template, preservedOrder);
+                var refreshed = BuildGroupFromTemplate(menuItemId, template, targetOrder);
                 _dbContext.MenuItemOptionGroups.Add(refreshed);
                 updatedCount++;
                 continue;
             }
 
-            var nextDisplayOrder = itemGroups.Count > 0
-                ? itemGroups.Max(g => g.DisplayOrder) + 1
-                : 0;
+            var nextDisplayOrder = template.DisplayOrder >= 0
+                ? template.DisplayOrder
+                : (itemGroups.Count > 0 ? itemGroups.Max(g => g.DisplayOrder) + 1 : 0);
 
             var created = BuildGroupFromTemplate(menuItemId, template, nextDisplayOrder);
             _dbContext.MenuItemOptionGroups.Add(created);

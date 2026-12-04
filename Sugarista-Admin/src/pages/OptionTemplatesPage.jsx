@@ -93,6 +93,7 @@ export function OptionTemplatesPage() {
   const [applySearch, setApplySearch] = useState('')
   const [applyUpdateLinked, setApplyUpdateLinked] = useState(true)
   const [applying, setApplying] = useState(false)
+  const [reordering, setReordering] = useState(false)
 
   const loadTemplates = useCallback(async () => {
     if (!session?.token) return
@@ -137,6 +138,62 @@ export function OptionTemplatesPage() {
         .filter((opt) => opt.uid !== optionUid)
         .map((opt, idx) => ({ ...opt, displayOrder: idx })),
     }))
+  }
+
+  const moveOption = (optionUid, direction) => {
+    setForm((current) => {
+      const idx = current.options.findIndex((opt) => opt.uid === optionUid)
+      const targetIdx = idx + direction
+      if (idx < 0 || targetIdx < 0 || targetIdx >= current.options.length) return current
+      const next = [...current.options]
+      const [moved] = next.splice(idx, 1)
+      next.splice(targetIdx, 0, moved)
+      return {
+        ...current,
+        options: next.map((opt, position) => ({ ...opt, displayOrder: position })),
+      }
+    })
+  }
+
+  const moveTemplate = async (templateId, direction, listScope = templates) => {
+    if (reordering || !session?.token) return
+    const sortedAll = [...templates].sort(
+      (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || (a.persianName ?? '').localeCompare(b.persianName ?? '', 'fa'),
+    )
+    const idxInScope = listScope.findIndex((t) => t.id === templateId)
+    const targetInScope = idxInScope + direction
+    if (idxInScope < 0 || targetInScope < 0 || targetInScope >= listScope.length) return
+
+    const neighborId = listScope[targetInScope].id
+    const idxA = sortedAll.findIndex((t) => t.id === templateId)
+    const idxB = sortedAll.findIndex((t) => t.id === neighborId)
+    if (idxA < 0 || idxB < 0) return
+
+    const nextAll = [...sortedAll]
+    ;[nextAll[idxA], nextAll[idxB]] = [nextAll[idxB], nextAll[idxA]]
+    const reindexed = nextAll.map((t, position) => ({ ...t, displayOrder: position }))
+
+    setTemplates(reindexed)
+    setReordering(true)
+    setError('')
+    try {
+      const res = await apiRequest('/admin/option-templates/reorder', {
+        method: 'PUT',
+        token: session.token,
+        body: { templateIds: reindexed.map((t) => t.id) },
+      })
+      const synced = res?.syncedMenuGroups ?? 0
+      setMessage(
+        synced > 0
+          ? `ترتیب نمایش قالب‌ها ذخیره و روی ${toPersianNumber(synced)} گروه متصل در آیتم‌های منو اعمال شد.`
+          : 'ترتیب نمایش قالب‌ها با موفقیت ذخیره شد.',
+      )
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+      await loadTemplates()
+    } finally {
+      setReordering(false)
+    }
   }
 
   const addIngredientRow = (optionUid) => {
@@ -247,7 +304,7 @@ export function OptionTemplatesPage() {
           token: session.token,
           body: payload,
         })
-        setMessage('قالب گروه آپشن با موفقیت به‌روزرسانی شد. برای اعمال تغییرات به آیتم‌های متصل، روی «اعمال به آیتم‌ها» کلیک کنید.')
+        setMessage('قالب گروه آپشن به‌روزرسانی شد و تغییرات به‌صورت خودکار روی تمام آیتم‌های متصل اعمال گردید.')
       } else {
         await apiRequest('/admin/option-templates', {
           method: 'POST',
@@ -548,9 +605,45 @@ export function OptionTemplatesPage() {
             </div>
 
             <div className="option-rows">
-              {form.options.map((option) => (
+              {form.options.map((option, optIndex) => (
                 <div className="option-row" key={option.uid}>
                   <div className="option-row-main">
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.2rem',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span
+                        className="option-template-chip"
+                        style={{ minWidth: '28px', textAlign: 'center', fontWeight: 800 }}
+                        title="ترتیب نمایش گزینه"
+                      >
+                        #{toPersianNumber(optIndex + 1)}
+                      </span>
+                      <button
+                        type="button"
+                        className="ghost-button tiny"
+                        disabled={optIndex === 0}
+                        onClick={() => moveOption(option.uid, -1)}
+                        title="انتقال به بالا"
+                        aria-label="انتقال گزینه به بالا"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-button tiny"
+                        disabled={optIndex === form.options.length - 1}
+                        onClick={() => moveOption(option.uid, 1)}
+                        title="انتقال به پایین"
+                        aria-label="انتقال گزینه به پایین"
+                      >
+                        ↓
+                      </button>
+                    </div>
                     <input
                       placeholder="نام گزینه (مثلاً شیر جو دوسر)"
                       value={option.persianName}
@@ -731,7 +824,7 @@ export function OptionTemplatesPage() {
                   <span className="table-subtext">{toPersianNumber(items.length)} قالب</span>
                 </div>
                 <div className="option-template-grid">
-                  {items.map((template) => (
+                  {items.map((template, tplIndex) => (
                     <article className="option-template-card" key={template.id}>
                       <div className="option-template-card-head">
                         <div>
@@ -740,9 +833,34 @@ export function OptionTemplatesPage() {
                             <div className="option-template-card-sub ltr-text">{template.englishName}</div>
                           ) : null}
                         </div>
-                        <span className="option-group-template-badge">
-                          متصل به {toPersianNumber(template.linkedMenuItemCount)} آیتم
-                        </span>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          <span className="option-template-chip" title="ترتیب نمایش گروه در منو و صندوق">
+                            ترتیب: #{toPersianNumber((template.displayOrder ?? tplIndex) + 1)}
+                          </span>
+                          <button
+                            type="button"
+                            className="ghost-button tiny"
+                            disabled={reordering || tplIndex === 0}
+                            onClick={() => moveTemplate(template.id, -1, items)}
+                            title="جلو آوردن در ترتیب نمایش"
+                            aria-label="انتقال قالب به جلو"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-button tiny"
+                            disabled={reordering || tplIndex === items.length - 1}
+                            onClick={() => moveTemplate(template.id, 1, items)}
+                            title="عقب بردن در ترتیب نمایش"
+                            aria-label="انتقال قالب به عقب"
+                          >
+                            ↓
+                          </button>
+                          <span className="option-group-template-badge">
+                            متصل به {toPersianNumber(template.linkedMenuItemCount)} آیتم
+                          </span>
+                        </div>
                       </div>
 
                       <div className="option-template-badges">

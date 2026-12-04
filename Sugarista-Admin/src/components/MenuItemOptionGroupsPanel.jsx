@@ -305,6 +305,25 @@ export function MenuItemOptionGroupsPanel({
     )
   }
 
+  const moveOption = (groupUid, optionUid, direction) => {
+    markDirty()
+    setGroups((current) =>
+      current.map((group) => {
+        if (group.uid !== groupUid) return group
+        const idx = group.options.findIndex((option) => option.uid === optionUid)
+        const targetIdx = idx + direction
+        if (idx < 0 || targetIdx < 0 || targetIdx >= group.options.length) return group
+        const next = [...group.options]
+        const [moved] = next.splice(idx, 1)
+        next.splice(targetIdx, 0, moved)
+        return {
+          ...group,
+          options: next.map((option, index) => ({ ...option, displayOrder: index })),
+        }
+      }),
+    )
+  }
+
   const updateIngredientRow = (groupUid, optionUid, rowUid, patch) => {
     markDirty()
     setGroups((current) =>
@@ -875,9 +894,38 @@ export function MenuItemOptionGroupsPanel({
               </div>
 
               <div className="option-rows">
-                {group.options.map((option) => (
+                {group.options.map((option, optIndex) => (
                   <div className="option-row" key={option.uid}>
                     <div className="option-row-main">
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', flexShrink: 0 }}>
+                        <span
+                          className="option-template-chip"
+                          style={{ minWidth: '28px', textAlign: 'center', fontWeight: 800 }}
+                          title="ترتیب نمایش گزینه"
+                        >
+                          #{toPersianNumber(optIndex + 1)}
+                        </span>
+                        <button
+                          type="button"
+                          className="ghost-button tiny"
+                          disabled={optIndex === 0}
+                          onClick={() => moveOption(group.uid, option.uid, -1)}
+                          title="انتقال گزینه به بالا"
+                          aria-label="انتقال گزینه به بالا"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost-button tiny"
+                          disabled={optIndex === group.options.length - 1}
+                          onClick={() => moveOption(group.uid, option.uid, 1)}
+                          title="انتقال گزینه به پایین"
+                          aria-label="انتقال گزینه به پایین"
+                        >
+                          ↓
+                        </button>
+                      </div>
                       <input
                         placeholder="نام گزینه (مثلاً ۱۰۰٪ عربیکا)"
                         value={option.persianName}

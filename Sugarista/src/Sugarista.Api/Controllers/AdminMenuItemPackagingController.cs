@@ -190,7 +190,11 @@ public class AdminMenuItemPackagingController : ApiControllerBase
     private static MenuItemPackagingDetailDto BuildDetailDto(MenuItem item, IReadOnlyList<MenuItemPackaging> packagings)
     {
         var sellingPrice = item.MediumPrice ?? item.SmallPrice ?? item.LargePrice ?? item.SpecialOfferPrice ?? item.Price;
-        var ingredientCost = Math.Round(MenuPricingService.ComputeCostPerServing(item), 2, MidpointRounding.AwayFromZero);
+        var recipeCost = MenuPricingService.ComputeCostPerServing(item);
+        var ingredientCost = Math.Round(
+            recipeCost > 0m ? recipeCost : (item.PurchasePrice ?? 0m),
+            2,
+            MidpointRounding.AwayFromZero);
 
         var lineDtos = packagings
             .Select(p =>

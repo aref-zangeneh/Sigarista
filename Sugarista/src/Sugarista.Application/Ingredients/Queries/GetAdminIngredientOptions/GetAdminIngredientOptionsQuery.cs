@@ -10,7 +10,8 @@ public record AdminIngredientOptionDto(
     string EnglishName,
     string Unit,
     bool IsActive,
-    string Kind);
+    string Kind,
+    decimal UnitCost = 0m);
 
 public class GetAdminIngredientOptionsQueryHandler : IRequestHandler<GetAdminIngredientOptionsQuery, IReadOnlyCollection<AdminIngredientOptionDto>>
 {
@@ -36,7 +37,7 @@ public class GetAdminIngredientOptionsQueryHandler : IRequestHandler<GetAdminIng
         return await query
             .OrderBy(i => i.DisplayOrder)
             .ThenBy(i => i.PersianName)
-            .Select(i => new AdminIngredientOptionDto(i.Id, i.PersianName, i.EnglishName, i.Unit, i.IsActive, i.Kind))
+            .Select(i => new AdminIngredientOptionDto(i.Id, i.PersianName, i.EnglishName, i.Unit, i.IsActive, i.Kind, i.UnitCost))
             .ToListAsync(cancellationToken);
     }
 }

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { formatMoney } from './DataTable'
+import { toEnglishDigits } from '../utils/persianDigits'
+
+function parseQty(value) {
+  const num = Number(toEnglishDigits(String(value ?? '')).replace(/[,،\s]/g, ''))
+  return Number.isFinite(num) ? num : 0
+}
 
 export function MenuItemPackagingReportPanel({
   session,
@@ -91,9 +97,10 @@ export function MenuItemPackagingReportPanel({
     if (!editingItem) return null
     let packagingCost = 0
     for (const line of draftLines) {
-      const qty = Number(line.quantity) || 0
+      const qty = parseQty(line.quantity)
       const opt = packagingById.get(line.ingredientId)
-      const unitCost = Number(opt?.unitCost ?? 0)
+      const existingLine = (editingItem.lines ?? []).find((l) => l.ingredientId === line.ingredientId)
+      const unitCost = Number(opt?.unitCost ?? existingLine?.unitCost ?? 0)
       if (qty > 0 && unitCost > 0) {
         packagingCost += qty * unitCost
       }
@@ -116,10 +123,10 @@ export function MenuItemPackagingReportPanel({
     setMessage('')
     try {
       const validLines = draftLines
-        .filter((l) => l.ingredientId && Number(l.quantity) > 0)
+        .filter((l) => l.ingredientId && parseQty(l.quantity) > 0)
         .map((l) => ({
           ingredientId: l.ingredientId,
-          quantity: Number(l.quantity),
+          quantity: parseQty(l.quantity),
           note: l.note?.trim() || null,
         }))
 
@@ -209,8 +216,9 @@ export function MenuItemPackagingReportPanel({
               <div style={{ display: 'grid', gap: '0.5rem' }}>
                 {draftLines.map((line, idx) => {
                   const opt = packagingById.get(line.ingredientId)
-                  const lineCost = opt && Number(line.quantity) > 0
-                    ? Math.round(Number(line.quantity) * Number(opt.unitCost || 0))
+                  const qty = parseQty(line.quantity)
+                  const lineCost = opt && qty > 0
+                    ? Math.round(qty * Number(opt.unitCost || 0))
                     : 0
                   return (
                     <div

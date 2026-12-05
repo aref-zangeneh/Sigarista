@@ -34,6 +34,7 @@ export const adminRoutes = [
   { id: 'pos', path: 'pos', label: 'صندوق فروش' },
   { id: 'external-sources', path: 'external-sources', label: 'منابع سفارش (اسنپ و ...)' },
   { id: 'delivery-methods', path: 'delivery-methods', label: 'روش‌های تحویل' },
+  { id: 'smart-packaging', path: 'smart-packaging', label: 'بسته‌بندی هوشمند' },
   { id: 'accounting', path: 'accounting', label: 'حسابداری' },
   { id: 'exports', path: 'exports', label: 'خروجی اکسل' },
   { id: 'affiliates', path: 'affiliates', label: 'همکاری در فروش' },

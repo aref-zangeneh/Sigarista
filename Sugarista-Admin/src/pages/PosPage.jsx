@@ -15,6 +15,7 @@ import {
 import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
 import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
+import { PosSmartPackagingPanel } from '../components/PosSmartPackagingPanel.jsx'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
 import {
@@ -1211,6 +1212,13 @@ export function PosPage() {
   const [packagingOpen, setPackagingOpen] = useState(false)
   const [selectedPackagings, setSelectedPackagings] = useState({})
   const [customPackagingFeeOverride, setCustomPackagingFeeOverride] = useState('')
+  const [smartPackagingLines, setSmartPackagingLines] = useState([])
+  const [smartPackagingSummary, setSmartPackagingSummary] = useState({
+    totalCustomerCharge: 0,
+    totalCost: 0,
+    activeLinesCount: 0,
+    freeLinesCount: 0,
+  })
   const [splitBill, setSplitBill] = useState(EMPTY_SPLIT)
 
   const canSubmit = canSubmitPosOrder(session, orderId)
@@ -1534,9 +1542,8 @@ export function PosPage() {
     return computedPackagingTotal
   }, [serviceType, customPackagingFeeOverride, computedPackagingTotal])
   const deliveryFee =
-    serviceType === 'TakeAway'
-      ? (selectedDeliveryMethod?.deliveryFee ?? 0) + finalCustomPackagingFee
-      : 0
+    (serviceType === 'TakeAway' ? (selectedDeliveryMethod?.deliveryFee ?? 0) : 0) +
+    (smartPackagingSummary?.totalCustomerCharge ?? 0)
   const cartTotals = useMemo(() => computeCartTotals(cart, deliveryFee), [cart, deliveryFee])
   const clubPreview = useMemo(
     () =>
@@ -1772,8 +1779,9 @@ export function PosPage() {
       serviceType,
       salonTableId,
       deliveryMethodId: serviceType === 'TakeAway' ? (deliveryMethodId || null) : null,
-      customPackagings: serviceType === 'TakeAway' ? customPackagingLines : null,
-      customPackagingFee: serviceType === 'TakeAway' ? finalCustomPackagingFee : null,
+      customPackagings: null,
+      customPackagingFee: null,
+      smartPackagings: smartPackagingLines,
       cart,
       action,
       splitBill: splitBill.isSplitBill,
@@ -2577,166 +2585,16 @@ export function PosPage() {
                     </select>
                   ) : null}
 
-                  {serviceType === 'TakeAway' ? (
-                    <div
-                      className={`pos-packaging-card ${packagingOpen ? 'is-open' : ''} ${
-                        customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? 'has-items' : ''
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        className="pos-packaging-trigger"
-                        onClick={() => setPackagingOpen((v) => !v)}
-                        aria-expanded={packagingOpen}
-                      >
-                        <span className="pos-packaging-trigger-main">
-                          <span className="pos-packaging-icon" aria-hidden="true">📦</span>
-                          <span className="pos-packaging-title-wrap">
-                            <strong>بسته‌بندی بیرون‌بر</strong>
-                            {customPackagingLines.length > 0 || finalCustomPackagingFee > 0 ? (
-                              <span className="pos-packaging-summary-pill">
-                                {toPersianNumber(customPackagingLines.length)} قلم · {formatPrice(finalCustomPackagingFee)} ت
-                              </span>
-                            ) : (
-                              <small>انتخاب بسته‌بندی سفارش</small>
-                            )}
-                          </span>
-                        </span>
-                        <span className={`pos-packaging-chevron ${packagingOpen ? 'is-open' : ''}`} aria-hidden="true">
-                          ▾
-                        </span>
-                      </button>
-
-                      {packagingOpen ? (
-                        <div className="pos-packaging-body">
-                          {packagingOptions.length === 0 ? (
-                            <p className="pos-packaging-empty">
-                              هنوز قلم بسته‌بندی تعریف نشده است. در صفحه «مواد اولیه» نوع کالا را روی «بسته‌بندی» بگذارید و قیمت واحد آن را وارد کنید.
-                            </p>
-                          ) : (
-                            <div className="pos-packaging-list">
-                              {packagingOptions.map((opt) => {
-                                const qty = Number(selectedPackagings[opt.id] || 0)
-                                const checked = qty > 0
-                                return (
-                                  <div
-                                    key={opt.id}
-                                    className={`pos-packaging-row ${checked ? 'is-checked' : ''}`}
-                                  >
-                                    <label className="pos-packaging-label">
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={(e) => {
-                                          const nextChecked = e.target.checked
-                                          setSelectedPackagings((prev) => {
-                                            const copy = { ...prev }
-                                            if (nextChecked) copy[opt.id] = 1
-                                            else delete copy[opt.id]
-                                            return copy
-                                          })
-                                        }}
-                                      />
-                                      <span className="pos-packaging-name-block">
-                                        <span className="pos-packaging-name">{opt.persianName}</span>
-                                        <span className="pos-packaging-unit-cost">
-                                          {formatPrice(opt.unitCost)} تومان
-                                        </span>
-                                      </span>
-                                    </label>
-                                    {checked ? (
-                                      <div className="pos-packaging-stepper">
-                                        <button
-                                          type="button"
-                                          className="pos-packaging-step-btn"
-                                          aria-label="افزایش تعداد"
-                                          onClick={() =>
-                                            setSelectedPackagings((prev) => ({
-                                              ...prev,
-                                              [opt.id]: (Number(prev[opt.id]) || 0) + 1,
-                                            }))
-                                          }
-                                        >
-                                          +
-                                        </button>
-                                        <strong className="pos-packaging-qty">{toPersianNumber(qty)}</strong>
-                                        <button
-                                          type="button"
-                                          className="pos-packaging-step-btn"
-                                          aria-label="کاهش تعداد"
-                                          onClick={() =>
-                                            setSelectedPackagings((prev) => {
-                                              const nextQty = (Number(prev[opt.id]) || 1) - 1
-                                              const copy = { ...prev }
-                                              if (nextQty <= 0) delete copy[opt.id]
-                                              else copy[opt.id] = nextQty
-                                              return copy
-                                            })
-                                          }
-                                        >
-                                          −
-                                        </button>
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          )}
-
-                          {computedPackagingTotal > 0 || customPackagingFeeOverride !== '' ? (
-                            <div className="pos-packaging-footer">
-                              <div className="pos-packaging-total-row">
-                                <span>جمع دقیق بسته‌بندی</span>
-                                <strong>{formatPrice(computedPackagingTotal)} تومان</strong>
-                              </div>
-                              <div className="pos-packaging-fee-editor">
-                                <span className="pos-packaging-fee-label">مبلغ روی فاکتور (تومان)</span>
-                                <div className="pos-packaging-fee-controls">
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    className="pos-meta-input pos-packaging-fee-input"
-                                    placeholder={String(computedPackagingTotal)}
-                                    value={
-                                      customPackagingFeeOverride === ''
-                                        ? String(computedPackagingTotal)
-                                        : customPackagingFeeOverride
-                                    }
-                                    onChange={(e) => setCustomPackagingFeeOverride(e.target.value)}
-                                  />
-                                  <button
-                                    type="button"
-                                    className={`pos-packaging-quick-btn ${finalCustomPackagingFee === 0 ? 'is-active' : ''}`}
-                                    onClick={() => setCustomPackagingFeeOverride('0')}
-                                    title="حذف هزینه بسته‌بندی از فاکتور مشتری"
-                                  >
-                                    رایگان
-                                  </button>
-                                  {customPackagingFeeOverride !== '' &&
-                                  Number(customPackagingFeeOverride) !== computedPackagingTotal ? (
-                                    <button
-                                      type="button"
-                                      className="pos-packaging-quick-btn"
-                                      onClick={() => setCustomPackagingFeeOverride('')}
-                                      title="برگشت به جمع دقیق"
-                                    >
-                                      دقیق
-                                    </button>
-                                  ) : null}
-                                </div>
-                              </div>
-                              {computedPackagingTotal > finalCustomPackagingFee ? (
-                                <div className="pos-packaging-savings">
-                                  ✓ تخفیف بسته‌بندی: {formatPrice(computedPackagingTotal - finalCustomPackagingFee)} تومان
-                                </div>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+                  <PosSmartPackagingPanel
+                    token={session?.token}
+                    serviceType={serviceType}
+                    cart={cart}
+                    lines={smartPackagingLines}
+                    onLinesChange={setSmartPackagingLines}
+                    onSummaryChange={setSmartPackagingSummary}
+                    isOpen={packagingOpen}
+                    onToggleOpen={() => setPackagingOpen((v) => !v)}
+                  />
 
                   {/* کشوی جمع‌شوندهٔ یادداشت کلی و گزینه‌های ویژه (فضای اقلام سفارش را آزاد نگه می‌دارد) */}
                   <div className={`pos-extras-accordion ${orderExtrasOpen ? 'is-open' : ''}`}>

@@ -529,6 +529,16 @@ internal sealed class AccountingService : IAccountingService
             }
         }
 
+        // Include immutable historical COGS snapshots from Smart OrderPackagings
+        var smartPackagingCogs = await _dbContext.OrderPackagings
+            .AsNoTracking()
+            .Where(p => p.OrderId == order.Id)
+            .SumAsync(p => (decimal?)p.TotalCost, cancellationToken) ?? 0m;
+        if (smartPackagingCogs > 0m)
+        {
+            total += smartPackagingCogs;
+        }
+
         // Also include COGS of custom POS packaging items selected by the cashier.
         var customPackagingMovements = await _dbContext.StockMovements
             .AsNoTracking()

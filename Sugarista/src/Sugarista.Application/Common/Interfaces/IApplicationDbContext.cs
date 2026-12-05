@@ -299,5 +299,13 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.ExternalSourceSettlement> ExternalSourceSettlements { get; }
 
+    DbSet<Sugarista.Domain.Entities.PackagingCatalogProfile> PackagingCatalogProfiles { get; }
+
+    DbSet<Sugarista.Domain.Entities.PackagingRule> PackagingRules { get; }
+
+    DbSet<Sugarista.Domain.Entities.OrderPackaging> OrderPackagings { get; }
+
+    DbSet<Sugarista.Domain.Entities.OrderPackagingAuditLog> OrderPackagingAuditLogs { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -21,6 +21,7 @@ import { DrinkBuilderPage } from './pages/DrinkBuilderPage'
 import { IngredientsPage } from './pages/IngredientsPage'
 import { SuppliersPage } from './pages/SuppliersPage'
 import { DeliveryMethodsPage } from './pages/DeliveryMethodsPage'
+import { SmartPackagingPage } from './pages/SmartPackagingPage.jsx'
 import { RecipesPage } from './pages/RecipesPage'
 import { ProductWikiPage } from './pages/ProductWikiPage'
 import { BlogPage } from './pages/BlogPage.jsx'
@@ -105,6 +106,7 @@ const pageComponents = {
   pos: PosPage,
   'external-sources': ExternalOrderSourcesPage,
   'delivery-methods': DeliveryMethodsPage,
+  'smart-packaging': SmartPackagingPage,
   accounting: AccountingPage,
   orders: OrdersPage,
   customers: CustomersPage,

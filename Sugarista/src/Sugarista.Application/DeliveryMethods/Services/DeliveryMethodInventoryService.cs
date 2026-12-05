@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Inventory.Services;
+using Sugarista.Application.Packaging.Services;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.DeliveryMethods.Services;
@@ -68,6 +69,9 @@ internal static class DeliveryMethodInventoryService
         Domain.Entities.Order order,
         CancellationToken cancellationToken = default)
     {
+        // Restore any Smart OrderPackagings deducted for this order (idempotent).
+        await SmartPackagingInventoryService.RestoreForOrderAsync(dbContext, order.Id, null, cancellationToken);
+
         // Always restore any custom POS packaging items deducted for this order (idempotent).
         const string customPackagingLabel = "بسته‌بندی سفارشی صندوق";
         var customDeductions = await dbContext.StockMovements

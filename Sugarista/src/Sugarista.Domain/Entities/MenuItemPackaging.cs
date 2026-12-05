@@ -15,7 +15,16 @@ public class MenuItemPackaging : BaseAuditableEntity
     {
     }
 
-    public MenuItemPackaging(Guid menuItemId, Guid ingredientId, decimal quantity, string? note = null)
+    public MenuItemPackaging(
+        Guid menuItemId,
+        Guid ingredientId,
+        decimal quantity,
+        string? note = null,
+        decimal? customerPriceOverride = null,
+        bool isChargeable = true,
+        bool isDefault = true,
+        bool isActive = true,
+        bool applyOnTakeAwayOnly = true)
     {
         if (menuItemId == Guid.Empty)
         {
@@ -32,10 +41,22 @@ public class MenuItemPackaging : BaseAuditableEntity
             throw new DomainException("تعداد/مقدار بسته‌بندی باید بزرگ‌تر از صفر باشد.");
         }
 
+        if (customerPriceOverride is < 0m)
+        {
+            throw new DomainException("قیمت بسته‌بندی برای مشتری نمی‌تواند منفی باشد.");
+        }
+
         MenuItemId = menuItemId;
         IngredientId = ingredientId;
         Quantity = Math.Round(quantity, 4, MidpointRounding.AwayFromZero);
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        CustomerPriceOverride = customerPriceOverride.HasValue
+            ? Math.Round(customerPriceOverride.Value, 2, MidpointRounding.AwayFromZero)
+            : null;
+        IsChargeable = isChargeable;
+        IsDefault = isDefault;
+        IsActive = isActive;
+        ApplyOnTakeAwayOnly = applyOnTakeAwayOnly;
     }
 
     public Guid MenuItemId { get; private set; }
@@ -50,14 +71,45 @@ public class MenuItemPackaging : BaseAuditableEntity
 
     public string? Note { get; private set; }
 
-    public void Update(decimal quantity, string? note = null)
+    /// <summary>Optional per-product customer price override (null uses PackagingCatalogProfile.CustomerPrice).</summary>
+    public decimal? CustomerPriceOverride { get; private set; }
+
+    /// <summary>When false, this product packaging is free to the customer (still tracks café UnitCost).</summary>
+    public bool IsChargeable { get; private set; } = true;
+
+    public bool IsDefault { get; private set; } = true;
+
+    public bool IsActive { get; private set; } = true;
+
+    public bool ApplyOnTakeAwayOnly { get; private set; } = true;
+
+    public void Update(
+        decimal quantity,
+        string? note = null,
+        decimal? customerPriceOverride = null,
+        bool isChargeable = true,
+        bool isDefault = true,
+        bool isActive = true,
+        bool applyOnTakeAwayOnly = true)
     {
         if (quantity <= 0m)
         {
             throw new DomainException("تعداد/مقدار بسته‌بندی باید بزرگ‌تر از صفر باشد.");
         }
 
+        if (customerPriceOverride is < 0m)
+        {
+            throw new DomainException("قیمت بسته‌بندی برای مشتری نمی‌تواند منفی باشد.");
+        }
+
         Quantity = Math.Round(quantity, 4, MidpointRounding.AwayFromZero);
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        CustomerPriceOverride = customerPriceOverride.HasValue
+            ? Math.Round(customerPriceOverride.Value, 2, MidpointRounding.AwayFromZero)
+            : null;
+        IsChargeable = isChargeable;
+        IsDefault = isDefault;
+        IsActive = isActive;
+        ApplyOnTakeAwayOnly = applyOnTakeAwayOnly;
     }
 }

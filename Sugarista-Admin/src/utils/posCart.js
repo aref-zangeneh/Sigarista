@@ -249,6 +249,7 @@ export function buildUpsertPayload({
   managerNote = undefined,
   customPackagings = null,
   customPackagingFee = null,
+  smartPackagings = null,
 }) {
   const isNonRevenue =
     action === 'InternalUse' ||
@@ -287,6 +288,24 @@ export function buildUpsertPayload({
     customPackagingFee:
       serviceType === 'TakeAway' && !isNonRevenue && customPackagingFee != null && Number(customPackagingFee) > 0
         ? Math.round(Number(customPackagingFee))
+        : null,
+    smartPackagings:
+      Array.isArray(smartPackagings) && smartPackagings.length > 0
+        ? smartPackagings.map((l) => ({
+            ingredientId: l.ingredientId,
+            scope: l.scope,
+            status: l.status,
+            suggestedQuantity: Number(l.suggestedQuantity || 0),
+            quantity: Number(l.quantity || 0),
+            manualUnitPriceOverride: l.manualUnitPriceOverride ?? null,
+            isChargeableOverride: l.isChargeableOverride ?? null,
+            isSystemGenerated: Boolean(l.isSystemGenerated),
+            isManuallyModified: Boolean(l.isManuallyModified),
+            sourceRuleId: l.sourceRuleId ?? null,
+            sourceReason: l.sourceReason ?? null,
+            relatedMenuItemId: l.relatedMenuItemId ?? null,
+            note: l.note ?? null,
+          }))
         : null,
     items: cart.map((line) => ({
       menuItemId: line.menuItemId,

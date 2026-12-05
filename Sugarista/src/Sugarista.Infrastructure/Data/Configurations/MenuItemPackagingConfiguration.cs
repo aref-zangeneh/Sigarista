@@ -17,6 +17,21 @@ public class MenuItemPackagingConfiguration : IEntityTypeConfiguration<MenuItemP
         builder.Property(x => x.Note)
             .HasMaxLength(300);
 
+        builder.Property(x => x.CustomerPriceOverride)
+            .HasPrecision(18, 2);
+
+        builder.Property(x => x.IsChargeable)
+            .HasDefaultValue(true);
+
+        builder.Property(x => x.IsDefault)
+            .HasDefaultValue(true);
+
+        builder.Property(x => x.IsActive)
+            .HasDefaultValue(true);
+
+        builder.Property(x => x.ApplyOnTakeAwayOnly)
+            .HasDefaultValue(true);
+
         builder.HasOne(x => x.MenuItem)
             .WithMany()
             .HasForeignKey(x => x.MenuItemId)

@@ -298,11 +298,18 @@ const ROUTE_ICONS = {
       <path d="m2 12 10 5 10-5" />
     </>,
   ),
+  'smart-packaging': icon(
+    <>
+      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+      <path d="m3.3 7 8.7 5 8.7-5" />
+      <path d="M12 22V12" />
+    </>,
+  ),
 }
 
 /* ── Sidebar groups (world-class admin nav pattern) ─────── */
 const NAV_GROUPS = [
-  { title: 'اصلی', routes: ['overview', 'live-visitors', 'cost-dashboard', 'orders', 'pos', 'external-sources', 'delivery-methods', 'customers', 'wallets', 'salon', 'incidents', 'customer-demands'] },
+  { title: 'اصلی', routes: ['overview', 'live-visitors', 'cost-dashboard', 'orders', 'pos', 'external-sources', 'delivery-methods', 'smart-packaging', 'customers', 'wallets', 'salon', 'incidents', 'customer-demands'] },
   { title: 'منو و محصولات', routes: ['categories', 'menu-items', 'quick-stock', 'order-list', 'option-templates', 'addons', 'drink-builder', 'discounts', 'modifiers', 'blog', 'content-calendar'] },
   { title: 'آشپزخانه و تولید', routes: ['ingredients', 'recipes', 'production', 'product-wiki'] },
   { title: 'انبار', routes: ['warehouses', 'warehouse-vouchers', 'inventory', 'moq-alerts', 'inventory-purchases', 'suppliers', 'assets', 'maintenance'] },

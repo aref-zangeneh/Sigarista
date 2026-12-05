@@ -308,6 +308,14 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<ExternalSourceSettlement> ExternalSourceSettlements => Set<ExternalSourceSettlement>();
 
+    public DbSet<PackagingCatalogProfile> PackagingCatalogProfiles => Set<PackagingCatalogProfile>();
+
+    public DbSet<PackagingRule> PackagingRules => Set<PackagingRule>();
+
+    public DbSet<OrderPackaging> OrderPackagings => Set<OrderPackaging>();
+
+    public DbSet<OrderPackagingAuditLog> OrderPackagingAuditLogs => Set<OrderPackagingAuditLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

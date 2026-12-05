@@ -328,6 +328,10 @@ export function viewPermissionForRoute(routeId) {
     return PERMISSIONS.pos.view
   }
 
+  if (routeId === 'smart-packaging') {
+    return PERMISSIONS.pos.view
+  }
+
   return PERMISSIONS[routeId]?.view ?? null
 }
 

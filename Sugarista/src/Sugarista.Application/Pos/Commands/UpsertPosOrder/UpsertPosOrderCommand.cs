@@ -4,6 +4,7 @@ using Sugarista.Application.Affiliates.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
 using Sugarista.Application.DeliveryMethods.Services;
+using Sugarista.Application.Packaging.Services;
 using Sugarista.Application.Discounts.Engine;
 using Sugarista.Application.Discounts.Security;
 using Sugarista.Application.DrinkBuilder;
@@ -39,6 +40,21 @@ public record PosPaymentAllocationRequest(
 public record PosCustomPackagingLineRequest(
     Guid IngredientId,
     decimal Quantity);
+
+public record PosSmartPackagingLineRequest(
+    Guid IngredientId,
+    string Scope,
+    string Status,
+    decimal SuggestedQuantity,
+    decimal Quantity,
+    decimal? ManualUnitPriceOverride = null,
+    bool? IsChargeableOverride = null,
+    bool IsSystemGenerated = true,
+    bool IsManuallyModified = false,
+    Guid? SourceRuleId = null,
+    string? SourceReason = null,
+    Guid? RelatedMenuItemId = null,
+    string? Note = null);
 
 public record PosOrderLineRequest(
     Guid MenuItemId,
@@ -80,7 +96,8 @@ public record UpsertPosOrderCommand(
     int RedeemPoints = 0,
     string? ManagerNote = null,
     IReadOnlyCollection<PosCustomPackagingLineRequest>? CustomPackagings = null,
-    decimal? CustomPackagingFee = null) : IRequest<UpsertPosOrderResultDto>;
+    decimal? CustomPackagingFee = null,
+    IReadOnlyCollection<PosSmartPackagingLineRequest>? SmartPackagings = null) : IRequest<UpsertPosOrderResultDto>;
 
 public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCommand>
 {
@@ -230,9 +247,17 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
         }
 
-        var customPackagingFee = serviceType == PosServiceType.TakeAway && request.CustomPackagingFee is > 0m
-            ? Math.Round(request.CustomPackagingFee.Value, 2, MidpointRounding.AwayFromZero)
-            : 0m;
+        OrderPackagingCalculationResult? smartPackagingCalc = null;
+        if (request.SmartPackagings is { Count: > 0 })
+        {
+            smartPackagingCalc = await EvaluateSmartPackagingForPosOrderAsync(request.SmartPackagings, cancellationToken);
+        }
+
+        var customPackagingFee = smartPackagingCalc is not null
+            ? smartPackagingCalc.TotalCustomerCharge
+            : (serviceType == PosServiceType.TakeAway && request.CustomPackagingFee is > 0m
+                ? Math.Round(request.CustomPackagingFee.Value, 2, MidpointRounding.AwayFromZero)
+                : 0m);
         var deliveryFee = (deliveryMethod?.DeliveryFee ?? 0m) + customPackagingFee;
         var totalAmount = itemsTotal + deliveryFee + taxTotal;
 
@@ -816,6 +841,20 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        if (smartPackagingCalc is not null && order.Status != OrderStatus.Cancelled)
+        {
+            await PersistSmartPackagingsAsync(order.Id, smartPackagingCalc, cancellationToken);
+            if (isPaidRevenueAction || isNonRevenueAction)
+            {
+                await SmartPackagingInventoryService.DeductForOrderAsync(
+                    _dbContext,
+                    order.Id,
+                    _currentUserService.UserId,
+                    cancellationToken);
+            }
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
         if (isPaidRevenueAction || isNonRevenueAction)
         {
             await _accountingService.PostOrderPaymentAsync(order, cancellationToken);
@@ -988,8 +1027,13 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             order.Lines.ToList(),
             cancellationToken);
         await DeliveryMethodInventoryService.DeductForOrderAsync(_dbContext, order, cancellationToken);
+        await SmartPackagingInventoryService.DeductForOrderAsync(_dbContext, order.Id, _currentUserService.UserId, cancellationToken);
 
-        if (customPackagings is { Count: > 0 })
+        var hasSmartPackagings = await _dbContext.OrderPackagings
+            .AsNoTracking()
+            .AnyAsync(p => p.OrderId == order.Id, cancellationToken);
+
+        if (!hasSmartPackagings && customPackagings is { Count: > 0 })
         {
             var validLines = customPackagings
                 .Where(p => p.IngredientId != Guid.Empty && p.Quantity > 0m)
@@ -1025,6 +1069,143 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     }
                 }
             }
+        }
+    }
+
+    private async Task<OrderPackagingCalculationResult> EvaluateSmartPackagingForPosOrderAsync(
+        IReadOnlyCollection<PosSmartPackagingLineRequest> incomingLines,
+        CancellationToken cancellationToken)
+    {
+        var ids = incomingLines
+            .Where(l => l.IngredientId != Guid.Empty)
+            .Select(l => l.IngredientId)
+            .Distinct()
+            .ToList();
+
+        var ingredients = await _dbContext.Ingredients
+            .AsNoTracking()
+            .Where(i => ids.Contains(i.Id))
+            .ToListAsync(cancellationToken);
+
+        var profiles = await _dbContext.PackagingCatalogProfiles
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.IngredientId))
+            .ToDictionaryAsync(p => p.IngredientId, cancellationToken);
+
+        var catalogById = ingredients.ToDictionary(
+            i => i.Id,
+            i =>
+            {
+                profiles.TryGetValue(i.Id, out var p);
+                return new PackagingCatalogItemInfo(
+                    IngredientId: i.Id,
+                    Name: i.PersianName,
+                    Code: p?.Code,
+                    Unit: i.Unit,
+                    UnitCost: i.UnitCost,
+                    CustomerPrice: p?.CustomerPrice ?? i.UnitCost,
+                    IsChargeable: p?.IsChargeable ?? true,
+                    Category: p?.Category,
+                    InventoryTrackingEnabled: p?.InventoryTrackingEnabled ?? true,
+                    IsOptionalAvailable: p?.IsOptionalAvailable ?? true,
+                    IsActive: i.IsActive);
+            });
+
+        var states = incomingLines
+            .Where(l => l.IngredientId != Guid.Empty)
+            .Select(l =>
+            {
+                var scope = Enum.TryParse<PackagingScope>(l.Scope, true, out var parsedScope)
+                    ? parsedScope
+                    : PackagingScope.Order;
+                var status = Enum.TryParse<OrderPackagingStatus>(l.Status, true, out var parsedStatus)
+                    ? parsedStatus
+                    : OrderPackagingStatus.Accepted;
+
+                return new ExistingOrderPackagingState(
+                    IngredientId: l.IngredientId,
+                    Scope: scope,
+                    Status: status,
+                    SuggestedQuantity: Math.Max(0m, l.SuggestedQuantity),
+                    Quantity: Math.Max(0m, l.Quantity),
+                    ManualUnitPriceOverride: l.ManualUnitPriceOverride,
+                    IsChargeableOverride: l.IsChargeableOverride,
+                    IsSystemGenerated: l.IsSystemGenerated,
+                    IsManuallyModified: l.IsManuallyModified,
+                    SourceRuleId: l.SourceRuleId,
+                    SourceReason: l.SourceReason,
+                    RelatedMenuItemId: l.RelatedMenuItemId,
+                    Note: l.Note);
+            })
+            .ToList();
+
+        return SmartPackagingEngine.CalculatePricing(states, catalogById);
+    }
+
+    private async Task PersistSmartPackagingsAsync(
+        Guid orderId,
+        OrderPackagingCalculationResult calculation,
+        CancellationToken cancellationToken)
+    {
+        var existing = await _dbContext.OrderPackagings
+            .Where(x => x.OrderId == orderId)
+            .ToListAsync(cancellationToken);
+
+        // Protect finalized/deducted packaging rows from being overwritten
+        if (existing.Any(x => x.InventoryDeducted))
+        {
+            return;
+        }
+
+        if (existing.Count > 0)
+        {
+            _dbContext.OrderPackagings.RemoveRange(existing);
+        }
+
+        var changedBy = _currentUserService.UserId;
+        foreach (var line in calculation.Lines)
+        {
+            var entity = new OrderPackaging(
+                orderId: orderId,
+                ingredientId: line.IngredientId,
+                packagingNameSnapshot: line.PackagingName,
+                packagingCodeSnapshot: line.PackagingCode,
+                scope: line.Scope,
+                status: line.Status,
+                suggestedQuantity: line.SuggestedQuantity,
+                quantity: line.Quantity,
+                unitCostSnapshot: line.UnitCostSnapshot,
+                unitCustomerPriceSnapshot: line.UnitCustomerPriceSnapshot,
+                isChargeable: line.IsChargeable,
+                isSystemGenerated: line.IsSystemGenerated,
+                isManuallyModified: line.IsManuallyModified,
+                sourceRuleId: line.SourceRuleId,
+                sourceReason: line.SourceReason,
+                relatedMenuItemId: line.RelatedMenuItemId,
+                note: line.Note);
+
+            _dbContext.OrderPackagings.Add(entity);
+
+            var action = line.Status switch
+            {
+                OrderPackagingStatus.Removed => "Removed",
+                OrderPackagingStatus.Rejected => "Rejected",
+                OrderPackagingStatus.Modified => "ManualOverride",
+                _ => line.IsSystemGenerated ? "Added" : "ManualAdd"
+            };
+
+            _dbContext.OrderPackagingAuditLogs.Add(new OrderPackagingAuditLog(
+                orderId: orderId,
+                ingredientId: line.IngredientId,
+                packagingName: line.PackagingName,
+                action: action,
+                oldQuantity: line.IsSystemGenerated ? line.SuggestedQuantity : null,
+                newQuantity: line.Quantity,
+                oldPrice: null,
+                newPrice: line.UnitCustomerPriceSnapshot,
+                source: line.IsManuallyModified || !line.IsSystemGenerated ? "Admin" : "System",
+                changedBy: changedBy,
+                reason: line.SourceReason ?? line.Note));
         }
     }
 

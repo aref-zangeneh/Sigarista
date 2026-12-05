@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
+import { toEnglishDigits } from '../utils/persianDigits'
 import {
   ORDER_LIST_UNITS,
   buildWhatsAppOrderMessage,
@@ -13,6 +14,13 @@ import {
 } from '../utils/orderListHelpers'
 import './MenuSectionMinimal.css'
 import './OrderListPage.css'
+
+function parseQty(value, fallback = 0) {
+  if (value === null || value === undefined || value === '') return fallback
+  const normalized = toEnglishDigits(String(value)).replace(/[,،\s]/g, '').replace('٫', '.')
+  const num = Number(normalized)
+  return Number.isFinite(num) ? num : fallback
+}
 
 const STATUS_TABS = [
   { key: 'Pending', label: 'در انتظار سفارش' },
@@ -52,9 +60,10 @@ export function OrderListPage() {
   const [selectedMenuItemId, setSelectedMenuItemId] = useState('')
   const [customItemName, setCustomItemName] = useState('')
   const [addSupplierId, setAddSupplierId] = useState('')
-  const [addQuantity, setAddQuantity] = useState('4')
+  const [addQuantity, setAddQuantity] = useState('1')
   const [addUnit, setAddUnit] = useState('عدد')
   const [addNotes, setAddNotes] = useState('')
+  const [qtyDrafts, setQtyDrafts] = useState({})
 
   // Selection & Export dock state
   const [selectedIds, setSelectedIds] = useState([])
@@ -198,7 +207,7 @@ export function OrderListPage() {
           menuItemId: selectedMenuItemId || null,
           itemName: trimmedName || null,
           supplierId: addSupplierId || null,
-          quantity: Math.max(1, Number(addQuantity) || 1),
+          quantity: Math.max(0.01, parseQty(addQuantity, 1)),
           unit: addUnit || 'عدد',
           notes: addNotes.trim() || null,
           mergeIfPending: true,
@@ -207,7 +216,7 @@ export function OrderListPage() {
 
       setSelectedMenuItemId('')
       setCustomItemName('')
-      setAddQuantity('4')
+      setAddQuantity('1')
       setAddNotes('')
       setIsMessageEdited(false)
       setMessage('محصول به لیست سفارش تأمین‌کننده اضافه شد.')
@@ -314,6 +323,29 @@ export function OrderListPage() {
     }
   }
 
+  const flushPendingQtyDrafts = async (targetItems) => {
+    const entries = (targetItems || [])
+      .map((item) => {
+        const draft = qtyDrafts[item.id]
+        if (draft === undefined) return null
+        const parsed = parseQty(draft, NaN)
+        if (!Number.isFinite(parsed) || parsed <= 0 || parsed === Number(item.quantity)) return null
+        return { item, quantity: parsed }
+      })
+      .filter(Boolean)
+
+    for (const entry of entries) {
+      await handleInlineUpdate(entry.item, { quantity: entry.quantity })
+    }
+    if (entries.length > 0) {
+      setQtyDrafts((prev) => {
+        const next = { ...prev }
+        entries.forEach((e) => delete next[e.item.id])
+        return next
+      })
+    }
+  }
+
   const handleMarkOrdered = async () => {
     const pendingTargets = exportItems.filter((i) => i.status === 'Pending')
     if (!pendingTargets.length || !canUpdate) return
@@ -322,6 +354,7 @@ export function OrderListPage() {
     setError('')
     setMessage('')
     try {
+      await flushPendingQtyDrafts(pendingTargets)
       const res = await apiRequest('/admin/supplier-order-list/mark-ordered', {
         method: 'POST',
         token: session.token,
@@ -373,17 +406,21 @@ export function OrderListPage() {
     }
     setReceiveModal({
       restockMenuItems: true,
-      rows: receivable.map((i) => ({
-        id: i.id,
-        itemName: i.itemName,
-        unit: i.unit || 'عدد',
-        menuItemId: i.menuItemId,
-        orderedQuantity: Number(i.quantity) || 0,
-        receivedQuantity: Number(i.quantity) || 0,
-        currentStock: i.currentStock,
-        expiresAt: '',
-        notes: '',
-      })),
+      rows: receivable.map((i) => {
+        const draftVal = qtyDrafts[i.id] !== undefined ? parseQty(qtyDrafts[i.id], Number(i.quantity) || 0) : Number(i.quantity) || 0
+        const safeQty = draftVal > 0 ? draftVal : Number(i.quantity) || 0
+        return {
+          id: i.id,
+          itemName: i.itemName,
+          unit: i.unit || 'عدد',
+          menuItemId: i.menuItemId,
+          orderedQuantity: safeQty,
+          receivedQuantity: String(safeQty),
+          currentStock: i.currentStock,
+          expiresAt: '',
+          notes: '',
+        }
+      }),
     })
   }
 
@@ -409,7 +446,7 @@ export function OrderListPage() {
         restockMenuItems: Boolean(receiveModal.restockMenuItems),
         adjustments: receiveModal.rows.map((r) => ({
           id: r.id,
-          receivedQuantity: Math.max(0, Number(r.receivedQuantity) || 0),
+          receivedQuantity: Math.max(0, parseQty(r.receivedQuantity, 0)),
           expiresAt: r.expiresAt ? `${r.expiresAt}T00:00:00Z` : null,
           notes: r.notes?.trim() || null,
         })),
@@ -647,9 +684,9 @@ export function OrderListPage() {
               <span>تعداد</span>
               <input
                 className="ltr-input"
-                type="number"
-                min="1"
-                step="any"
+                type="text"
+                inputMode="decimal"
+                placeholder="1"
                 value={addQuantity}
                 onChange={(e) => setAddQuantity(e.target.value)}
               />
@@ -801,33 +838,54 @@ export function OrderListPage() {
                           type="button"
                           className="ol-qty-btn"
                           disabled={!canUpdate || !isPending || Number(item.quantity) <= 1}
-                          onClick={() =>
-                            handleInlineUpdate(item, {
-                              quantity: Math.max(1, Number(item.quantity) - 1),
+                          onClick={() => {
+                            const nextQty = Math.max(1, Number(item.quantity) - 1)
+                            setQtyDrafts((prev) => {
+                              const next = { ...prev }
+                              delete next[item.id]
+                              return next
                             })
-                          }
+                            handleInlineUpdate(item, { quantity: nextQty })
+                          }}
                           aria-label="کاهش تعداد"
                         >
                           −
                         </button>
                         <input
                           className="ltr-input ol-qty-input"
-                          type="number"
-                          min="1"
-                          step="any"
+                          type="text"
+                          inputMode="decimal"
                           disabled={!canUpdate || !isPending}
-                          value={item.quantity}
+                          value={qtyDrafts[item.id] !== undefined ? qtyDrafts[item.id] : String(item.quantity)}
                           onChange={(e) => {
-                            const val = Number(e.target.value)
-                            if (val > 0) {
+                            const raw = e.target.value
+                            setQtyDrafts((prev) => ({ ...prev, [item.id]: raw }))
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              e.currentTarget.blur()
+                            } else if (e.key === 'Escape') {
+                              setQtyDrafts((prev) => {
+                                const next = { ...prev }
+                                delete next[item.id]
+                                return next
+                              })
+                            }
+                          }}
+                          onBlur={() => {
+                            const raw = qtyDrafts[item.id]
+                            if (raw === undefined) return
+                            const val = parseQty(raw, NaN)
+                            setQtyDrafts((prev) => {
+                              const next = { ...prev }
+                              delete next[item.id]
+                              return next
+                            })
+                            if (Number.isFinite(val) && val > 0 && val !== Number(item.quantity)) {
                               setItems((prev) =>
                                 prev.map((r) => (r.id === item.id ? { ...r, quantity: val } : r)),
                               )
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const val = Number(e.target.value)
-                            if (val > 0) {
                               handleInlineUpdate(item, { quantity: val })
                             }
                           }}
@@ -836,9 +894,15 @@ export function OrderListPage() {
                           type="button"
                           className="ol-qty-btn"
                           disabled={!canUpdate || !isPending}
-                          onClick={() =>
-                            handleInlineUpdate(item, { quantity: Number(item.quantity) + 1 })
-                          }
+                          onClick={() => {
+                            const nextQty = Number(item.quantity) + 1
+                            setQtyDrafts((prev) => {
+                              const next = { ...prev }
+                              delete next[item.id]
+                              return next
+                            })
+                            handleInlineUpdate(item, { quantity: nextQty })
+                          }}
                           aria-label="افزایش تعداد"
                         >
                           +
@@ -1105,7 +1169,7 @@ export function OrderListPage() {
 
             <div style={{ padding: '1rem 1.2rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
               {receiveModal.rows.map((row) => {
-                const received = Math.max(0, Number(row.receivedQuantity) || 0)
+                const received = Math.max(0, parseQty(row.receivedQuantity, 0))
                 const diff = received - row.orderedQuantity
                 const hasMenuLink = Boolean(row.menuItemId)
                 const currentStockNum = Number(row.currentStock) || 0
@@ -1158,22 +1222,21 @@ export function OrderListPage() {
                           <button
                             type="button"
                             className="ol-qty-btn"
-                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: Math.max(0, received - 1) })}
+                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: String(Math.max(0, received - 1)) })}
                           >
                             −
                           </button>
                           <input
                             className="ltr-input ol-qty-input"
-                            type="number"
-                            min="0"
-                            step="any"
+                            type="text"
+                            inputMode="decimal"
                             value={row.receivedQuantity}
                             onChange={(e) => updateReceiveRow(row.id, { receivedQuantity: e.target.value })}
                           />
                           <button
                             type="button"
                             className="ol-qty-btn"
-                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: received + 1 })}
+                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: String(received + 1) })}
                           >
                             +
                           </button>

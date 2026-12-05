@@ -562,15 +562,13 @@ export function MenuQuickStockPage() {
       {/* ── Minimal Header & Clickable KPI Filter Strip ── */}
       <section className="panel qs-top-panel">
         <div className="qs-head-row">
-          <div>
-            <h2>موجودی، تاریخ انقضا و قیمت سریع</h2>
-            <p>
-              کنترل آنی موجودی یخچال (کیک و دسر)، ثبت پارت‌های جداگانه با تاریخ انقضا (اولویت فروش خودکار FEFO) و ویرایش سریع قیمت‌ها بدون باز کردن صفحه هر آیتم.
-            </p>
+          <div className="qs-head-title-wrap">
+            <h2>موجودی و انقضای سریع</h2>
+            <span className="qs-head-sub">FEFO · ویرایش آنی موجودی، پارت انقضا و قیمت</span>
           </div>
           <button
             type="button"
-            className="ghost-button qs-refresh-btn"
+            className="qs-refresh-btn"
             disabled={loading}
             onClick={loadBoard}
           >
@@ -585,7 +583,7 @@ export function MenuQuickStockPage() {
               className={`qs-kpi-pill ${statusFilter === 'all' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('all')}
             >
-              <span>همه آیتم‌ها</span>
+              <span>همه</span>
               <strong>{toPersianNumber(summary.totalItems)}</strong>
             </button>
 
@@ -594,7 +592,8 @@ export function MenuQuickStockPage() {
               className={`qs-kpi-pill is-danger ${statusFilter === 'expired' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('expired')}
             >
-              <span>منقضی‌شده</span>
+              <span className="qs-kpi-dot" aria-hidden="true" />
+              <span>منقضی</span>
               <strong>{toPersianNumber(summary.expiredLotsCount)}</strong>
             </button>
 
@@ -603,7 +602,8 @@ export function MenuQuickStockPage() {
               className={`qs-kpi-pill is-warn ${statusFilter === 'expiring' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('expiring')}
             >
-              <span>انقضا نزدیک (۴۸ ساعت)</span>
+              <span className="qs-kpi-dot" aria-hidden="true" />
+              <span>انقضا نزدیک (۴۸س)</span>
               <strong>{toPersianNumber(summary.expiringSoonLotsCount)}</strong>
             </button>
 
@@ -612,6 +612,7 @@ export function MenuQuickStockPage() {
               className={`qs-kpi-pill ${statusFilter === 'out' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('out')}
             >
+              <span className="qs-kpi-dot" aria-hidden="true" />
               <span>ناموجود</span>
               <strong>{toPersianNumber(summary.outOfStockCount)}</strong>
             </button>
@@ -621,18 +622,19 @@ export function MenuQuickStockPage() {
               className={`qs-kpi-pill is-ok ${statusFilter === 'has-lots' ? 'is-active' : ''}`}
               onClick={() => setStatusFilter('has-lots')}
             >
-              <span>پارت‌های فعال یخچال</span>
+              <span className="qs-kpi-dot" aria-hidden="true" />
+              <span>پارت فعال</span>
               <strong>{toPersianNumber(summary.totalActiveLots)}</strong>
             </button>
           </div>
         ) : null}
 
-        {/* ── Search + Category Filter Pills ── */}
+        {/* ── Unified Single-Row Toolbar: Search + Categories + Sort ── */}
         <div className="qs-toolbar">
           <div className="qs-search-wrap">
             <input
               type="search"
-              placeholder="جستجوی سریع نام آیتم (مثلاً تیرامیسو، چیزکیک)..."
+              placeholder="جستجوی سریع آیتم..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -660,25 +662,21 @@ export function MenuQuickStockPage() {
                 </button>
               ))}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: 'var(--muted)' }}>
-              <span>مرتب‌سازی جدول:</span>
-              <select
-                aria-label="مرتب‌سازی جدول موجودی"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                style={{ minHeight: '32px', padding: '0.2rem 0.55rem', fontSize: '0.82rem', width: 'auto' }}
-              >
-                <option value="default">پیش‌فرض منو</option>
-                <option value="stock_desc">بیشترین موجودی (زیاد به کم)</option>
-                <option value="stock_asc">کمترین موجودی (کم به زیاد)</option>
-                <option value="expiry_asc">نزدیک‌ترین تاریخ انقضا</option>
-                <option value="price_desc">بیشترین قیمت فروش</option>
-                <option value="price_asc">کمترین قیمت فروش</option>
-                <option value="name_asc">نام محصول (الفبایی)</option>
-              </select>
-            </label>
-          </div>
+
+          <select
+            className="qs-sort-select"
+            aria-label="مرتب‌سازی جدول موجودی"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+          >
+            <option value="default">مرتب‌سازی: پیش‌فرض</option>
+            <option value="stock_desc">بیشترین موجودی</option>
+            <option value="stock_asc">کمترین موجودی</option>
+            <option value="expiry_asc">نزدیک‌ترین انقضا</option>
+            <option value="price_desc">بیشترین قیمت</option>
+            <option value="price_asc">کمترین قیمت</option>
+            <option value="name_asc">الفبایی</option>
+          </select>
         </div>
       </section>
 
@@ -745,7 +743,11 @@ export function MenuQuickStockPage() {
                 <div
                   key={item.id}
                   className={`qs-item-block ${!item.isActive ? 'is-inactive' : ''} ${
-                    item.expiryStatus === 'expired' ? 'has-expired' : ''
+                    item.expiryStatus === 'expired'
+                      ? 'has-expired'
+                      : item.expiryStatus === 'expiring_soon'
+                        ? 'has-expiring'
+                        : ''
                   }`}
                 >
                   <div className="qs-row">
@@ -823,10 +825,11 @@ export function MenuQuickStockPage() {
                           isLotsOpen ? 'is-open' : ''
                         }`}
                         onClick={() => openLotsPanel(item.id)}
+                        title="مدیریت پارت‌ها و تاریخ انقضا"
                       >
                         {item.lots.length > 0
-                          ? `${toPersianNumber(item.lots.length)} پارت انقضا`
-                          : '+ پارت انقضا'}
+                          ? `${toPersianNumber(item.lots.length)} پارت`
+                          : '+ پارت'}
                         <span aria-hidden="true">{isLotsOpen ? '▴' : '▾'}</span>
                       </button>
                     </div>
@@ -890,7 +893,7 @@ export function MenuQuickStockPage() {
                       </div>
                     </div>
 
-                    {/* Col 6: Save & Optional Sizes */}
+                    {/* Col 6: Sleek Horizontal Action Cluster */}
                     <div className="qs-cell-actions">
                       {canUpdate ? (
                         <button
@@ -900,43 +903,59 @@ export function MenuQuickStockPage() {
                           }`}
                           disabled={isSaving || (!isDirty && !isFlashed)}
                           onClick={() => saveRow(item)}
+                          title="ذخیره تغییرات این ردیف (Enter)"
                         >
-                          {isSaving ? '...' : isFlashed ? '✓ ثبت شد' : 'ذخیره'}
+                          {isSaving ? '...' : isFlashed ? '✓ شد' : 'ثبت'}
                         </button>
                       ) : null}
                       {item.hasSizes ? (
                         <button
                           type="button"
-                          className="qs-sub-btn"
+                          className={`qs-icon-btn ${isSizesOpen ? 'is-active' : ''}`}
                           onClick={() => setExpandedSizesId((cur) => (cur === item.id ? null : item.id))}
+                          title="ویرایش قیمت سایزها (کوچک / متوسط / بزرگ)"
+                          aria-label="سایزها"
                         >
-                          سایزها {isSizesOpen ? '▴' : '▾'}
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 20h16M7 16h10M10 12h4M12 4v4" />
+                          </svg>
                         </button>
                       ) : null}
                       {canAddToOrderList ? (
                         <button
                           type="button"
-                          className="qs-sub-btn"
+                          className={`qs-icon-btn ${orderListFlashed[item.id] ? 'is-ok' : ''}`}
                           disabled={orderListBusyId === item.id}
                           onClick={() => handleSendToOrderList(item)}
-                          title="ارسال این محصول به لیست سفارش تأمین‌کننده (OrderList)"
+                          title={orderListFlashed[item.id] ? 'به لیست سفارش اضافه شد' : 'ارسال به لیست سفارش تأمین‌کننده'}
+                          aria-label="ارسال به لیست سفارش"
                         >
-                          {orderListBusyId === item.id
-                            ? '...'
-                            : orderListFlashed[item.id]
-                              ? '✓ در لیست سفارش'
-                              : '+ لیست سفارش'}
+                          {orderListFlashed[item.id] ? (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          ) : (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="9" cy="21" r="1" />
+                              <circle cx="20" cy="21" r="1" />
+                              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                            </svg>
+                          )}
                         </button>
                       ) : null}
                       {canUpdate ? (
                         <button
                           type="button"
-                          className="qs-sub-btn"
-                          style={{ color: '#b91c1c', borderColor: 'rgba(185, 28, 28, 0.25)' }}
+                          className="qs-icon-btn is-danger"
                           onClick={() => openWasteModal(item)}
-                          title="ثبت ضایعات / خرابی و کسر از موجودی با سند حسابداری (Waste)"
+                          title="ثبت ضایعات / خرابی و کسر از موجودی با سند حسابداری"
+                          aria-label="ثبت ضایعات"
                         >
-                          ثبت ضایعات
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                          </svg>
                         </button>
                       ) : null}
                     </div>

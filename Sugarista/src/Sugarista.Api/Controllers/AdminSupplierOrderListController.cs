@@ -137,7 +137,9 @@ public class AdminSupplierOrderListController : ApiControllerBase
             CategoryName: s.MenuItem.Category?.Name ?? string.Empty,
             CurrentQuantity: s.CurrentQuantity,
             MinAlertQuantity: s.MinAlertQuantity,
-            SuggestedOrderQuantity: Math.Max(1, Math.Ceiling(Math.Max(s.MinAlertQuantity * 2, 4) - s.CurrentQuantity)),
+            SuggestedOrderQuantity: s.MinAlertQuantity > 0
+                ? Math.Max(1, Math.Ceiling(s.MinAlertQuantity - s.CurrentQuantity))
+                : 1,
             IsOutOfStock: s.CurrentQuantity <= 0,
             AlreadyInOrderList: pendingMenuItemIds.Contains(s.MenuItemId)))
             .ToList();

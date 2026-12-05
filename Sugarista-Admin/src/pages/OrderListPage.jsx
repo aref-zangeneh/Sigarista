@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
@@ -64,6 +64,9 @@ export function OrderListPage() {
   const [addUnit, setAddUnit] = useState('عدد')
   const [addNotes, setAddNotes] = useState('')
   const [qtyDrafts, setQtyDrafts] = useState({})
+  const qtyTimersRef = useRef({})
+  const qtyPendingRef = useRef({})
+  const qtySeqRef = useRef({})
 
   // Selection & Export dock state
   const [selectedIds, setSelectedIds] = useState([])
@@ -242,7 +245,7 @@ export function OrderListPage() {
           itemName: suggestion.itemName,
           categoryName: suggestion.categoryName,
           supplierId: addSupplierId || null,
-          quantity: suggestion.suggestedOrderQuantity || 4,
+          quantity: suggestion.suggestedOrderQuantity || 1,
           unit: 'عدد',
           mergeIfPending: true,
         },
@@ -275,7 +278,7 @@ export function OrderListPage() {
             menuItemId: s.menuItemId,
             itemName: s.itemName,
             categoryName: s.categoryName,
-            quantity: s.suggestedOrderQuantity || 4,
+            quantity: s.suggestedOrderQuantity || 1,
             unit: 'عدد',
           })),
         },
@@ -294,17 +297,43 @@ export function OrderListPage() {
 
   const handleInlineUpdate = async (item, patch) => {
     if (!canUpdate) return
+    const nextSeq = (qtySeqRef.current[item.id] || 0) + 1
+    qtySeqRef.current[item.id] = nextSeq
     try {
       const updated = await apiRequest(`/admin/supplier-order-list/${item.id}`, {
         method: 'PUT',
         token: session.token,
         body: patch,
       })
-      setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)))
+      // Ignore stale responses if a newer update for this item was already issued
+      if (qtySeqRef.current[item.id] === nextSeq) {
+        setItems((prev) => prev.map((row) => (row.id === item.id ? updated : row)))
+      }
       setIsMessageEdited(false)
     } catch (requestError) {
       setError(getReadableError(requestError))
     }
+  }
+
+  const scheduleQtySave = (item, nextQty) => {
+    const safeQty = Math.max(0.01, Number(nextQty))
+    if (!Number.isFinite(safeQty)) return
+
+    // Immediate optimistic update so rapid +/- clicks never read stale state
+    setItems((prev) => prev.map((r) => (r.id === item.id ? { ...r, quantity: safeQty } : r)))
+    qtyPendingRef.current[item.id] = { item, quantity: safeQty }
+
+    if (qtyTimersRef.current[item.id]) {
+      clearTimeout(qtyTimersRef.current[item.id])
+    }
+    qtyTimersRef.current[item.id] = setTimeout(() => {
+      const pending = qtyPendingRef.current[item.id]
+      delete qtyTimersRef.current[item.id]
+      delete qtyPendingRef.current[item.id]
+      if (pending) {
+        handleInlineUpdate(pending.item, { quantity: pending.quantity })
+      }
+    }, 260)
   }
 
   const handleDeleteItem = async (id) => {
@@ -324,23 +353,35 @@ export function OrderListPage() {
   }
 
   const flushPendingQtyDrafts = async (targetItems) => {
-    const entries = (targetItems || [])
-      .map((item) => {
-        const draft = qtyDrafts[item.id]
-        if (draft === undefined) return null
-        const parsed = parseQty(draft, NaN)
-        if (!Number.isFinite(parsed) || parsed <= 0 || parsed === Number(item.quantity)) return null
-        return { item, quantity: parsed }
-      })
-      .filter(Boolean)
+    const updates = new Map()
 
-    for (const entry of entries) {
+    // 1. Flush any debounced +/- saves
+    Object.entries(qtyPendingRef.current).forEach(([id, entry]) => {
+      if (qtyTimersRef.current[id]) {
+        clearTimeout(qtyTimersRef.current[id])
+        delete qtyTimersRef.current[id]
+      }
+      updates.set(id, entry)
+    })
+    qtyPendingRef.current = {}
+
+    // 2. Flush any unblurred typed drafts
+    ;(targetItems || []).forEach((item) => {
+      const draft = qtyDrafts[item.id]
+      if (draft === undefined) return
+      const parsed = parseQty(draft, NaN)
+      if (Number.isFinite(parsed) && parsed > 0) {
+        updates.set(item.id, { item, quantity: parsed })
+      }
+    })
+
+    for (const [, entry] of updates) {
       await handleInlineUpdate(entry.item, { quantity: entry.quantity })
     }
-    if (entries.length > 0) {
+    if (updates.size > 0) {
       setQtyDrafts((prev) => {
         const next = { ...prev }
-        entries.forEach((e) => delete next[e.item.id])
+        updates.forEach((_, id) => delete next[id])
         return next
       })
     }
@@ -398,12 +439,13 @@ export function OrderListPage() {
     }
   }
 
-  const openReceiveInspection = (targetItems) => {
+  const openReceiveInspection = async (targetItems) => {
     const receivable = (targetItems || []).filter((i) => i.status === 'Ordered' || i.status === 'Pending')
     if (receivable.length === 0) {
       setError('قلمی در وضعیت «سفارش داده‌شده» یا «در انتظار» برای بررسی تحویل وجود ندارد.')
       return
     }
+    await flushPendingQtyDrafts(receivable)
     setReceiveModal({
       restockMenuItems: true,
       rows: receivable.map((i) => {
@@ -839,13 +881,16 @@ export function OrderListPage() {
                           className="ol-qty-btn"
                           disabled={!canUpdate || !isPending || Number(item.quantity) <= 1}
                           onClick={() => {
-                            const nextQty = Math.max(1, Number(item.quantity) - 1)
+                            const currentVal = qtyDrafts[item.id] !== undefined
+                              ? parseQty(qtyDrafts[item.id], Number(item.quantity) || 1)
+                              : Number(item.quantity) || 1
+                            const nextQty = Math.max(1, currentVal - 1)
                             setQtyDrafts((prev) => {
                               const next = { ...prev }
                               delete next[item.id]
                               return next
                             })
-                            handleInlineUpdate(item, { quantity: nextQty })
+                            scheduleQtySave(item, nextQty)
                           }}
                           aria-label="کاهش تعداد"
                         >
@@ -883,10 +928,7 @@ export function OrderListPage() {
                               return next
                             })
                             if (Number.isFinite(val) && val > 0 && val !== Number(item.quantity)) {
-                              setItems((prev) =>
-                                prev.map((r) => (r.id === item.id ? { ...r, quantity: val } : r)),
-                              )
-                              handleInlineUpdate(item, { quantity: val })
+                              scheduleQtySave(item, val)
                             }
                           }}
                         />
@@ -895,13 +937,16 @@ export function OrderListPage() {
                           className="ol-qty-btn"
                           disabled={!canUpdate || !isPending}
                           onClick={() => {
-                            const nextQty = Number(item.quantity) + 1
+                            const currentVal = qtyDrafts[item.id] !== undefined
+                              ? parseQty(qtyDrafts[item.id], Number(item.quantity) || 1)
+                              : Number(item.quantity) || 1
+                            const nextQty = currentVal + 1
                             setQtyDrafts((prev) => {
                               const next = { ...prev }
                               delete next[item.id]
                               return next
                             })
-                            handleInlineUpdate(item, { quantity: nextQty })
+                            scheduleQtySave(item, nextQty)
                           }}
                           aria-label="افزایش تعداد"
                         >
@@ -1222,7 +1267,19 @@ export function OrderListPage() {
                           <button
                             type="button"
                             className="ol-qty-btn"
-                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: String(Math.max(0, received - 1)) })}
+                            onClick={() =>
+                              setReceiveModal((prev) => {
+                                if (!prev) return prev
+                                return {
+                                  ...prev,
+                                  rows: prev.rows.map((r) => {
+                                    if (r.id !== row.id) return r
+                                    const cur = Math.max(0, parseQty(r.receivedQuantity, 0))
+                                    return { ...r, receivedQuantity: String(Math.max(0, cur - 1)) }
+                                  }),
+                                }
+                              })
+                            }
                           >
                             −
                           </button>
@@ -1236,7 +1293,19 @@ export function OrderListPage() {
                           <button
                             type="button"
                             className="ol-qty-btn"
-                            onClick={() => updateReceiveRow(row.id, { receivedQuantity: String(received + 1) })}
+                            onClick={() =>
+                              setReceiveModal((prev) => {
+                                if (!prev) return prev
+                                return {
+                                  ...prev,
+                                  rows: prev.rows.map((r) => {
+                                    if (r.id !== row.id) return r
+                                    const cur = Math.max(0, parseQty(r.receivedQuantity, 0))
+                                    return { ...r, receivedQuantity: String(cur + 1) }
+                                  }),
+                                }
+                              })
+                            }
                           >
                             +
                           </button>

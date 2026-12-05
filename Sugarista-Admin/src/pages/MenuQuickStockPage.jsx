@@ -125,10 +125,9 @@ export function MenuQuickStockPage() {
     setOrderListBusyId(item.id)
     setError('')
     try {
-      const suggestedQty = Math.max(
-        1,
-        Math.ceil(Math.max((item.minAlertQuantity || 2) * 2, 4) - (item.currentQuantity || 0)),
-      )
+      const minAlert = Number(item.minAlertQuantity) || 0
+      const currentQty = Number(item.currentQuantity) || 0
+      const suggestedQty = minAlert > 0 ? Math.max(1, Math.ceil(minAlert - currentQty)) : 1
       await apiRequest('/admin/supplier-order-list', {
         method: 'POST',
         token: session.token,

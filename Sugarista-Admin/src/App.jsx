@@ -32,6 +32,7 @@ import { WarehouseVouchersPage } from './pages/WarehouseVouchersPage.jsx'
 import { ProductionPage } from './pages/ProductionPage'
 import { RecordSalePage } from './pages/RecordSalePage'
 import { PosPage } from './pages/PosPage'
+import { ExternalOrderSourcesPage } from './pages/ExternalOrderSourcesPage.jsx'
 import { AccountingPage } from './pages/AccountingPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { CustomersPage } from './pages/CustomersPage'
@@ -101,6 +102,7 @@ const pageComponents = {
   production: ProductionPage,
   'record-sale': RecordSalePage,
   pos: PosPage,
+  'external-sources': ExternalOrderSourcesPage,
   'delivery-methods': DeliveryMethodsPage,
   accounting: AccountingPage,
   orders: OrdersPage,

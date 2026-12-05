@@ -6,6 +6,7 @@ import { ImageUploader } from '../components/ImageUploader'
 import { MenuItemOptionGroupsPanel } from '../components/MenuItemOptionGroupsPanel'
 import { MenuItemBundlePanel } from '../components/MenuItemBundlePanel.jsx'
 import { MenuItemPackagingReportPanel } from '../components/MenuItemPackagingReportPanel.jsx'
+import { MenuItemInlinePricingPanel } from '../components/MenuItemInlinePricingPanel.jsx'
 import { MenuItemPriceHistoryModal } from '../components/MenuItemPriceHistoryModal.jsx'
 import { NumberStepperInput } from '../components/NumberStepperInput.jsx'
 import { GeminiDraftButton } from '../components/GeminiDraftButton.jsx'
@@ -367,11 +368,23 @@ export function MenuItemsPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'pricing'}
+            className={`mi-tab-btn ${activeTab === 'pricing' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('pricing')}
+          >
+            💰 قیمت‌گذاری سریع
+            {pricingItems?.length ? (
+              <span className="mi-tab-count">{toPersianNumber(pricingItems.length)}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'extras'}
             className={`mi-tab-btn ${activeTab === 'extras' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('extras')}
           >
-            ⚙️ قیمت‌گذاری، پکیج‌ها و آپشن‌ها
+            ⚙️ بسته‌بندی، پکیج‌ها و آپشن‌ها
           </button>
         </div>
 
@@ -1214,6 +1227,26 @@ export function MenuItemsPage() {
         </section>
         ) : null}
 
+        {activeTab === 'pricing' ? (
+        <MenuItemInlinePricingPanel
+          items={pricingItems}
+          loading={pricingLoading}
+          saving={sharedSaving}
+          token={session.token}
+          apiRequest={apiRequest}
+          getReadableError={getReadableError}
+          toPersianNumber={toPersianNumber}
+          setMessage={setMessage}
+          setError={setError}
+          onReload={async () => {
+            await loadPricing()
+            if (bumpTableReload) bumpTableReload()
+          }}
+          onApplyBulkMarkup={applyPricing}
+          onOpenPriceHistory={openMenuItemPriceHistory}
+        />
+        ) : null}
+
         {activeTab === 'extras' ? (
         <>
         <MenuItemPackagingReportPanel
@@ -1226,48 +1259,6 @@ export function MenuItemsPage() {
           toPersianNumber={toPersianNumber}
           focusMenuItemId={menuItemForm.id ?? ''}
         />
-
-        <section className="panel pricing-panel">
-          <div className="panel-head">
-            <div>
-              <h3>قیمت‌گذاری خودکار روی قیمت تمام‌شده</h3>
-              <p>
-                قیمت تمام‌شده از فرمول (مواد اولیه + بسته‌بندی) با آخرین بهای خرید محاسبه می‌شود؛ درصد سود را بدهید تا قیمت
-                نهایی انواع سایز خودکار محاسبه و ثبت شود. قیمت نهایی در منوی دیجیتال همان‌جا نمایش داده می‌شود.
-              </p>
-            </div>
-            <div className="pricing-bulk-controls">
-              <label>
-                <span>درصد سود گروهی (٪)</span>
-                <input
-                  className="ltr-input"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={bulkMarkup}
-                  onChange={(event) => setBulkMarkup(event.target.value)}
-                />
-              </label>
-              <button
-                type="button"
-                className="primary-button"
-                disabled={sharedSaving || pricingLoading}
-                onClick={() => applyPricing({ itemIds: null, markupPercent: bulkMarkup })}
-              >
-                اعمال روی همه
-              </button>
-            </div>
-          </div>
-          {pricingLoading ? (
-            <p className="feedback">در حال محاسبه قیمت تمام‌شده آیتم‌ها...</p>
-          ) : (
-            <DataTable
-              data={pricingItems}
-              columns={pricingColumns}
-              searchPlaceholder="جستجو در قیمت‌گذاری..."
-            />
-          )}
-        </section>
 
         <MenuItemBundlePanel
           session={session}

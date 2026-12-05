@@ -291,11 +291,18 @@ const ROUTE_ICONS = {
       <line x1="3" y1="10" x2="21" y2="10" />
     </>,
   ),
+  'external-sources': icon(
+    <>
+      <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+      <path d="m2 17 10 5 10-5" />
+      <path d="m2 12 10 5 10-5" />
+    </>,
+  ),
 }
 
 /* ── Sidebar groups (world-class admin nav pattern) ─────── */
 const NAV_GROUPS = [
-  { title: 'اصلی', routes: ['overview', 'live-visitors', 'cost-dashboard', 'orders', 'pos', 'delivery-methods', 'customers', 'wallets', 'salon', 'incidents', 'customer-demands'] },
+  { title: 'اصلی', routes: ['overview', 'live-visitors', 'cost-dashboard', 'orders', 'pos', 'external-sources', 'delivery-methods', 'customers', 'wallets', 'salon', 'incidents', 'customer-demands'] },
   { title: 'منو و محصولات', routes: ['categories', 'menu-items', 'quick-stock', 'order-list', 'option-templates', 'addons', 'drink-builder', 'discounts', 'modifiers', 'blog', 'content-calendar'] },
   { title: 'آشپزخانه و تولید', routes: ['ingredients', 'recipes', 'production', 'product-wiki'] },
   { title: 'انبار', routes: ['warehouses', 'warehouse-vouchers', 'inventory', 'moq-alerts', 'inventory-purchases', 'suppliers', 'assets', 'maintenance'] },

@@ -10,10 +10,13 @@ public record MenuItemPricingDto(
     Guid Id,
     string PersianName,
     string EnglishName,
+    Guid CategoryId,
     string CategoryName,
     bool IsActive,
     bool HasRecipe,
     int RecipeLineCount,
+    decimal Price,
+    decimal? PurchasePrice,
     decimal CostPerServing,
     decimal? MarkupPercent,
     decimal? SmallPrice,
@@ -51,7 +54,8 @@ public class GetMenuItemPricingQueryHandler : IRequestHandler<GetMenuItemPricing
             .ThenInclude(bundle => bundle.ComponentMenuItem)
             .ThenInclude(comp => comp.RecipeItems)
             .ThenInclude(line => line.Ingredient)
-            .OrderBy(item => item.DisplayOrder)
+            .OrderBy(item => item.Category.DisplayOrder)
+            .ThenBy(item => item.DisplayOrder)
             .ThenBy(item => item.PersianName)
             .ToListAsync(cancellationToken);
 
@@ -62,6 +66,10 @@ public class GetMenuItemPricingQueryHandler : IRequestHandler<GetMenuItemPricing
             var cost = item.IsBundle && item.BundleItems.Count > 0
                 ? BundlePricingService.Evaluate(item, item.BundleItems.ToList()).TotalCostPerServing
                 : MenuPricingService.ComputeCostPerServing(item);
+            if (cost <= 0m && item.PurchasePrice is > 0m)
+            {
+                cost = item.PurchasePrice.Value;
+            }
             var hasRecipe = item.RecipeItems.Count > 0 ||
                 (item.IsBundle && item.BundleItems.Any(b => b.ComponentMenuItem?.RecipeItems.Count > 0));
             var recipeLineCount = item.IsBundle && item.BundleItems.Count > 0
@@ -74,10 +82,13 @@ public class GetMenuItemPricingQueryHandler : IRequestHandler<GetMenuItemPricing
                 item.Id,
                 item.PersianName,
                 item.EnglishName,
+                item.CategoryId,
                 item.Category?.Name ?? string.Empty,
                 item.IsActive,
                 hasRecipe,
                 recipeLineCount,
+                item.Price,
+                item.PurchasePrice,
                 Math.Round(cost, 2),
                 item.MarkupPercent,
                 item.SmallPrice,

@@ -108,6 +108,90 @@ public class AdminMenuItemsController : ApiControllerBase
         return Ok(await Mediator.Send(command, cancellationToken));
     }
 
+    [HttpPatch("{id:guid}/inline-price")]
+    [RequirePermission(AdminPermissions.MenuItems.Update)]
+    public async Task<IActionResult> UpdateInlinePrice(
+        Guid id,
+        [FromBody] InlineMenuItemPriceRequest request,
+        [FromServices] Sugarista.Application.Common.Interfaces.IApplicationDbContext dbContext,
+        [FromServices] Sugarista.Application.Common.Interfaces.ICurrentUserService currentUserService,
+        CancellationToken cancellationToken)
+    {
+        var item = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(
+            dbContext.MenuItems,
+            x => x.Id == id,
+            cancellationToken);
+        if (item is null)
+        {
+            return NotFound(new { message = "آیتم منو پیدا نشد." });
+        }
+
+        var previousSalePrice = item.Price;
+        var previousPurchasePrice = item.PurchasePrice;
+
+        var hasSizes = item.SmallPrice.HasValue || item.MediumPrice.HasValue || item.LargePrice.HasValue;
+        var nextSmall = request.SmallPrice ?? item.SmallPrice;
+        var nextMedium = request.MediumPrice ?? item.MediumPrice;
+        var nextLarge = request.LargePrice ?? item.LargePrice;
+        var nextPrice = hasSizes
+            ? (nextMedium ?? nextSmall ?? nextLarge ?? request.Price ?? item.Price)
+            : (request.Price ?? item.Price);
+        var nextPurchase = request.PurchasePrice.HasValue ? request.PurchasePrice : item.PurchasePrice;
+
+        item.ApplyQuickPricingAndAvailability(
+            price: nextPrice,
+            specialOfferPrice: item.SpecialOfferPrice,
+            purchasePrice: nextPurchase,
+            smallPrice: nextSmall,
+            smallSpecialOfferPrice: item.SmallSpecialOfferPrice,
+            mediumPrice: nextMedium,
+            mediumSpecialOfferPrice: item.MediumSpecialOfferPrice,
+            largePrice: nextLarge,
+            largeSpecialOfferPrice: item.LargeSpecialOfferPrice,
+            isActive: null,
+            isOrderable: null);
+
+        if (request.MarkupPercent.HasValue)
+        {
+            item.SetMarkupPercent(request.MarkupPercent.Value);
+        }
+
+        if (item.Price != previousSalePrice || item.PurchasePrice != previousPurchasePrice)
+        {
+            dbContext.MenuItemPriceHistories.Add(
+                Sugarista.Domain.Entities.MenuItemPriceHistory.Create(
+                    item.Id,
+                    previousPurchasePrice,
+                    item.PurchasePrice,
+                    previousSalePrice,
+                    item.Price,
+                    Sugarista.Domain.Entities.MenuItemPriceHistory.SourceManualEdit,
+                    "ویرایش سریع قیمت از جدول قیمت‌گذاری",
+                    currentUserService.UserId));
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(new
+        {
+            item.Id,
+            item.Price,
+            item.SmallPrice,
+            item.MediumPrice,
+            item.LargePrice,
+            item.PurchasePrice,
+            item.MarkupPercent
+        });
+    }
+
+    public sealed record InlineMenuItemPriceRequest(
+        decimal? Price = null,
+        decimal? SmallPrice = null,
+        decimal? MediumPrice = null,
+        decimal? LargePrice = null,
+        decimal? PurchasePrice = null,
+        decimal? MarkupPercent = null);
+
     [HttpGet("options")]
     [RequireAnyPermission(
         AdminPermissions.MenuItems.View,

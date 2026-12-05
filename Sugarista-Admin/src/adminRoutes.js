@@ -32,6 +32,7 @@ export const adminRoutes = [
   { id: 'production', path: 'production', label: 'تولید' },
   { id: 'record-sale', path: 'record-sale', label: 'ثبت فروش' },
   { id: 'pos', path: 'pos', label: 'صندوق فروش' },
+  { id: 'external-sources', path: 'external-sources', label: 'منابع سفارش (اسنپ و ...)' },
   { id: 'delivery-methods', path: 'delivery-methods', label: 'روش‌های تحویل' },
   { id: 'accounting', path: 'accounting', label: 'حسابداری' },
   { id: 'exports', path: 'exports', label: 'خروجی اکسل' },

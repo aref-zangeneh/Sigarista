@@ -289,5 +289,15 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.SupplierProposal> SupplierProposals { get; }
 
+    DbSet<Sugarista.Domain.Entities.ExternalOrderSource> ExternalOrderSources { get; }
+
+    DbSet<Sugarista.Domain.Entities.ExternalOrderSourceItem> ExternalOrderSourceItems { get; }
+
+    DbSet<Sugarista.Domain.Entities.ExternalOrder> ExternalOrders { get; }
+
+    DbSet<Sugarista.Domain.Entities.ExternalOrderLine> ExternalOrderLines { get; }
+
+    DbSet<Sugarista.Domain.Entities.ExternalSourceSettlement> ExternalSourceSettlements { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

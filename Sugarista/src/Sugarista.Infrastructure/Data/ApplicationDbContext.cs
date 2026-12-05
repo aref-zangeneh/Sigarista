@@ -298,6 +298,16 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
 
+    public DbSet<ExternalOrderSource> ExternalOrderSources => Set<ExternalOrderSource>();
+
+    public DbSet<ExternalOrderSourceItem> ExternalOrderSourceItems => Set<ExternalOrderSourceItem>();
+
+    public DbSet<ExternalOrder> ExternalOrders => Set<ExternalOrder>();
+
+    public DbSet<ExternalOrderLine> ExternalOrderLines => Set<ExternalOrderLine>();
+
+    public DbSet<ExternalSourceSettlement> ExternalSourceSettlements => Set<ExternalSourceSettlement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

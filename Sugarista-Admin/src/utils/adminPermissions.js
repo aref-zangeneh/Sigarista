@@ -324,6 +324,10 @@ export function viewPermissionForRoute(routeId) {
     return PERMISSIONS['warehouse-vouchers'].view
   }
 
+  if (routeId === 'external-sources') {
+    return PERMISSIONS.pos.view
+  }
+
   return PERMISSIONS[routeId]?.view ?? null
 }
 

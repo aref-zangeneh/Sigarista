@@ -27,54 +27,7 @@
   unicode-bidi: plaintext;
 }
 
-/* Crisp, uniform, perfectly aligned checkboxes across all of POS
-   (shields against global App.css `input { width: 100%; padding: 8px 12px }`) */
-.pos-layout input[type='checkbox'] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  max-width: 18px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border-radius: 6px !important;
-  border: 1.5px solid var(--pos-border) !important;
-  background: var(--pos-surface) !important;
-  display: inline-grid !important;
-  place-content: center;
-  flex: 0 0 18px;
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.pos-layout input[type='checkbox']::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  transform: scale(0);
-  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: inset 1em 1em #fff;
-  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
-}
-
-.pos-layout input[type='checkbox']:hover {
-  border-color: var(--pos-green) !important;
-}
-
-.pos-layout input[type='checkbox']:checked {
-  background: var(--pos-green) !important;
-  border-color: var(--pos-green) !important;
-}
-
-.pos-layout input[type='checkbox']:checked::before {
-  transform: scale(1);
-}
-
-.pos-layout input[type='checkbox']:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pos-green-soft);
-}
+/* POS checkboxes inherit the global pure-CSS iOS pill toggle from toggleCheckbox.css */
 
 .pos-shell {
   display: grid;
@@ -2016,16 +1969,6 @@
 .pos-exclude-accounting-toggle:hover {
   border-color: var(--pos-border);
   color: var(--pos-ink);
-}
-
-.pos-exclude-accounting-toggle input[type='checkbox'] {
-  width: 16px !important;
-  height: 16px !important;
-  min-width: 16px;
-  margin: 0;
-  flex: 0 0 auto;
-  accent-color: var(--pos-green);
-  cursor: pointer;
 }
 
 .pos-manual-discount-box {

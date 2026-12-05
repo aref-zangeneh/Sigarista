@@ -1154,6 +1154,7 @@ export function PosPage() {
   const [managerNoteModalOrder, setManagerNoteModalOrder] = useState(null)
   const [demandModalOpen, setDemandModalOpen] = useState(false)
   const [demandItem, setDemandItem] = useState('')
+  const [demandCategory, setDemandCategory] = useState('HotDrink')
   const [demandPhone, setDemandPhone] = useState('')
   const [demandSaving, setDemandSaving] = useState(false)
   const [shiftModalOpen, setShiftModalOpen] = useState(false)
@@ -4071,15 +4072,19 @@ export function PosPage() {
                   token: session.token,
                   body: {
                     requestedItem: demandItem.trim(),
-                    category: 'Drink',
+                    category: demandCategory,
                     requestedCount: 1,
                     channel: 'POS',
                     customerName: customerName.trim() || null,
                     customerPhone: demandPhone.trim() || null,
                   },
                 })
+                const savedItem = demandItem.trim()
                 setDemandModalOpen(false)
-                setMessage(`تقاضای مشتری برای «${demandItem.trim()}» با موفقیت ثبت شد.`)
+                setDemandItem('')
+                setDemandPhone('')
+                setDemandCategory('HotDrink')
+                setMessage(`تقاضای مشتری برای «${savedItem}» با موفقیت ثبت شد و در بخش نیازمندی‌های مشتریان قرار گرفت.`)
               } catch (err) {
                 setError(getReadableError(err))
               } finally {
@@ -4109,6 +4114,21 @@ export function PosPage() {
                   value={demandItem}
                   onChange={(e) => setDemandItem(e.target.value)}
                 />
+              </label>
+              <label style={{ display: 'grid', gap: '0.3rem' }}>
+                <span>دسته‌بندی</span>
+                <select
+                  value={demandCategory}
+                  onChange={(e) => setDemandCategory(e.target.value)}
+                >
+                  <option value="HotDrink">نوشیدنی گرم</option>
+                  <option value="ColdDrink">نوشیدنی سرد</option>
+                  <option value="CakeAndDessert">کیک و دسر</option>
+                  <option value="BakeryAndFood">بیکری و غذا</option>
+                  <option value="MilkOrAddon">شیر گیاهی / افزودنی</option>
+                  <option value="ServiceOrFacility">سرویس و امکانات</option>
+                  <option value="Other">سایر</option>
+                </select>
               </label>
               <label style={{ display: 'grid', gap: '0.3rem' }}>
                 <span>شماره موبایل مشتری (اختیاری — برای اطلاع‌رسانی)</span>

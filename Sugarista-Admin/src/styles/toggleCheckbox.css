@@ -1,0 +1,107 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Universal iOS-Style Green Pill Toggle Switch for All Checkboxes
+   100% pure CSS — zero external requests, zero assets, RTL & Dark-mode ready.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+input[type='checkbox']:not(.sr-only):not([hidden]) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative !important;
+  display: inline-block !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background-color: #d9dce0 !important;
+  background-image: none !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.16),
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.08) !important;
+  vertical-align: middle !important;
+  flex: 0 0 38px !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+  outline: none;
+  direction: ltr !important;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.16s ease !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden])::before {
+  content: '' !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  right: auto !important;
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow:
+    0 1px 2.5px rgba(0, 0, 0, 0.24),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06) !important;
+  clip-path: none !important;
+  transform: translateX(0) !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden])::after {
+  content: none !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):checked {
+  background-color: #2cc90b !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(15, 115, 0, 0.34),
+    inset 0 0 0 1.5px #22a808 !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):checked::before {
+  transform: translateX(16px) !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):focus-visible {
+  box-shadow:
+    inset 0 1.5px 2px rgba(0, 0, 0, 0.16),
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.08),
+    0 0 0 3px rgba(44, 201, 11, 0.28) !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):checked:focus-visible {
+  box-shadow:
+    inset 0 1.5px 2px rgba(15, 115, 0, 0.34),
+    inset 0 0 0 1.5px #22a808,
+    0 0 0 3px rgba(44, 201, 11, 0.32) !important;
+}
+
+input[type='checkbox']:not(.sr-only):not([hidden]):disabled {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+}
+
+/* ── Dark Mode Harmony ──────────────────────────────────────────────────── */
+[data-theme='dark'] input[type='checkbox']:not(.sr-only):not([hidden]) {
+  background-color: #3a4252 !important;
+  box-shadow:
+    inset 0 1.5px 2.5px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme='dark'] input[type='checkbox']:not(.sr-only):not([hidden]):checked {
+  background-color: #2cc90b !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(10, 95, 0, 0.42),
+    inset 0 0 0 1.5px #22a808 !important;
+}

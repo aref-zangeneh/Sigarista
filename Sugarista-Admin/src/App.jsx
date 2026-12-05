@@ -69,6 +69,7 @@ import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
 import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
 import './App.css'
+import './styles/toggleCheckbox.css'
 
 const pageComponents = {
   overview: DashboardPage,

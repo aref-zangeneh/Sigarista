@@ -8,6 +8,8 @@ import './SmartPackagingPage.css'
 
 const EMPTY_CATALOG_FORM = {
   ingredientId: null,
+  existingIngredientId: '',
+  createMode: 'existing', // 'existing' (pick from Ingredients kind=packaging) | 'new'
   name: '',
   englishName: '',
   code: '',
@@ -132,12 +134,45 @@ export function SmartPackagingPage() {
   }, [activeTab, loadAnalytics, setError])
 
   // ── Catalog CRUD ────────────────────────────────────────────────────────
+  function handlePickExistingPackagingIngredient(ingredientId) {
+    const found = catalog.find((c) => c.ingredientId === ingredientId)
+    if (!found) {
+      setCatalogForm((p) => ({ ...p, existingIngredientId: '' }))
+      return
+    }
+    setCatalogForm((p) => ({
+      ...p,
+      existingIngredientId: found.ingredientId,
+      name: found.name,
+      englishName: found.englishName || '',
+      code: found.code || '',
+      unit: found.unit || 'pieces',
+      unitCost: String(Math.round(found.unitCost || 0)),
+      customerPrice: String(Math.round(found.customerPrice || found.unitCost || 0)),
+      isChargeable: found.isChargeable ?? true,
+      category: found.category || 'پاکت',
+      description: found.description ?? '',
+      inventoryTrackingEnabled: found.inventoryTrackingEnabled ?? true,
+      isOptionalAvailable: found.isOptionalAvailable ?? true,
+      isActive: found.isActive ?? true,
+      minAlertQuantity: String(found.minAlertQuantity ?? 0),
+    }))
+  }
+
   async function handleSaveCatalog(e) {
     e.preventDefault()
-    if (!catalogForm.name.trim() || savingCatalog) return
+    if (savingCatalog) return
+    if (!catalogForm.ingredientId && catalogForm.createMode === 'existing' && !catalogForm.existingIngredientId) {
+      setError('لطفاً یک قلم بسته‌بندی از لیست مواد اولیه انتخاب کنید.')
+      return
+    }
+    if (!catalogForm.name.trim()) return
     setSavingCatalog(true)
     setError('')
     const body = {
+      existingIngredientId: !catalogForm.ingredientId && catalogForm.createMode === 'existing'
+        ? catalogForm.existingIngredientId
+        : null,
       name: catalogForm.name.trim(),
       englishName: catalogForm.englishName.trim() || null,
       code: catalogForm.code.trim() || null,
@@ -412,6 +447,43 @@ export function SmartPackagingPage() {
         <section className="sp-card">
           {catalogEditorOpen && (
             <form className="sp-form-grid" onSubmit={handleSaveCatalog}>
+              {!catalogForm.ingredientId && (
+                <div style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`sp-btn sp-btn-sm ${catalogForm.createMode === 'existing' ? 'sp-btn-primary' : ''}`}
+                      onClick={() => setCatalogForm((p) => ({ ...p, createMode: 'existing' }))}
+                    >
+                      انتخاب از مواد اولیه (دسته بسته‌بندی)
+                    </button>
+                    <button
+                      type="button"
+                      className={`sp-btn sp-btn-sm ${catalogForm.createMode === 'new' ? 'sp-btn-primary' : ''}`}
+                      onClick={() => setCatalogForm((p) => ({ ...EMPTY_CATALOG_FORM, createMode: 'new' }))}
+                    >
+                      + ثبت قلم کاملاً جدید
+                    </button>
+                  </div>
+                  {catalogForm.createMode === 'existing' && (
+                    <div className="sp-field" style={{ flex: '1 1 280px', maxWidth: 420 }}>
+                      <select
+                        className="sp-input"
+                        required
+                        value={catalogForm.existingIngredientId}
+                        onChange={(e) => handlePickExistingPackagingIngredient(e.target.value)}
+                      >
+                        <option value="">-- انتخاب قلم بسته‌بندی از مواد اولیه ({toPersianNumber(catalog.length)} مورد) --</option>
+                        {catalog.map((c) => (
+                          <option key={c.ingredientId} value={c.ingredientId}>
+                            {c.name} — بهای تمام‌شده: {formatToman(c.unitCost)} {c.hasProfile ? '(تنظیم‌شده ✓)' : '(جدید)'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="sp-field">
                 <label>نام بسته‌بندی *</label>
                 <input className="sp-input" required value={catalogForm.name} onChange={(e) => setCatalogForm((p) => ({ ...p, name: e.target.value }))} placeholder="مثلاً پاکت پنجره‌ای" />
@@ -513,6 +585,8 @@ export function SmartPackagingPage() {
                           onClick={() => {
                             setCatalogForm({
                               ingredientId: item.ingredientId,
+                              existingIngredientId: item.ingredientId,
+                              createMode: 'existing',
                               name: item.name,
                               englishName: item.englishName,
                               code: item.code,

@@ -40,7 +40,7 @@ public class AdminSmartPackagingController : ApiControllerBase
     {
         var query = _dbContext.Ingredients
             .AsNoTracking()
-            .Where(i => i.Kind == "packaging");
+            .Where(i => i.Kind.ToLower() == "packaging");
 
         if (!includeInactive)
         {
@@ -104,7 +104,8 @@ public class AdminSmartPackagingController : ApiControllerBase
                 CurrentStock: stock?.CurrentQuantity ?? 0m,
                 MinAlertQuantity: stock?.MinAlertQuantity ?? 0m,
                 OrderUsageCount: orderUsageCounts.GetValueOrDefault(ing.Id, 0),
-                ProductUsageCount: productUsageCounts.GetValueOrDefault(ing.Id, 0));
+                ProductUsageCount: productUsageCounts.GetValueOrDefault(ing.Id, 0),
+                HasProfile: profile is not null);
         }).ToList();
 
         return Ok(result);
@@ -116,6 +117,84 @@ public class AdminSmartPackagingController : ApiControllerBase
         [FromBody] UpsertPackagingCatalogRequest request,
         CancellationToken cancellationToken = default)
     {
+        // If linking an existing packaging item from Ingredients, reuse it without duplicating!
+        if (request.ExistingIngredientId.HasValue && request.ExistingIngredientId.Value != Guid.Empty)
+        {
+            var existingIng = await _dbContext.Ingredients
+                .FirstOrDefaultAsync(i => i.Id == request.ExistingIngredientId.Value && i.Kind.ToLower() == "packaging", cancellationToken);
+            if (existingIng is null)
+            {
+                return NotFound(new { message = "قلم بسته‌بندی انتخاب‌شده در مواد اولیه پیدا نشد." });
+            }
+
+            var linkedCode = await ResolveUniqueCodeAsync(request.Code, existingIng.Id, cancellationToken);
+            var resolvedName = string.IsNullOrWhiteSpace(request.Name) ? existingIng.PersianName : request.Name.Trim();
+            existingIng.Update(
+                persianName: resolvedName,
+                englishName: string.IsNullOrWhiteSpace(request.EnglishName) ? existingIng.EnglishName : request.EnglishName.Trim(),
+                unit: string.IsNullOrWhiteSpace(request.Unit) ? existingIng.Unit : request.Unit.Trim(),
+                description: request.Description?.Trim() ?? existingIng.Description,
+                displayOrder: existingIng.DisplayOrder,
+                isActive: request.IsActive,
+                inventoryLocation: existingIng.InventoryLocation,
+                unitCost: Math.Max(0m, request.UnitCost),
+                kind: "packaging");
+
+            var existingProfile = await _dbContext.PackagingCatalogProfiles
+                .FirstOrDefaultAsync(p => p.IngredientId == existingIng.Id, cancellationToken);
+            if (existingProfile is null)
+            {
+                existingProfile = new PackagingCatalogProfile(
+                    existingIng.Id,
+                    linkedCode,
+                    Math.Max(0m, request.CustomerPrice),
+                    request.IsChargeable,
+                    request.Category,
+                    request.InventoryTrackingEnabled,
+                    request.IsOptionalAvailable,
+                    request.Description);
+                _dbContext.PackagingCatalogProfiles.Add(existingProfile);
+            }
+            else
+            {
+                existingProfile.Update(
+                    linkedCode,
+                    Math.Max(0m, request.CustomerPrice),
+                    request.IsChargeable,
+                    request.Category,
+                    request.InventoryTrackingEnabled,
+                    request.IsOptionalAvailable,
+                    request.Description);
+            }
+
+            var stock = await _dbContext.InventoryStocks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.IngredientId == existingIng.Id, cancellationToken);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            return Ok(new PackagingCatalogDto(
+                existingIng.Id,
+                existingIng.PersianName,
+                existingIng.EnglishName,
+                existingProfile.Code,
+                existingIng.Unit,
+                existingIng.UnitCost,
+                existingProfile.CustomerPrice,
+                existingProfile.IsChargeable,
+                (existingProfile.IsChargeable ? existingProfile.CustomerPrice : 0m) - existingIng.UnitCost,
+                existingProfile.Category ?? "عمومی",
+                existingProfile.Description,
+                existingProfile.InventoryTrackingEnabled,
+                existingProfile.IsOptionalAvailable,
+                existingIng.IsActive,
+                stock?.CurrentQuantity ?? 0m,
+                stock?.MinAlertQuantity ?? 0m,
+                0,
+                0,
+                HasProfile: true));
+        }
+
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             throw new DomainException("نام قلم بسته‌بندی الزامی است.");
@@ -171,7 +250,8 @@ public class AdminSmartPackagingController : ApiControllerBase
             0m,
             Math.Max(0m, request.MinAlertQuantity),
             0,
-            0));
+            0,
+            HasProfile: true));
     }
 
     [HttpPut("catalog/{ingredientId:guid}")]
@@ -763,7 +843,8 @@ public class AdminSmartPackagingController : ApiControllerBase
         decimal CurrentStock,
         decimal MinAlertQuantity,
         int OrderUsageCount,
-        int ProductUsageCount);
+        int ProductUsageCount,
+        bool HasProfile = false);
 
     public sealed record UpsertPackagingCatalogRequest(
         string Name,
@@ -778,7 +859,8 @@ public class AdminSmartPackagingController : ApiControllerBase
         bool InventoryTrackingEnabled = true,
         bool IsOptionalAvailable = true,
         bool IsActive = true,
-        decimal MinAlertQuantity = 0m);
+        decimal MinAlertQuantity = 0m,
+        Guid? ExistingIngredientId = null);
 
     public sealed record ProductPackagingLineDto(
         Guid Id,

@@ -59,6 +59,20 @@ public static class SmartPackagingEngine
                     continue;
                 }
 
+                // Size-specific packaging filter (e.g. Small 180ml vs Medium 220ml)
+                if (!string.IsNullOrWhiteSpace(assignment.VariantSizeKey) &&
+                    !string.Equals(item.SizeKey, assignment.VariantSizeKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // Option-specific packaging filter (e.g. Option "180ml" vs Option "220ml")
+                if (assignment.MenuItemOptionId.HasValue &&
+                    (item.OptionIds is null || !item.OptionIds.Contains(assignment.MenuItemOptionId.Value)))
+                {
+                    continue;
+                }
+
                 if (!catalogById.TryGetValue(assignment.IngredientId, out var catalogItem) || !catalogItem.IsActive)
                 {
                     continue;
@@ -68,7 +82,12 @@ public static class SmartPackagingEngine
                 if (qty <= 0m) continue;
 
                 var key = (assignment.IngredientId, PackagingScope.Product);
-                var reasonPart = $"بسته‌بندی {item.ItemName} (×{item.Quantity})";
+                var variantSuffix = !string.IsNullOrWhiteSpace(assignment.VariantDisplayLabel)
+                    ? $" [{assignment.VariantDisplayLabel}]"
+                    : !string.IsNullOrWhiteSpace(item.SizeLabel) && !string.IsNullOrWhiteSpace(assignment.VariantSizeKey)
+                        ? $" [{item.SizeLabel}]"
+                        : string.Empty;
+                var reasonPart = $"بسته‌بندی {item.ItemName}{variantSuffix} (×{item.Quantity})";
 
                 if (suggestions.TryGetValue(key, out var existing))
                 {

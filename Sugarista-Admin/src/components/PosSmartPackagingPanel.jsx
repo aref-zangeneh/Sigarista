@@ -60,7 +60,10 @@ export function PosSmartPackagingPanel({
   const cartSignature = useMemo(
     () =>
       (cart ?? [])
-        .map((c) => `${c.menuItemId}:${c.quantity}`)
+        .map((c) => {
+          const opts = Array.isArray(c.optionIds) ? [...c.optionIds].sort().join(',') : ''
+          return `${c.menuItemId}:${c.quantity}:${c.sizeKey || ''}:${opts}`
+        })
         .sort()
         .join('|'),
     [cart],
@@ -70,7 +73,13 @@ export function PosSmartPackagingPanel({
     if (!token) return
     const items = (cart ?? [])
       .filter((c) => c.menuItemId && Number(c.quantity) > 0)
-      .map((c) => ({ menuItemId: c.menuItemId, quantity: Number(c.quantity) }))
+      .map((c) => ({
+        menuItemId: c.menuItemId,
+        quantity: Number(c.quantity),
+        sizeKey: c.sizeKey || null,
+        sizeLabel: c.sizeLabel || null,
+        optionIds: Array.isArray(c.optionIds) ? c.optionIds : [],
+      }))
 
     if (items.length === 0) {
       onLinesChange([])

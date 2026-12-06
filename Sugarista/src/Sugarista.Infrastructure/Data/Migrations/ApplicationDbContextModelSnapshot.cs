@@ -5328,6 +5328,9 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<Guid>("MenuItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("MenuItemOptionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
@@ -5336,14 +5339,19 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<string>("VariantSizeKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IngredientId");
 
                     b.HasIndex("MenuItemId");
 
-                    b.HasIndex("MenuItemId", "IngredientId")
-                        .IsUnique();
+                    b.HasIndex("MenuItemOptionId");
+
+                    b.HasIndex("MenuItemId", "IngredientId");
 
                     b.ToTable("MenuItemPackagings", (string)null);
                 });
@@ -10346,9 +10354,16 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Sugarista.Domain.Entities.MenuItemOption", "MenuItemOption")
+                        .WithMany()
+                        .HasForeignKey("MenuItemOptionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Ingredient");
 
                     b.Navigation("MenuItem");
+
+                    b.Navigation("MenuItemOption");
                 });
 
             modelBuilder.Entity("Sugarista.Domain.Entities.MenuItemPriceHistory", b =>

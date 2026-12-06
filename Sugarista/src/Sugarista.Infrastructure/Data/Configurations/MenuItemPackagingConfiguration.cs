@@ -32,6 +32,9 @@ public class MenuItemPackagingConfiguration : IEntityTypeConfiguration<MenuItemP
         builder.Property(x => x.ApplyOnTakeAwayOnly)
             .HasDefaultValue(true);
 
+        builder.Property(x => x.VariantSizeKey)
+            .HasMaxLength(32);
+
         builder.HasOne(x => x.MenuItem)
             .WithMany()
             .HasForeignKey(x => x.MenuItemId)
@@ -42,7 +45,13 @@ public class MenuItemPackagingConfiguration : IEntityTypeConfiguration<MenuItemP
             .HasForeignKey(x => x.IngredientId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(x => new { x.MenuItemId, x.IngredientId }).IsUnique();
+        builder.HasOne(x => x.MenuItemOption)
+            .WithMany()
+            .HasForeignKey(x => x.MenuItemOptionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(x => new { x.MenuItemId, x.IngredientId });
         builder.HasIndex(x => x.MenuItemId);
+        builder.HasIndex(x => x.MenuItemOptionId);
     }
 }

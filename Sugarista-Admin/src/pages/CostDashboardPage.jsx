@@ -181,6 +181,8 @@ export function CostDashboardPage() {
           customerPriceOverride: p.customerPriceOverride ?? null,
           note: p.note || '',
           isActive: p.isActive ?? true,
+          variantSizeKey: p.variantSizeKey ?? null,
+          menuItemOptionId: p.menuItemOptionId ?? null,
         })),
       })
     } catch (err) {
@@ -307,6 +309,8 @@ export function CostDashboardPage() {
             customerPriceOverride: p.customerPriceOverride ?? null,
             note: p.note || null,
             isActive: true,
+            variantSizeKey: p.variantSizeKey ?? null,
+            menuItemOptionId: p.menuItemOptionId ?? null,
           })),
       }
 

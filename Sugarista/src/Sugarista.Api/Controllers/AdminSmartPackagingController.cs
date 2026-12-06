@@ -375,7 +375,19 @@ public class AdminSmartPackagingController : ApiControllerBase
         var allAssignments = await _dbContext.MenuItemPackagings
             .AsNoTracking()
             .Include(p => p.Ingredient)
+            .Include(p => p.MenuItemOption)
+                .ThenInclude(o => o!.Group)
             .ToListAsync(cancellationToken);
+
+        var allOptionGroups = await _dbContext.MenuItemOptionGroups
+            .AsNoTracking()
+            .Include(g => g.Options)
+            .OrderBy(g => g.DisplayOrder)
+            .ToListAsync(cancellationToken);
+
+        var optionGroupsByMenu = allOptionGroups
+            .GroupBy(g => g.MenuItemId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var profiles = await _dbContext.PackagingCatalogProfiles
             .AsNoTracking()
@@ -386,6 +398,7 @@ public class AdminSmartPackagingController : ApiControllerBase
         var result = items.Select(m =>
         {
             var lines = byMenu.TryGetValue(m.Id, out var list) ? list : [];
+            var availableVariants = BuildVariantChoices(m, optionGroupsByMenu.GetValueOrDefault(m.Id) ?? []);
             return new ProductPackagingGroupDto(
                 MenuItemId: m.Id,
                 PersianName: m.PersianName,
@@ -393,6 +406,7 @@ public class AdminSmartPackagingController : ApiControllerBase
                 CategoryName: m.Category?.Name ?? "سایر",
                 Price: m.Price,
                 IsActive: m.IsActive,
+                AvailableVariants: availableVariants,
                 Lines: lines.Select(l =>
                 {
                     profiles.TryGetValue(l.IngredientId, out var prof);
@@ -412,11 +426,82 @@ public class AdminSmartPackagingController : ApiControllerBase
                         IsDefault: l.IsDefault,
                         IsActive: l.IsActive,
                         ApplyOnTakeAwayOnly: l.ApplyOnTakeAwayOnly,
-                        Note: l.Note);
+                        Note: l.Note,
+                        VariantSizeKey: l.VariantSizeKey,
+                        MenuItemOptionId: l.MenuItemOptionId,
+                        VariantLabel: ResolveVariantLabel(m, l.VariantSizeKey, l.MenuItemOption));
                 }).ToList());
         }).ToList();
 
         return Ok(result);
+    }
+
+    private static IReadOnlyList<ProductVariantChoiceDto> BuildVariantChoices(
+        MenuItem item,
+        IReadOnlyList<MenuItemOptionGroup> groups)
+    {
+        var choices = new List<ProductVariantChoiceDto>();
+        if (item.SmallPrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.SmallName) ? item.SmallName : "کوچک";
+            var vol = !string.IsNullOrWhiteSpace(item.SmallVolume) ? $" ({item.SmallVolume})" : string.Empty;
+            choices.Add(new ProductVariantChoiceDto("size", "small", null, $"سایز: {name}{vol}"));
+        }
+        if (item.MediumPrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.MediumName) ? item.MediumName : "متوسط";
+            var vol = !string.IsNullOrWhiteSpace(item.MediumVolume) ? $" ({item.MediumVolume})" : string.Empty;
+            choices.Add(new ProductVariantChoiceDto("size", "medium", null, $"سایز: {name}{vol}"));
+        }
+        if (item.LargePrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.LargeName) ? item.LargeName : "بزرگ";
+            var vol = !string.IsNullOrWhiteSpace(item.LargeVolume) ? $" ({item.LargeVolume})" : string.Empty;
+            choices.Add(new ProductVariantChoiceDto("size", "large", null, $"سایز: {name}{vol}"));
+        }
+
+        foreach (var group in groups)
+        {
+            foreach (var opt in group.Options.Where(o => o.IsActive).OrderBy(o => o.DisplayOrder))
+            {
+                choices.Add(new ProductVariantChoiceDto(
+                    "option",
+                    null,
+                    opt.Id,
+                    $"آپشن: {group.PersianName} ← {opt.PersianName}"));
+            }
+        }
+
+        return choices;
+    }
+
+    private static string? ResolveVariantLabel(MenuItem? item, string? sizeKey, MenuItemOption? option)
+    {
+        if (option is not null)
+        {
+            return option.Group is not null ? $"{option.Group.PersianName}: {option.PersianName}" : option.PersianName;
+        }
+        if (string.IsNullOrWhiteSpace(sizeKey))
+        {
+            return null;
+        }
+        var key = sizeKey.Trim().ToLowerInvariant();
+        if (key == "small")
+        {
+            var name = !string.IsNullOrWhiteSpace(item?.SmallName) ? item!.SmallName : "کوچک";
+            return !string.IsNullOrWhiteSpace(item?.SmallVolume) ? $"{name} ({item!.SmallVolume})" : name;
+        }
+        if (key == "medium")
+        {
+            var name = !string.IsNullOrWhiteSpace(item?.MediumName) ? item!.MediumName : "متوسط";
+            return !string.IsNullOrWhiteSpace(item?.MediumVolume) ? $"{name} ({item!.MediumVolume})" : name;
+        }
+        if (key == "large")
+        {
+            var name = !string.IsNullOrWhiteSpace(item?.LargeName) ? item!.LargeName : "بزرگ";
+            return !string.IsNullOrWhiteSpace(item?.LargeVolume) ? $"{name} ({item!.LargeVolume})" : name;
+        }
+        return sizeKey;
     }
 
     [HttpPut("product-assignments/{menuItemId:guid}")]
@@ -434,7 +519,7 @@ public class AdminSmartPackagingController : ApiControllerBase
 
         var incoming = (request.Lines ?? [])
             .Where(l => l.IngredientId != Guid.Empty && l.Quantity > 0m)
-            .GroupBy(l => l.IngredientId)
+            .GroupBy(l => (l.IngredientId, (l.VariantSizeKey ?? string.Empty).Trim().ToLowerInvariant(), l.MenuItemOptionId))
             .Select(g => g.Last())
             .ToList();
 
@@ -455,7 +540,9 @@ public class AdminSmartPackagingController : ApiControllerBase
                 isChargeable: line.IsChargeable,
                 isDefault: line.IsDefault,
                 isActive: line.IsActive,
-                applyOnTakeAwayOnly: line.ApplyOnTakeAwayOnly));
+                applyOnTakeAwayOnly: line.ApplyOnTakeAwayOnly,
+                variantSizeKey: line.VariantSizeKey,
+                menuItemOptionId: line.MenuItemOptionId));
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -586,23 +673,39 @@ public class AdminSmartPackagingController : ApiControllerBase
             ? await _dbContext.MenuItems
                 .AsNoTracking()
                 .Where(m => menuIds.Contains(m.Id))
-                .ToDictionaryAsync(m => m.Id, m => (m.CategoryId, m.PersianName), cancellationToken)
-            : new Dictionary<Guid, (Guid CategoryId, string PersianName)>();
+                .ToDictionaryAsync(m => m.Id, cancellationToken)
+            : new Dictionary<Guid, MenuItem>();
 
         var orderItemInputs = incomingItems
             .Where(i => menuLookup.ContainsKey(i.MenuItemId))
             .Select(i =>
             {
                 var m = menuLookup[i.MenuItemId];
-                return new OrderItemPackagingInput(i.MenuItemId, m.CategoryId, m.PersianName, i.Quantity);
+                return new OrderItemPackagingInput(
+                    i.MenuItemId,
+                    m.CategoryId,
+                    m.PersianName,
+                    i.Quantity,
+                    i.SizeKey,
+                    i.SizeLabel,
+                    i.OptionIds);
             })
             .ToList();
 
-        var productAssignments = menuIds.Count > 0
+        var rawAssignments = menuIds.Count > 0
             ? await _dbContext.MenuItemPackagings
                 .AsNoTracking()
+                .Include(p => p.MenuItemOption)
+                    .ThenInclude(o => o!.Group)
                 .Where(p => menuIds.Contains(p.MenuItemId) && p.IsActive)
-                .Select(p => new ProductPackagingAssignmentInput(
+                .ToListAsync(cancellationToken)
+            : [];
+
+        var productAssignments = rawAssignments
+            .Select(p =>
+            {
+                menuLookup.TryGetValue(p.MenuItemId, out var menuEntity);
+                return new ProductPackagingAssignmentInput(
                     p.MenuItemId,
                     p.IngredientId,
                     p.Quantity,
@@ -611,9 +714,12 @@ public class AdminSmartPackagingController : ApiControllerBase
                     p.IsDefault,
                     p.IsActive,
                     p.ApplyOnTakeAwayOnly,
-                    p.Note))
-                .ToListAsync(cancellationToken)
-            : [];
+                    p.Note,
+                    p.VariantSizeKey,
+                    p.MenuItemOptionId,
+                    ResolveVariantLabel(menuEntity, p.VariantSizeKey, p.MenuItemOption));
+            })
+            .ToList();
 
         var rules = await _dbContext.PackagingRules
             .AsNoTracking()
@@ -862,6 +968,12 @@ public class AdminSmartPackagingController : ApiControllerBase
         decimal MinAlertQuantity = 0m,
         Guid? ExistingIngredientId = null);
 
+    public sealed record ProductVariantChoiceDto(
+        string Kind,
+        string? VariantSizeKey,
+        Guid? MenuItemOptionId,
+        string Label);
+
     public sealed record ProductPackagingLineDto(
         Guid Id,
         Guid IngredientId,
@@ -875,7 +987,10 @@ public class AdminSmartPackagingController : ApiControllerBase
         bool IsDefault,
         bool IsActive,
         bool ApplyOnTakeAwayOnly,
-        string? Note);
+        string? Note,
+        string? VariantSizeKey = null,
+        Guid? MenuItemOptionId = null,
+        string? VariantLabel = null);
 
     public sealed record ProductPackagingGroupDto(
         Guid MenuItemId,
@@ -884,6 +999,7 @@ public class AdminSmartPackagingController : ApiControllerBase
         string CategoryName,
         decimal Price,
         bool IsActive,
+        IReadOnlyList<ProductVariantChoiceDto> AvailableVariants,
         IReadOnlyList<ProductPackagingLineDto> Lines);
 
     public sealed record SmartProductPackagingLineInput(
@@ -894,7 +1010,9 @@ public class AdminSmartPackagingController : ApiControllerBase
         bool IsDefault = true,
         bool IsActive = true,
         bool ApplyOnTakeAwayOnly = true,
-        string? Note = null);
+        string? Note = null,
+        string? VariantSizeKey = null,
+        Guid? MenuItemOptionId = null);
 
     public sealed record ReplaceSmartProductPackagingRequest(
         IReadOnlyList<SmartProductPackagingLineInput> Lines);
@@ -922,7 +1040,12 @@ public class AdminSmartPackagingController : ApiControllerBase
         PackagingRuleCondition? Condition,
         IReadOnlyList<PackagingRuleAction>? Actions);
 
-    public sealed record EvaluateOrderItemInput(Guid MenuItemId, int Quantity);
+    public sealed record EvaluateOrderItemInput(
+        Guid MenuItemId,
+        int Quantity,
+        string? SizeKey = null,
+        string? SizeLabel = null,
+        IReadOnlyList<Guid>? OptionIds = null);
 
     public sealed record EvaluateExistingPackagingInput(
         Guid IngredientId,

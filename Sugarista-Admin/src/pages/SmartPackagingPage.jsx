@@ -228,12 +228,26 @@ export function SmartPackagingPage() {
   }
 
   // ── Product Assignments CRUD ────────────────────────────────────────────
+  function encodeVariantTarget(variantSizeKey, menuItemOptionId) {
+    if (menuItemOptionId) return `option:${menuItemOptionId}`
+    if (variantSizeKey) return `size:${variantSizeKey.toLowerCase()}`
+    return ''
+  }
+
+  function decodeVariantTarget(target) {
+    if (!target) return { variantSizeKey: null, menuItemOptionId: null }
+    if (target.startsWith('size:')) return { variantSizeKey: target.slice(5), menuItemOptionId: null }
+    if (target.startsWith('option:')) return { variantSizeKey: null, menuItemOptionId: target.slice(7) }
+    return { variantSizeKey: null, menuItemOptionId: null }
+  }
+
   function openProductEditor(prod) {
     setEditingProduct(prod)
     setProductDraftLines(
       prod.lines.length > 0
         ? prod.lines.map((l) => ({
             ingredientId: l.ingredientId,
+            variantTarget: encodeVariantTarget(l.variantSizeKey, l.menuItemOptionId),
             quantity: String(l.quantity),
             customerPriceOverride: l.customerPriceOverride != null ? String(Math.round(l.customerPriceOverride)) : '',
             isChargeable: Boolean(l.isChargeable),
@@ -245,6 +259,7 @@ export function SmartPackagingPage() {
         : [
             {
               ingredientId: activeCatalog[0]?.ingredientId ?? '',
+              variantTarget: '',
               quantity: '1',
               customerPriceOverride: '',
               isChargeable: true,
@@ -269,16 +284,21 @@ export function SmartPackagingPage() {
         body: {
           lines: productDraftLines
             .filter((l) => l.ingredientId && parseNum(l.quantity, 0) > 0)
-            .map((l) => ({
-              ingredientId: l.ingredientId,
-              quantity: parseNum(l.quantity, 1),
-              customerPriceOverride: l.customerPriceOverride !== '' ? Math.max(0, parseNum(l.customerPriceOverride, 0)) : null,
-              isChargeable: Boolean(l.isChargeable),
-              isDefault: Boolean(l.isDefault),
-              isActive: Boolean(l.isActive),
-              applyOnTakeAwayOnly: Boolean(l.applyOnTakeAwayOnly),
-              note: l.note?.trim() || null,
-            })),
+            .map((l) => {
+              const { variantSizeKey, menuItemOptionId } = decodeVariantTarget(l.variantTarget)
+              return {
+                ingredientId: l.ingredientId,
+                quantity: parseNum(l.quantity, 1),
+                customerPriceOverride: l.customerPriceOverride !== '' ? Math.max(0, parseNum(l.customerPriceOverride, 0)) : null,
+                isChargeable: Boolean(l.isChargeable),
+                isDefault: Boolean(l.isDefault),
+                isActive: Boolean(l.isActive),
+                applyOnTakeAwayOnly: Boolean(l.applyOnTakeAwayOnly),
+                note: l.note?.trim() || null,
+                variantSizeKey,
+                menuItemOptionId,
+              }
+            }),
         },
       })
       setMessage(`بسته‌بندی اختصاصی «${editingProduct.persianName}» ذخیره شد.`)
@@ -640,7 +660,18 @@ export function SmartPackagingPage() {
                 <button type="button" className="sp-btn sp-btn-sm" onClick={() => setEditingProduct(null)}>بستن</button>
               </div>
               {productDraftLines.map((line, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 1.6fr) 85px 115px auto auto auto', gap: 8, alignItems: 'center' }}>
+                <div
+                  key={idx}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      (editingProduct.availableVariants?.length ?? 0) > 0
+                        ? 'minmax(150px, 1.4fr) minmax(150px, 1.2fr) 72px 100px auto auto auto'
+                        : 'minmax(160px, 1.6fr) 85px 115px auto auto auto',
+                    gap: 8,
+                    alignItems: 'center',
+                  }}
+                >
                   <select
                     className="sp-input"
                     value={line.ingredientId}
@@ -653,6 +684,24 @@ export function SmartPackagingPage() {
                       </option>
                     ))}
                   </select>
+                  {(editingProduct.availableVariants?.length ?? 0) > 0 && (
+                    <select
+                      className="sp-input"
+                      title="اعمال روی سایز یا آپشن خاص (مثلاً ۱۸۰ در برابر ۲۲۰ میلی‌لیتر)"
+                      value={line.variantTarget ?? ''}
+                      onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, variantTarget: e.target.value } : r)))}
+                    >
+                      <option value="">همه سایزها / حالت‌ها</option>
+                      {editingProduct.availableVariants.map((v) => {
+                        const val = encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId)
+                        return (
+                          <option key={val} value={val}>
+                            {v.label}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  )}
                   <input
                     className="sp-input"
                     inputMode="decimal"
@@ -697,7 +746,7 @@ export function SmartPackagingPage() {
                   onClick={() =>
                     setProductDraftLines((prev) => [
                       ...prev,
-                      { ingredientId: activeCatalog[0]?.ingredientId ?? '', quantity: '1', customerPriceOverride: '', isChargeable: true, isDefault: true, isActive: true, applyOnTakeAwayOnly: true, note: '' },
+                      { ingredientId: activeCatalog[0]?.ingredientId ?? '', variantTarget: '', quantity: '1', customerPriceOverride: '', isChargeable: true, isDefault: true, isActive: true, applyOnTakeAwayOnly: true, note: '' },
                     ])
                   }
                 >
@@ -732,7 +781,8 @@ export function SmartPackagingPage() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                           {p.lines.map((l) => (
                             <span key={l.id} className="sp-pill is-ok">
-                              {l.packagingName} × {toPersianNumber(l.quantity)} ({l.isChargeable ? formatToman(l.effectiveCustomerPrice) : 'رایگان'})
+                              {l.packagingName}
+                              {l.variantLabel ? ` [${l.variantLabel}]` : ''} × {toPersianNumber(l.quantity)} ({l.isChargeable ? formatToman(l.effectiveCustomerPrice) : 'رایگان'})
                             </span>
                           ))}
                         </div>

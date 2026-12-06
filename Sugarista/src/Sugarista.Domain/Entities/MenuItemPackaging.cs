@@ -24,7 +24,9 @@ public class MenuItemPackaging : BaseAuditableEntity
         bool isChargeable = true,
         bool isDefault = true,
         bool isActive = true,
-        bool applyOnTakeAwayOnly = true)
+        bool applyOnTakeAwayOnly = true,
+        string? variantSizeKey = null,
+        Guid? menuItemOptionId = null)
     {
         if (menuItemId == Guid.Empty)
         {
@@ -57,6 +59,8 @@ public class MenuItemPackaging : BaseAuditableEntity
         IsDefault = isDefault;
         IsActive = isActive;
         ApplyOnTakeAwayOnly = applyOnTakeAwayOnly;
+        VariantSizeKey = NormalizeVariantSizeKey(variantSizeKey);
+        MenuItemOptionId = menuItemOptionId is { } optId && optId != Guid.Empty ? optId : null;
     }
 
     public Guid MenuItemId { get; private set; }
@@ -83,6 +87,14 @@ public class MenuItemPackaging : BaseAuditableEntity
 
     public bool ApplyOnTakeAwayOnly { get; private set; } = true;
 
+    /// <summary>Optional size variant key ("small", "medium", "large"). Null applies to all sizes.</summary>
+    public string? VariantSizeKey { get; private set; }
+
+    /// <summary>Optional MenuItemOption ID (e.g. "180ml" vs "220ml" water option). Null applies to all options.</summary>
+    public Guid? MenuItemOptionId { get; private set; }
+
+    public MenuItemOption? MenuItemOption { get; private set; }
+
     public void Update(
         decimal quantity,
         string? note = null,
@@ -90,7 +102,9 @@ public class MenuItemPackaging : BaseAuditableEntity
         bool isChargeable = true,
         bool isDefault = true,
         bool isActive = true,
-        bool applyOnTakeAwayOnly = true)
+        bool applyOnTakeAwayOnly = true,
+        string? variantSizeKey = null,
+        Guid? menuItemOptionId = null)
     {
         if (quantity <= 0m)
         {
@@ -111,5 +125,14 @@ public class MenuItemPackaging : BaseAuditableEntity
         IsDefault = isDefault;
         IsActive = isActive;
         ApplyOnTakeAwayOnly = applyOnTakeAwayOnly;
+        VariantSizeKey = NormalizeVariantSizeKey(variantSizeKey);
+        MenuItemOptionId = menuItemOptionId is { } optId && optId != Guid.Empty ? optId : null;
+    }
+
+    private static string? NormalizeVariantSizeKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim().ToLowerInvariant();
+        return trimmed is "small" or "medium" or "large" ? trimmed : trimmed;
     }
 }

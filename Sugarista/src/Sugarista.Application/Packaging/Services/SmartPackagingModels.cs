@@ -25,7 +25,10 @@ public sealed record OrderItemPackagingInput(
     Guid MenuItemId,
     Guid CategoryId,
     string ItemName,
-    int Quantity);
+    int Quantity,
+    string? SizeKey = null,
+    string? SizeLabel = null,
+    IReadOnlyCollection<Guid>? OptionIds = null);
 
 public sealed record ProductPackagingAssignmentInput(
     Guid MenuItemId,
@@ -36,7 +39,10 @@ public sealed record ProductPackagingAssignmentInput(
     bool IsDefault,
     bool IsActive,
     bool ApplyOnTakeAwayOnly,
-    string? Note = null);
+    string? Note = null,
+    string? VariantSizeKey = null,
+    Guid? MenuItemOptionId = null,
+    string? VariantDisplayLabel = null);
 
 public sealed record PackagingCatalogItemInfo(
     Guid IngredientId,

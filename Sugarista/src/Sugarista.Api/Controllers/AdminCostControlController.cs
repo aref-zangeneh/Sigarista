@@ -234,7 +234,9 @@ public class AdminCostControlController : ApiControllerBase
                 p.IsChargeable,
                 p.CustomerPriceOverride,
                 p.Note,
-                p.IsActive))
+                p.IsActive,
+                p.VariantSizeKey,
+                p.MenuItemOptionId))
             .ToListAsync(cancellationToken);
 
         return Ok(new ProductBomDetailDto(
@@ -343,7 +345,7 @@ public class AdminCostControlController : ApiControllerBase
 
         foreach (var p in (request.Packagings ?? [])
             .Where(x => x.IngredientId != Guid.Empty && x.Quantity > 0m)
-            .GroupBy(x => x.IngredientId)
+            .GroupBy(x => (x.IngredientId, (x.VariantSizeKey ?? string.Empty).Trim().ToLowerInvariant(), x.MenuItemOptionId))
             .Select(g => g.Last()))
         {
             _dbContext.MenuItemPackagings.Add(new MenuItemPackaging(
@@ -355,7 +357,9 @@ public class AdminCostControlController : ApiControllerBase
                 isChargeable: p.IsChargeable,
                 isDefault: true,
                 isActive: p.IsActive,
-                applyOnTakeAwayOnly: p.ApplyOnTakeAwayOnly));
+                applyOnTakeAwayOnly: p.ApplyOnTakeAwayOnly,
+                variantSizeKey: p.VariantSizeKey,
+                menuItemOptionId: p.MenuItemOptionId));
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -430,7 +434,9 @@ public class AdminCostControlController : ApiControllerBase
         bool IsChargeable = true,
         decimal? CustomerPriceOverride = null,
         string? Note = null,
-        bool IsActive = true);
+        bool IsActive = true,
+        string? VariantSizeKey = null,
+        Guid? MenuItemOptionId = null);
 
     public sealed record ProductBomDetailDto(
         Guid MenuItemId,

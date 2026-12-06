@@ -57,6 +57,7 @@ const COLUMN_LABELS = {
 
 const TOTAL_LABELS = {
   subtotal: 'جمع کل اقلام',
+  packagingFee: 'هزینه بسته‌بندی',
   deliveryFee: 'هزینه ارسال / پیک',
   tax: 'مالیات بر ارزش افزوده',
   discount: 'تخفیف',
@@ -111,7 +112,7 @@ const DEFAULT_LAYOUT = {
       fontSize: 30,
     },
     totals: {
-      rows: ['subtotal', 'deliveryFee', 'tax', 'discount', 'total'].map((key) => ({
+      rows: ['subtotal', 'packagingFee', 'deliveryFee', 'tax', 'discount', 'total'].map((key) => ({
         key,
         label: TOTAL_LABELS[key],
         visible: true,
@@ -241,7 +242,7 @@ function mergeLoadedLayout(data) {
 
   const rawRows = Array.isArray(c?.totals?.rows) ? c.totals.rows : []
   const byKey = new Map(rawRows.map((row) => [row.key, row]))
-  const mergedTotalsRows = ['subtotal', 'deliveryFee', 'tax', 'discount', 'total'].map((key) => {
+  const mergedTotalsRows = ['subtotal', 'packagingFee', 'deliveryFee', 'tax', 'discount', 'total'].map((key) => {
     const existing = byKey.get(key)
     const fallback = dc.totals.rows.find((row) => row.key === key)
     return existing ? { ...fallback, ...existing } : { ...fallback }
@@ -610,6 +611,7 @@ function CustomerPreview({ layout, siteSettings }) {
       {totals.rows.map((row) => {
         if (!row.visible) return null
         if (row.key === 'subtotal') return <PreviewRow key="subtotal" right={row.label || TOTAL_LABELS.subtotal} left={`${o.totals.subtotalLabel} ت`} />
+        if (row.key === 'packagingFee') return <PreviewRow key="packagingFee" right="هزینه بسته‌بندی" left={o.totals.packagingFeeLabel ? `${o.totals.packagingFeeLabel} ت` : null} />
         if (row.key === 'deliveryFee') return <PreviewRow key="deliveryFee" right={row.label || TOTAL_LABELS.deliveryFee} left={o.totals.deliveryFeeLabel ? `${o.totals.deliveryFeeLabel} ت` : null} />
         if (row.key === 'tax') return <PreviewRow key="tax" right={row.label || TOTAL_LABELS.tax} left={`${o.totals.taxLabel} ت`} />
         if (row.key === 'discount') return <PreviewRow key="discount" right={row.label || TOTAL_LABELS.discount} left={`−${o.totals.discountLabel} ت`} bold />

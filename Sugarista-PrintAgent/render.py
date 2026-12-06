@@ -983,6 +983,7 @@ def customer_receipt(payload) -> Receipt:
     if not isinstance(rows, list) or not rows:
         rows = [
             {"key": "subtotal", "label": "جمع کل اقلام", "visible": True},
+            {"key": "packagingFee", "label": "هزینه بسته‌بندی", "visible": True},
             {"key": "deliveryFee", "label": "هزینه ارسال / پیک", "visible": True},
             {"key": "tax", "label": "مالیات بر ارزش افزوده", "visible": True},
             {"key": "discount", "label": "تخفیف", "visible": True},
@@ -990,8 +991,18 @@ def customer_receipt(payload) -> Receipt:
         ]
     subtotal_font = font_size(layout_data, "subtotal", 24)
     total_font = font_size(layout_data, "total", 36)
+    has_explicit_packaging_row = any(isinstance(row, dict) and row.get("key") == "packagingFee" for row in rows)
     has_explicit_discount_row = any(isinstance(row, dict) and row.get("key") == "discount" for row in rows)
+    packaging_rendered = False
     discount_rendered = False
+
+    def render_packaging_row():
+        nonlocal packaging_rendered
+        if packaging_rendered or not totals.get("packagingFeeLabel"):
+            return
+        packaging_rendered = True
+        # Always print strictly "هزینه بسته‌بندی" on the customer receipt — never itemize packaging.
+        r.row("هزینه بسته‌بندی", f"{totals['packagingFeeLabel']} ت", size=subtotal_font)
 
     def render_discount_row(custom_label=""):
         nonlocal discount_rendered
@@ -1011,6 +1022,10 @@ def customer_receipt(payload) -> Receipt:
         label = str(row.get("label") or "")
         if key == "subtotal" and totals.get("subtotalLabel"):
             r.row(label or "جمع کل اقلام", f"{totals['subtotalLabel']} ت", size=subtotal_font)
+            if not has_explicit_packaging_row and totals.get("packagingFeeLabel"):
+                render_packaging_row()
+        elif key == "packagingFee":
+            render_packaging_row()
         elif key == "deliveryFee" and totals.get("deliveryFeeLabel"):
             r.row(label or "هزینه ارسال / پیک", f"{totals['deliveryFeeLabel']} ت", size=subtotal_font)
         elif key == "tax" and totals.get("taxLabel"):
@@ -1018,6 +1033,8 @@ def customer_receipt(payload) -> Receipt:
         elif key == "discount":
             render_discount_row(label)
         elif key == "total":
+            if not packaging_rendered and totals.get("packagingFeeLabel"):
+                render_packaging_row()
             if not has_explicit_discount_row and totals.get("discountLabel"):
                 render_discount_row()
             r.gap(4)

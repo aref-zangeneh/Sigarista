@@ -42,6 +42,7 @@ public static class ReceiptLayoutKeys
 
     // Totals rows.
     public const string TotalRowSubtotal = "subtotal";
+    public const string TotalRowPackagingFee = "packagingFee";
     public const string TotalRowDeliveryFee = "deliveryFee";
     public const string TotalRowTax = "tax";
     public const string TotalRowDiscount = "discount";
@@ -81,7 +82,7 @@ public static class ReceiptLayoutKeys
         [SubLineSize, SubLineModifiers, SubLineOptions, SubLineCustomDrink, SubLineBaristaNote];
 
     public static readonly IReadOnlyList<string> TotalRowKeys =
-        [TotalRowSubtotal, TotalRowDeliveryFee, TotalRowTax, TotalRowDiscount, TotalRowTotal];
+        [TotalRowSubtotal, TotalRowPackagingFee, TotalRowDeliveryFee, TotalRowTax, TotalRowDiscount, TotalRowTotal];
 
     public static readonly IReadOnlyList<string> BaristaInfoRows =
     [

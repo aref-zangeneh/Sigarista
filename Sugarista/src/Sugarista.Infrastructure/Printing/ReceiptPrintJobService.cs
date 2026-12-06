@@ -79,12 +79,38 @@ public class ReceiptPrintJobService : IPrintJobService
             }
 
             string? deliveryLabel = null;
+            decimal deliveryMethodBaseFee = 0m;
             if (order.DeliveryMethodId.HasValue)
             {
                 var deliveryMethod = await _dbContext.DeliveryMethods
                     .AsNoTracking()
                     .FirstOrDefaultAsync(d => d.Id == order.DeliveryMethodId.Value, cancellationToken);
                 deliveryLabel = deliveryMethod?.PersianName;
+                deliveryMethodBaseFee = deliveryMethod?.DeliveryFee ?? 0m;
+            }
+
+            // Compute aggregated packaging fee for customer receipt — never itemize individual packagings.
+            var smartPackagingFee = await _dbContext.OrderPackagings
+                .AsNoTracking()
+                .Where(p => p.OrderId == order.Id && p.Status != OrderPackagingStatus.Removed && p.IsChargeable)
+                .SumAsync(p => (decimal?)p.TotalCustomerCharge, cancellationToken) ?? 0m;
+
+            decimal packagingFee;
+            decimal shippingDeliveryFee;
+            if (smartPackagingFee > 0m)
+            {
+                packagingFee = Math.Min(order.DeliveryFee, Math.Round(smartPackagingFee, 0, MidpointRounding.AwayFromZero));
+                shippingDeliveryFee = Math.Max(0m, order.DeliveryFee - packagingFee);
+            }
+            else if (order.ServiceType == PosServiceType.TakeAway && order.DeliveryFee > deliveryMethodBaseFee)
+            {
+                packagingFee = order.DeliveryFee - deliveryMethodBaseFee;
+                shippingDeliveryFee = deliveryMethodBaseFee;
+            }
+            else
+            {
+                packagingFee = 0m;
+                shippingDeliveryFee = order.DeliveryFee;
             }
 
             var resolvedCafeName = !string.IsNullOrWhiteSpace(layout.Customer.Header.CafeName)
@@ -102,7 +128,15 @@ public class ReceiptPrintJobService : IPrintJobService
                 resolvedAddress,
                 resolvedPhone);
 
-            var basePayload = BuildReceiptPayload(order, settings, layout, tableLabel, deliveryLabel, header);
+            var basePayload = BuildReceiptPayload(
+                order,
+                settings,
+                layout,
+                tableLabel,
+                deliveryLabel,
+                header,
+                packagingFee,
+                shippingDeliveryFee);
 
             var customerPayload = basePayload with { CopyType = PrintJobCopyType.Customer };
             var baristaPayload = basePayload with { CopyType = PrintJobCopyType.Barista };
@@ -139,7 +173,9 @@ public class ReceiptPrintJobService : IPrintJobService
         ResolvedReceiptLayout layout,
         string? tableLabel,
         string? deliveryLabel,
-        ReceiptHeaderPayload header)
+        ReceiptHeaderPayload header,
+        decimal packagingFee,
+        decimal shippingDeliveryFee)
     {
         var timeZone = ResolveTimeZone(settings?.TimeZoneId);
         var createdAtLabel = FormatCafeLocal(order.CreatedAt, timeZone);
@@ -230,13 +266,14 @@ public class ReceiptPrintJobService : IPrintJobService
             Items: items,
             Totals: new ReceiptTotalsPayload(
                 SubtotalLabel: Money(order.Lines.Sum(line => line.LineTotal)),
-                DeliveryFeeLabel: order.DeliveryFee > 0 ? Money(order.DeliveryFee) : null,
+                DeliveryFeeLabel: shippingDeliveryFee > 0 ? Money(shippingDeliveryFee) : null,
                 TaxLabel: order.TaxTotal > 0 ? Money(order.TaxTotal) : null,
                 TotalLabel: Money(order.TotalAmount),
                 AmountPaidLabel: order.AmountPaid > 0 ? Money(order.AmountPaid) : null,
                 DiscountLabel: discountLabel,
                 DiscountTitle: discountTitle,
-                DiscountNote: discountNote),
+                DiscountNote: discountNote,
+                PackagingFeeLabel: packagingFee > 0 ? Money(packagingFee) : null),
             FooterText: settings?.FooterText,
             TimeZoneId: settings?.TimeZoneId ?? "Asia/Tehran",
             Layout: layout);
@@ -463,7 +500,8 @@ public record ReceiptTotalsPayload(
     string? AmountPaidLabel,
     string? DiscountLabel = null,
     string? DiscountTitle = null,
-    string? DiscountNote = null);
+    string? DiscountNote = null,
+    string? PackagingFeeLabel = null);
 
 public record ReceiptPayload(
     PrintJobCopyType CopyType,

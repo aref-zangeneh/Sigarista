@@ -594,6 +594,9 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
                   ))}
                   <div className="pos-receipt-divider" />
                   <div className="pos-receipt-row"><span>جمع کل اقلام</span><span>{formatPrice(customer.subtotalAmount)} تومان</span></div>
+                  {customer.packagingFee > 0 ? (
+                    <div className="pos-receipt-row"><span>هزینه بسته‌بندی</span><span>{formatPrice(customer.packagingFee)} تومان</span></div>
+                  ) : null}
                   {customer.deliveryFee > 0 ? (
                     <div className="pos-receipt-row"><span>هزینه ارسال / پیک</span><span>{formatPrice(customer.deliveryFee)} تومان</span></div>
                   ) : null}
@@ -1541,9 +1544,10 @@ export function PosPage() {
     }
     return computedPackagingTotal
   }, [serviceType, customPackagingFeeOverride, computedPackagingTotal])
-  const deliveryFee =
-    (serviceType === 'TakeAway' ? (selectedDeliveryMethod?.deliveryFee ?? 0) : 0) +
-    (smartPackagingSummary?.totalCustomerCharge ?? 0)
+  const shippingDeliveryFee =
+    serviceType === 'TakeAway' ? (selectedDeliveryMethod?.deliveryFee ?? 0) : 0
+  const packagingFeeAmount = smartPackagingSummary?.totalCustomerCharge ?? 0
+  const deliveryFee = shippingDeliveryFee + packagingFeeAmount
   const cartTotals = useMemo(() => computeCartTotals(cart, deliveryFee), [cart, deliveryFee])
   const clubPreview = useMemo(
     () =>
@@ -1832,7 +1836,8 @@ export function PosPage() {
           serviceType,
           tableName: selectedTable?.name ?? null,
           deliveryMethodName: selectedDeliveryMethod?.persianName ?? null,
-          deliveryFee: action === 'InternalUse' || action === 'Complimentary' ? 0 : deliveryFee,
+          packagingFee: action === 'InternalUse' || action === 'Complimentary' ? 0 : packagingFeeAmount,
+          deliveryFee: action === 'InternalUse' || action === 'Complimentary' ? 0 : shippingDeliveryFee,
           taxTotal: action === 'InternalUse' || action === 'Complimentary' ? 0 : cartTotals.taxTotal,
           subtotalAmount: cartTotals.itemsTotal,
           discountTotal: result.discountTotal ?? totalCombinedDiscount,
@@ -1882,6 +1887,15 @@ export function PosPage() {
       const loadedCart = orderToCart(order, items)
       const tableObj = bootstrap?.tables?.find((t) => t.id === order.salonTableId) ?? null
       const deliveryObj = (deliveryOptions ?? []).find((d) => d.id === order.deliveryMethodId) ?? null
+      const rawOrderFee = Number(order.deliveryFee ?? 0)
+      const baseMethodFee = Number(deliveryObj?.deliveryFee ?? 0)
+      const reprintPackagingFee =
+        order.packagingFee != null
+          ? Number(order.packagingFee || 0)
+          : order.serviceType === 'TakeAway' && rawOrderFee > baseMethodFee
+            ? rawOrderFee - baseMethodFee
+            : 0
+      const reprintShippingFee = Math.max(0, rawOrderFee - reprintPackagingFee)
       const bundle = buildPosReceiptBundle({
         result: {
           trackingCode: order.trackingCode,
@@ -1903,7 +1917,8 @@ export function PosPage() {
         serviceType: order.serviceType ?? 'TakeAway',
         tableName: tableObj?.name ?? order.salonTableName ?? null,
         deliveryMethodName: deliveryObj?.persianName ?? null,
-        deliveryFee: order.deliveryFee ?? deliveryObj?.deliveryFee ?? 0,
+        packagingFee: reprintPackagingFee,
+        deliveryFee: reprintShippingFee,
         taxTotal: order.taxTotal ?? 0,
         siteSettings,
         createdAt: order.createdAt,
@@ -3321,10 +3336,16 @@ export function PosPage() {
                       <span>{formatPrice(cartTotals.taxTotal)} ت</span>
                     </div>
                   ) : null}
-                  {deliveryFee > 0 ? (
+                  {packagingFeeAmount > 0 ? (
+                    <div className="pos-total-row">
+                      <span>هزینه بسته‌بندی</span>
+                      <span>{formatPrice(packagingFeeAmount)} ت</span>
+                    </div>
+                  ) : null}
+                  {shippingDeliveryFee > 0 ? (
                     <div className="pos-total-row">
                       <span>هزینه تحویل{selectedDeliveryMethod ? ` (${selectedDeliveryMethod.persianName})` : ''}</span>
-                      <span>{formatPrice(deliveryFee)} ت</span>
+                      <span>{formatPrice(shippingDeliveryFee)} ت</span>
                     </div>
                   ) : null}
                   {clubPreview.breakdown.map((row) => (

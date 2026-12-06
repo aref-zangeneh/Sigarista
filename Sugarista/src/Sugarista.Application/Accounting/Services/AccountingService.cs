@@ -490,6 +490,8 @@ internal sealed class AccountingService : IAccountingService
             return 0;
         }
 
+        var isTakeAway = order.ServiceType == PosServiceType.TakeAway || order.Channel != OrderChannel.Pos;
+
         var recipes = await _dbContext.RecipeItems
             .AsNoTracking()
             .Include(recipe => recipe.Ingredient)
@@ -498,16 +500,94 @@ internal sealed class AccountingService : IAccountingService
 
         var recipesByMenuItem = recipes.GroupBy(recipe => recipe.MenuItemId).ToDictionary(group => group.Key, group => group.ToList());
 
+        var purchasePrices = await _dbContext.MenuItems
+            .AsNoTracking()
+            .Where(m => menuItemIds.Contains(m.Id) && m.PurchasePrice != null && m.PurchasePrice > 0)
+            .ToDictionaryAsync(m => m.Id, m => m.PurchasePrice!.Value, cancellationToken);
+
+        var sideComponents = await _dbContext.MenuItemSideComponents
+            .AsNoTracking()
+            .Include(s => s.Ingredient)
+            .Include(s => s.ComponentMenuItem)
+                .ThenInclude(m => m!.RecipeItems)
+                .ThenInclude(r => r.Ingredient)
+            .Where(s => menuItemIds.Contains(s.MenuItemId) && s.IsActive)
+            .ToListAsync(cancellationToken);
+
+        var sidesByMenuItem = sideComponents.GroupBy(s => s.MenuItemId).ToDictionary(g => g.Key, g => g.ToList());
+
         decimal total = 0;
         foreach (var line in order.Lines)
         {
-            if (!recipesByMenuItem.TryGetValue(line.MenuItemId, out var recipeLines))
+            decimal lineUnitCost = 0m;
+            if (recipesByMenuItem.TryGetValue(line.MenuItemId, out var recipeLines))
             {
-                continue;
+                lineUnitCost += recipeLines
+                    .Where(r => r.ServiceScope == CostServiceScope.All ||
+                                (isTakeAway && r.ServiceScope == CostServiceScope.TakeAwayOnly) ||
+                                (!isTakeAway && r.ServiceScope == CostServiceScope.DineInOnly))
+                    .Sum(recipe => recipe.Quantity * recipe.Ingredient.UnitCost);
             }
 
-            var unitCost = recipeLines.Sum(recipe => recipe.Quantity * recipe.Ingredient.UnitCost);
-            total += unitCost * line.Quantity;
+            if (lineUnitCost <= 0m && purchasePrices.TryGetValue(line.MenuItemId, out var purchasePrice))
+            {
+                lineUnitCost = purchasePrice;
+            }
+
+            if (sidesByMenuItem.TryGetValue(line.MenuItemId, out var sides))
+            {
+                foreach (var side in sides)
+                {
+                    var matchesScope = side.ServiceScope == CostServiceScope.All ||
+                                       (isTakeAway && side.ServiceScope == CostServiceScope.TakeAwayOnly) ||
+                                       (!isTakeAway && side.ServiceScope == CostServiceScope.DineInOnly);
+                    if (!matchesScope) continue;
+
+                    decimal sideUnitCost = 0m;
+                    if (side.ComponentMenuItem is not null)
+                    {
+                        var compRecipe = side.ComponentMenuItem.RecipeItems.Sum(r => r.Quantity * r.Ingredient.UnitCost);
+                        sideUnitCost = compRecipe > 0m ? compRecipe : (side.ComponentMenuItem.PurchasePrice ?? 0m);
+                    }
+                    else if (side.Ingredient is not null)
+                    {
+                        sideUnitCost = side.Ingredient.UnitCost;
+                    }
+
+                    lineUnitCost += sideUnitCost * side.Quantity;
+                }
+            }
+
+            total += lineUnitCost * line.Quantity;
+        }
+
+        // Include immutable historical COGS snapshots from Smart OrderPackagings
+        var hasSmartPackagings = await _dbContext.OrderPackagings
+            .AsNoTracking()
+            .AnyAsync(p => p.OrderId == order.Id, cancellationToken);
+
+        // If no OrderPackagings snapshot exists on this order, include product-level MenuItemPackagings matching channel
+        if (!hasSmartPackagings)
+        {
+            var menuPackagings = await _dbContext.MenuItemPackagings
+                .AsNoTracking()
+                .Include(p => p.Ingredient)
+                .Where(p => menuItemIds.Contains(p.MenuItemId) && p.IsActive)
+                .ToListAsync(cancellationToken);
+
+            var packByMenu = menuPackagings.GroupBy(p => p.MenuItemId).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var line in order.Lines)
+            {
+                if (!packByMenu.TryGetValue(line.MenuItemId, out var packs)) continue;
+                foreach (var pack in packs)
+                {
+                    if (pack.ApplyOnTakeAwayOnly && !isTakeAway) continue;
+                    if (pack.Ingredient is not null && pack.Ingredient.UnitCost > 0m)
+                    {
+                        total += pack.Quantity * pack.Ingredient.UnitCost * line.Quantity;
+                    }
+                }
+            }
         }
 
         if (order.DeliveryMethodId.HasValue)

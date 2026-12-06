@@ -14,9 +14,10 @@ public class RecipeItem : BaseAuditableEntity
         Guid ingredientId,
         decimal quantity,
         string? preparationNote = null,
-        bool showToCustomer = true)
+        bool showToCustomer = true,
+        CostServiceScope serviceScope = CostServiceScope.All)
     {
-        Update(menuItemId, ingredientId, quantity, preparationNote, showToCustomer);
+        Update(menuItemId, ingredientId, quantity, preparationNote, showToCustomer, serviceScope);
     }
 
     public Guid MenuItemId { get; private set; }
@@ -37,12 +38,16 @@ public class RecipeItem : BaseAuditableEntity
     /// </summary>
     public bool ShowToCustomer { get; private set; } = true;
 
+    /// <summary>Channel scope where this recipe line is consumed (All, DineInOnly, TakeAwayOnly).</summary>
+    public CostServiceScope ServiceScope { get; private set; } = CostServiceScope.All;
+
     public void Update(
         Guid menuItemId,
         Guid ingredientId,
         decimal quantity,
         string? preparationNote = null,
-        bool showToCustomer = true)
+        bool showToCustomer = true,
+        CostServiceScope serviceScope = CostServiceScope.All)
     {
         if (menuItemId == Guid.Empty)
         {
@@ -64,5 +69,6 @@ public class RecipeItem : BaseAuditableEntity
         Quantity = quantity;
         PreparationNote = string.IsNullOrWhiteSpace(preparationNote) ? null : preparationNote.Trim();
         ShowToCustomer = showToCustomer;
+        ServiceScope = serviceScope;
     }
 }

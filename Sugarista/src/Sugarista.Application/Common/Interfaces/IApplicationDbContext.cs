@@ -307,5 +307,7 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.OrderPackagingAuditLog> OrderPackagingAuditLogs { get; }
 
+    DbSet<Sugarista.Domain.Entities.MenuItemSideComponent> MenuItemSideComponents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

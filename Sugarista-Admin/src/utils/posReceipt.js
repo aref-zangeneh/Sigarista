@@ -178,6 +178,7 @@ export function buildPosReceiptBundle(input) {
     tableName,
     deliveryMethodName,
     deliveryFee = 0,
+    packagingFee = 0,
     taxTotal = 0,
     subtotalAmount,
     siteSettings,
@@ -234,6 +235,7 @@ export function buildPosReceiptBundle(input) {
     0,
   )
   const resolvedSubtotal = Number(subtotalAmount ?? computedSubtotal) || 0
+  const resolvedPackagingFee = Number(packagingFee ?? result?.packagingFee ?? 0) || 0
   const resolvedDeliveryFee = Number(deliveryFee || 0) || 0
   const resolvedTaxTotal = Number(taxTotal || 0) || 0
   const orderKind = result?.orderKind ?? input?.orderKind ?? 'Standard'
@@ -266,7 +268,7 @@ export function buildPosReceiptBundle(input) {
     ? 0
     : Number(
         result?.totalAmount ??
-          Math.max(0, resolvedSubtotal + resolvedDeliveryFee + resolvedTaxTotal - discountTotal),
+          Math.max(0, resolvedSubtotal + resolvedPackagingFee + resolvedDeliveryFee + resolvedTaxTotal - discountTotal),
       )
   const rawLegs = result?.paymentLegs ?? input?.paymentLegs ?? []
   const paymentMethod =
@@ -375,6 +377,7 @@ export function buildPosReceiptBundle(input) {
     note,
     paymentMethod,
     subtotalAmount: resolvedSubtotal,
+    packagingFee: resolvedPackagingFee,
     deliveryFee: resolvedDeliveryFee,
     taxTotal: resolvedTaxTotal,
     discountTotal,
@@ -439,6 +442,7 @@ export function buildPosReceiptBundle(input) {
     })),
     totals: {
       subtotalLabel: formatReceiptMoney(resolvedSubtotal),
+      packagingFeeLabel: resolvedPackagingFee > 0 ? formatReceiptMoney(resolvedPackagingFee) : null,
       deliveryFeeLabel: resolvedDeliveryFee > 0 ? formatReceiptMoney(resolvedDeliveryFee) : null,
       taxLabel: resolvedTaxTotal > 0 ? formatReceiptMoney(resolvedTaxTotal) : null,
       discountLabel: discountTotal > 0 ? formatReceiptMoney(discountTotal) : null,
@@ -499,6 +503,12 @@ export function formatCustomerReceiptText(receipt) {
   })
 
   lines.push(divider(width))
+  if (receipt.packagingFee > 0) {
+    lines.push(padLine('هزینه بسته‌بندی', `${formatPrice(receipt.packagingFee)} تومان`, width))
+  }
+  if (receipt.deliveryFee > 0) {
+    lines.push(padLine('هزینه ارسال / پیک', `${formatPrice(receipt.deliveryFee)} تومان`, width))
+  }
   if (receipt.discountTotal > 0) {
     lines.push(padLine(receipt.discountTitle || 'تخفیف', `-${formatPrice(receipt.discountTotal)} تومان`, width))
     if (receipt.manualDiscountReason) {
@@ -617,6 +627,7 @@ function buildCustomerBodyHtml(receipt) {
     <div class="${dividerClass}"></div>
     ${receipt.showItemCount ? `<div class="row"><span>تعداد کل اقلام</span><span>${escapeHtml(toPersianDigits(receipt.totalItemCount ?? receipt.lines.length))} عدد</span></div>` : ''}
     <div class="row"><span>جمع کل اقلام</span><span>${escapeHtml(formatPrice(receipt.subtotalAmount))} تومان</span></div>
+    ${receipt.packagingFee > 0 ? `<div class="row"><span>هزینه بسته‌بندی</span><span>${escapeHtml(formatPrice(receipt.packagingFee))} تومان</span></div>` : ''}
     ${receipt.deliveryFee > 0 ? `<div class="row"><span>هزینه ارسال / پیک</span><span>${escapeHtml(formatPrice(receipt.deliveryFee))} تومان</span></div>` : ''}
     ${receipt.taxTotal > 0 ? `<div class="row"><span>مالیات بر ارزش افزوده</span><span>${escapeHtml(formatPrice(receipt.taxTotal))} تومان</span></div>` : ''}
     ${receipt.discountTotal > 0 ? `<div class="row" style="font-weight:700;"><span>${escapeHtml(receipt.discountTitle || 'تخفیف')}</span><span>−${escapeHtml(formatPrice(receipt.discountTotal))} تومان</span></div>` : ''}

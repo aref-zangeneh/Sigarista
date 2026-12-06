@@ -316,6 +316,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<OrderPackagingAuditLog> OrderPackagingAuditLogs => Set<OrderPackagingAuditLog>();
 
+    public DbSet<MenuItemSideComponent> MenuItemSideComponents => Set<MenuItemSideComponent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

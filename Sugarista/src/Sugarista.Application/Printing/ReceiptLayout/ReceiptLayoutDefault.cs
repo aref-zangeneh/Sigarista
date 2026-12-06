@@ -31,6 +31,7 @@ public static class ReceiptLayoutDefault
         Totals: new ReceiptTotalsLayout(
             [
                 new ReceiptTotalRowLayout(ReceiptLayoutKeys.TotalRowSubtotal, "جمع کل اقلام", true),
+                new ReceiptTotalRowLayout(ReceiptLayoutKeys.TotalRowPackagingFee, "هزینه بسته‌بندی", true),
                 new ReceiptTotalRowLayout(ReceiptLayoutKeys.TotalRowDeliveryFee, "هزینه ارسال / پیک", true),
                 new ReceiptTotalRowLayout(ReceiptLayoutKeys.TotalRowTax, "مالیات بر ارزش افزوده", true),
                 new ReceiptTotalRowLayout(ReceiptLayoutKeys.TotalRowDiscount, "تخفیف", true),

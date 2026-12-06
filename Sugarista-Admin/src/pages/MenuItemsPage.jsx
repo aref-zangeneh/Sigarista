@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAdmin } from '../context/AdminContext'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { DataTable, formatMoney } from '../components/DataTable'
 import { ImageUploader } from '../components/ImageUploader'
 import { MenuItemOptionGroupsPanel } from '../components/MenuItemOptionGroupsPanel'
 import { MenuItemBundlePanel } from '../components/MenuItemBundlePanel.jsx'
-import { MenuItemPackagingReportPanel } from '../components/MenuItemPackagingReportPanel.jsx'
 import { MenuItemInlinePricingPanel } from '../components/MenuItemInlinePricingPanel.jsx'
 import { MenuItemPriceHistoryModal } from '../components/MenuItemPriceHistoryModal.jsx'
 import { NumberStepperInput } from '../components/NumberStepperInput.jsx'
@@ -1249,16 +1249,32 @@ export function MenuItemsPage() {
 
         {activeTab === 'extras' ? (
         <>
-        <MenuItemPackagingReportPanel
-          session={session}
-          apiRequest={apiRequest}
-          ingredientOptions={ingredientOptions}
-          getReadableError={getReadableError}
-          setMessage={setMessage}
-          setError={setError}
-          toPersianNumber={toPersianNumber}
-          focusMenuItemId={menuItemForm.id ?? ''}
-        />
+        <section
+          className="panel"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.85rem',
+            padding: '0.95rem 1.15rem',
+          }}
+        >
+          <div>
+            <h3 style={{ margin: '0 0 0.25rem', fontSize: '0.98rem' }}>📦 بسته‌بندی هوشمند و بهای تمام‌شده</h3>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>
+              مدیریت کامل بسته‌بندی محصولات (با تفکیک سایز و آپشن مثل ۱۸۰ و ۲۲۰ میلی‌لیتر، قوانین بیرون‌بر و گزارش سود) به صفحه اختصاصی منتقل شده است.
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link to="/admin/smart-packaging" className="primary-button" style={{ textDecoration: 'none' }}>
+              باز کردن بسته‌بندی هوشمند
+            </Link>
+            <Link to="/admin/cost-dashboard" className="ghost-button" style={{ textDecoration: 'none' }}>
+              کاست کنترل و شناسنامه هزینه
+            </Link>
+          </div>
+        </section>
 
         <MenuItemBundlePanel
           session={session}

@@ -92,6 +92,25 @@ export function CostDashboardPage() {
     loadBoard()
   }, [loadBoard])
 
+  // Lock background page scroll & allow Esc to close while BOM modal is open
+  useEffect(() => {
+    if (!activeRow) return undefined
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !bomSaving) {
+        setActiveRow(null)
+        setBomForm(null)
+        setBomError('')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [activeRow, bomSaving])
+
   const categories = useMemo(() => {
     if (!board?.items) return []
     const map = new Map()

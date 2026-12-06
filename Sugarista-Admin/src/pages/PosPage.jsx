@@ -2707,40 +2707,34 @@ export function PosPage() {
                         ) : null}
 
                         <div className="pos-options-strip" role="group" aria-label="گزینه‌های ویژه سفارش">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={personalCup}
-                            className={`pos-option-pill ${personalCup ? 'is-active' : ''}`}
-                            onClick={() => setPersonalCup((prev) => !prev)}
-                          >
-                            <span className="pos-option-check">{personalCup ? '✓' : ''}</span>
-                            <span>لیوان شخصی</span>
-                          </button>
+                          <label className={`pos-option-switch-row ${personalCup ? 'is-active' : ''}`}>
+                            <span className="pos-option-switch-label">لیوان شخصی</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(personalCup)}
+                              onChange={(event) => setPersonalCup(event.target.checked)}
+                            />
+                          </label>
 
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={useSubscription}
-                            className={`pos-option-pill ${useSubscription ? 'is-active' : ''}`}
-                            onClick={() => setUseSubscription((prev) => !prev)}
-                          >
-                            <span className="pos-option-check">{useSubscription ? '✓' : ''}</span>
-                            <span>اشتراک ماهانه</span>
-                          </button>
+                          <label className={`pos-option-switch-row ${useSubscription ? 'is-active' : ''}`}>
+                            <span className="pos-option-switch-label">اشتراک ماهانه</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(useSubscription)}
+                              onChange={(event) => setUseSubscription(event.target.checked)}
+                            />
+                          </label>
 
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={splitBill.isSplitBill}
-                            className={`pos-option-pill ${splitBill.isSplitBill ? 'is-active' : ''}`}
-                            onClick={() =>
-                              setSplitBill((current) => ({ ...current, isSplitBill: !current.isSplitBill }))
-                            }
-                          >
-                            <span className="pos-option-check">{splitBill.isSplitBill ? '✓' : ''}</span>
-                            <span>تسویه جداگانه</span>
-                          </button>
+                          <label className={`pos-option-switch-row ${splitBill.isSplitBill ? 'is-active' : ''}`}>
+                            <span className="pos-option-switch-label">تسویه جداگانه</span>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(splitBill.isSplitBill)}
+                              onChange={(event) =>
+                                setSplitBill((current) => ({ ...current, isSplitBill: event.target.checked }))
+                              }
+                            />
+                          </label>
                         </div>
 
                         {splitBill.isSplitBill ? (
@@ -3202,40 +3196,44 @@ export function PosPage() {
                   {heldOrders.length === 0 ? <p className="pos-empty-muted">سفارش نگه‌داشته‌شده‌ای وجود ندارد.</p> : null}
                   {heldOrders.map((order) => (
                     <div key={order.id} className="pos-held-item">
-                      <div>
-                        <strong dir="ltr" data-latin-digits="true">#{order.trackingCode}</strong>
-                        <p>
-                          {order.customerName}
-                          {order.customerPhone && order.customerPhone !== 'POS' ? (
-                            <>
-                              {' '}
-                              (<span dir="ltr">{toPersianDigits(order.customerPhone)}</span>)
-                            </>
-                          ) : null}{' '}
-                          · {toPersianNumber(order.lineCount)} قلم
-                        </p>
-                        <small>{formatPrice(order.totalAmount)} تومان</small>
-                        {canManageManagerNote && order.managerNote ? (
-                          <div className="pos-manager-note-snippet">🔒 {order.managerNote}</div>
-                        ) : null}
+                      <div className="pos-held-head">
+                        <div className="pos-held-title-group">
+                          <strong dir="ltr" data-latin-digits="true">#{order.trackingCode}</strong>
+                          <span className="pos-held-customer">
+                            {order.customerName}
+                            {order.customerPhone && order.customerPhone !== 'POS' ? (
+                              <>
+                                {' '}
+                                (<span dir="ltr">{toPersianDigits(order.customerPhone)}</span>)
+                              </>
+                            ) : null}
+                          </span>
+                        </div>
+                        <strong className="pos-held-amount">{formatPrice(order.totalAmount)} ت</strong>
                       </div>
+                      <div className="pos-held-meta">
+                        <span>{toPersianNumber(order.lineCount)} قلم</span>
+                      </div>
+                      {canManageManagerNote && order.managerNote ? (
+                        <div className="pos-manager-note-snippet">🔒 {order.managerNote}</div>
+                      ) : null}
                       <div className="pos-held-actions">
-                        {canManageManagerNote ? (
-                          <button
-                            type="button"
-                            className="pos-secondary-button pos-btn-sm"
-                            title="یادداشت مدیریت"
-                            onClick={() => setManagerNoteModalOrder(order)}
-                          >
-                            🔒
-                          </button>
-                        ) : null}
                         <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => loadOrder(order.id)}>
                           ادامه
                         </button>
                         <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => copyOrder(order.id)}>
                           کپی
                         </button>
+                        {canManageManagerNote ? (
+                          <button
+                            type="button"
+                            className="pos-secondary-button pos-btn-sm pos-btn-icon"
+                            title="یادداشت مدیریت"
+                            onClick={() => setManagerNoteModalOrder(order)}
+                          >
+                            🔒
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   ))}
@@ -3253,35 +3251,36 @@ export function PosPage() {
                   {recentOrders.length === 0 ? <p className="pos-empty-muted">سفارش اخیری ثبت نشده است.</p> : null}
                   {recentOrders.map((order) => (
                     <div key={order.id} className="pos-held-item">
-                      <div>
-                        <strong dir="ltr" data-latin-digits="true">#{order.trackingCode}</strong>
-                        <p>
-                          {order.customerName} ·{' '}
+                      <div className="pos-held-head">
+                        <div className="pos-held-title-group">
+                          <strong dir="ltr" data-latin-digits="true">#{order.trackingCode}</strong>
+                          <span className="pos-held-customer">{order.customerName || 'مهمان'}</span>
+                        </div>
+                        <strong className="pos-held-amount">{formatPrice(order.totalAmount)} ت</strong>
+                      </div>
+
+                      <div className="pos-held-meta">
+                        <span className="pos-held-payment-badge">
                           {order.orderKind === 'InternalUse'
                             ? 'مصرف داخلی'
                             : order.orderKind === 'Complimentary'
                               ? 'مهمان / رایگان'
                               : formatPaymentBreakdown(order.paymentMethod, order.paymentLegs)}
-                          {order.isExcludedFromAccounting ? ' · خارج از حسابداری' : ''}
-                        </p>
-                        <small>
-                          {formatPrice(order.totalAmount)} تومان · {formatDateTime(order.createdAt)}
-                        </small>
-                        {canManageManagerNote && order.managerNote ? (
-                          <div className="pos-manager-note-snippet">🔒 {order.managerNote}</div>
+                        </span>
+                        {order.isExcludedFromAccounting ? (
+                          <span className="pos-held-payment-badge pos-held-payment-badge--warn">خارج از حسابداری</span>
                         ) : null}
+                        <span className="pos-held-time">{formatDateTime(order.createdAt)}</span>
                       </div>
+
+                      {canManageManagerNote && order.managerNote ? (
+                        <div className="pos-manager-note-snippet">🔒 {order.managerNote}</div>
+                      ) : null}
+
                       <div className="pos-held-actions">
-                        {canManageManagerNote ? (
-                          <button
-                            type="button"
-                            className="pos-secondary-button pos-btn-sm"
-                            title="مشاهده / ویرایش یادداشت مدیریت"
-                            onClick={() => setManagerNoteModalOrder(order)}
-                          >
-                            🔒
-                          </button>
-                        ) : null}
+                        <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => reprintOrder(order.id)}>
+                          چاپ فیش
+                        </button>
                         {canChangePaymentMethod &&
                         order.orderKind === 'Standard' &&
                         order.paymentMethod !== 'Wallet' &&
@@ -3295,15 +3294,22 @@ export function PosPage() {
                             تغییر پرداخت
                           </button>
                         ) : null}
-                        <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => reprintOrder(order.id)}>
-                          چاپ فیش
-                        </button>
                         <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => loadOrder(order.id)}>
                           بارگذاری
                         </button>
                         <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => copyOrder(order.id)}>
                           تکرار
                         </button>
+                        {canManageManagerNote ? (
+                          <button
+                            type="button"
+                            className="pos-secondary-button pos-btn-sm pos-btn-icon"
+                            title="مشاهده / ویرایش یادداشت مدیریت"
+                            onClick={() => setManagerNoteModalOrder(order)}
+                          >
+                            🔒
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   ))}

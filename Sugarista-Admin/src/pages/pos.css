@@ -810,55 +810,39 @@
 
 .pos-options-strip {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.pos-option-pill {
-  display: inline-flex;
+.pos-option-switch-row {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--pos-border);
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--pos-border-soft);
   background: var(--pos-surface);
-  color: var(--pos-muted);
-  font: inherit;
-  font-size: 0.74rem;
+  color: var(--pos-ink);
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.pos-option-pill:hover {
-  border-color: var(--pos-green);
-  color: var(--pos-ink);
+.pos-option-switch-row:hover {
+  border-color: var(--pos-border);
 }
 
-.pos-option-pill.is-active {
+.pos-option-switch-row.is-active {
   background: var(--pos-green-soft);
-  border-color: var(--pos-green);
-  color: var(--pos-ink);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
-.pos-option-check {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1px solid var(--pos-border);
-  background: var(--pos-paper);
-  display: inline-grid;
-  place-items: center;
-  font-size: 0.64rem;
-  line-height: 1;
-  color: #fff;
-}
-
-.pos-option-pill.is-active .pos-option-check {
-  background: var(--pos-green);
-  border-color: var(--pos-green);
+.pos-option-switch-label {
+  flex: 1;
+  min-width: 0;
 }
 
 .pos-split-config {
@@ -1316,34 +1300,111 @@
 
 .pos-held-item {
   display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: center;
+  flex-direction: column;
+  gap: 8px;
   border: 1px solid var(--pos-border-soft);
   border-radius: 12px;
   padding: 10px 12px;
   background: var(--pos-paper);
+  transition: border-color 0.15s ease;
 }
 
-.pos-held-item p {
-  margin: 2px 0;
-  font-size: 0.8rem;
+.pos-held-item:hover {
+  border-color: var(--pos-border);
+}
+
+.pos-held-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pos-held-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pos-held-title-group strong {
+  font-size: 0.85rem;
+  font-weight: 800;
   color: var(--pos-ink);
 }
 
-.pos-held-item small {
+.pos-held-customer {
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--pos-muted);
-  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pos-held-item strong {
-  font-size: 0.86rem;
+.pos-held-amount {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--pos-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-held-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--pos-muted);
+}
+
+.pos-held-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pos-surface);
+  border: 1px solid var(--pos-border-soft);
+  color: var(--pos-ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.pos-held-payment-badge--warn {
+  color: var(--warn-ink, #b45309);
+  border-color: rgba(180, 83, 9, 0.3);
+}
+
+.pos-held-time {
+  font-size: 0.72rem;
+  color: var(--pos-muted);
+  margin-right: auto;
 }
 
 .pos-held-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--pos-border-soft);
+}
+
+.pos-held-actions .pos-btn-sm {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 68px;
+  white-space: nowrap;
+}
+
+.pos-held-actions .pos-btn-icon {
+  flex: 0 0 auto;
+  min-width: 34px;
+  padding-inline: 8px;
 }
 
 /* ── Zone 3: Pinned Checkout Dock (Totals + 2x2 Action Grid) ─ */

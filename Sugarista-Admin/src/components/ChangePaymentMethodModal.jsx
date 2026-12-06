@@ -55,19 +55,21 @@ export function ChangePaymentMethodModal({ order, token, onClose, onSaved }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!order) return
+    if (!order?.id) return
     const current = order.paymentMethod || 'Card'
     const defaultNext = current === 'Card' ? 'CardToCard' : current === 'CardToCard' ? 'Card' : 'CardToCard'
     setSelectedMethod(defaultNext)
     setReference('')
     setReason('')
     setError('')
-    const half = Math.floor(orderTotal / 2)
+    const total = Math.round(Number(order?.totalAmount || 0))
+    const half = Math.floor(total / 2)
     setLegs([
       { _key: 'l1', method: 'CardToCard', amount: half > 0 ? String(half) : '', reference: '' },
-      { _key: 'l2', method: 'Cash', amount: orderTotal - half > 0 ? String(orderTotal - half) : '', reference: '' },
+      { _key: 'l2', method: 'Cash', amount: total - half > 0 ? String(total - half) : '', reference: '' },
     ])
-  }, [order, orderTotal])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.id])
 
   useEscapeKey(Boolean(order && !saving), onClose)
 
@@ -134,10 +136,17 @@ export function ChangePaymentMethodModal({ order, token, onClose, onSaved }) {
     <div
       className="cpm-backdrop"
       onClick={(e) => {
+        e.stopPropagation()
         if (e.target === e.currentTarget && !saving) onClose?.()
       }}
     >
-      <div className="cpm-modal" role="dialog" aria-modal="true" aria-label="تغییر نحوه پرداخت سفارش">
+      <div
+        className="cpm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="تغییر نحوه پرداخت سفارش"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="cpm-header">
           <h3>
             <span>تغییر نحوه پرداخت سفارش</span>

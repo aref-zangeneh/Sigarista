@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sugarista.Api.Authorization;
 using Sugarista.Application.Common.Models;
 using Sugarista.Application.Orders.Commands.CancelAdminOrder;
+using Sugarista.Application.Orders.Commands.ChangeOrderPaymentMethod;
 using Sugarista.Application.Orders.Commands.DeleteAdminOrder;
 using Sugarista.Application.Orders.Commands.RegisterAdminPayment;
 using Sugarista.Application.Orders.Commands.SetOrderAccountingExclusion;
@@ -172,7 +173,30 @@ public class AdminOrdersController : ApiControllerBase
             new UpdateOrderFulfillmentCommand(id, request.FulfillmentStatus, request.SendSms, request.EstimatedMinutes),
             cancellationToken));
     }
+
+    [HttpPatch("{id:guid}/payment-method")]
+    [RequirePermission(AdminPermissions.Orders.ChangePaymentMethod)]
+    public async Task<ActionResult<AdminOrderDetailDto>> ChangePaymentMethod(
+        Guid id,
+        [FromBody] ChangeOrderPaymentMethodRequest request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(
+            new ChangeOrderPaymentMethodCommand(
+                id,
+                request.PaymentMethod,
+                request.Reference,
+                request.Reason,
+                request.PaymentAllocations),
+            cancellationToken));
+    }
 }
+
+public record ChangeOrderPaymentMethodRequest(
+    PosPaymentMethod PaymentMethod,
+    string? Reference = null,
+    string? Reason = null,
+    IReadOnlyList<PaymentMethodAllocationInput>? PaymentAllocations = null);
 
 public record UpdateOrderFulfillmentRequest(
     FulfillmentStatus FulfillmentStatus,

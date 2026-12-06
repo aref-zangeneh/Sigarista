@@ -16,6 +16,7 @@ import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
 import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
 import { PosSmartPackagingPanel } from '../components/PosSmartPackagingPanel.jsx'
+import { ChangePaymentMethodModal } from '../components/ChangePaymentMethodModal.jsx'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
 import {
@@ -1156,6 +1157,7 @@ export function PosPage() {
   const [splitPaymentModalOpen, setSplitPaymentModalOpen] = useState(false)
   const [splitPaymentInitialWallet, setSplitPaymentInitialWallet] = useState('')
   const [managerNoteModalOrder, setManagerNoteModalOrder] = useState(null)
+  const [changePaymentModalOrder, setChangePaymentModalOrder] = useState(null)
   const [demandModalOpen, setDemandModalOpen] = useState(false)
   const [demandItem, setDemandItem] = useState('')
   const [demandCategory, setDemandCategory] = useState('HotDrink')
@@ -1228,6 +1230,7 @@ export function PosPage() {
   const canDelete = hasPermission(session, PERMISSIONS.pos.delete) || hasPermission(session, PERMISSIONS.orders.delete)
   const canApplyManualDiscount = hasPermission(session, PERMISSIONS.pos.applyDiscount)
   const canManageManagerNote = hasPermission(session, PERMISSIONS.pos.managerNote)
+  const canChangePaymentMethod = hasPermission(session, PERMISSIONS.orders.changePaymentMethod)
   const canUseComplimentary = canApplyManualDiscount || hasPermission(session, PERMISSIONS.accounting.update)
   const canExcludeFromAccounting = hasPermission(session, PERMISSIONS.accounting.update)
   const submittingRef = useRef(false)
@@ -1432,7 +1435,7 @@ export function PosPage() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if (submitting || submittingRef.current || shiftModalOpen || demandModalOpen || printModal || productModal || splitPaymentModalOpen || cardToCardModalOpen || managerNoteModalOrder) {
+      if (submitting || submittingRef.current || shiftModalOpen || demandModalOpen || printModal || productModal || splitPaymentModalOpen || cardToCardModalOpen || managerNoteModalOrder || changePaymentModalOrder) {
         return
       }
       if (
@@ -3279,6 +3282,19 @@ export function PosPage() {
                             🔒
                           </button>
                         ) : null}
+                        {canChangePaymentMethod &&
+                        order.orderKind === 'Standard' &&
+                        order.paymentMethod !== 'Wallet' &&
+                        Number(order.totalAmount || 0) > 0 ? (
+                          <button
+                            type="button"
+                            className="pos-secondary-button pos-btn-sm"
+                            title="تغییر نحوه پرداخت سفارش"
+                            onClick={() => setChangePaymentModalOrder(order)}
+                          >
+                            تغییر پرداخت
+                          </button>
+                        ) : null}
                         <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => reprintOrder(order.id)}>
                           چاپ فیش
                         </button>
@@ -3747,6 +3763,19 @@ export function PosPage() {
           onSaved={async () => {
             setManagerNoteModalOrder(null)
             setMessage('یادداشت محرمانه مدیریت ذخیره شد.')
+            await loadBootstrap()
+          }}
+        />
+      ) : null}
+
+      {changePaymentModalOrder && canChangePaymentMethod ? (
+        <ChangePaymentMethodModal
+          order={changePaymentModalOrder}
+          token={session.token}
+          onClose={() => setChangePaymentModalOrder(null)}
+          onSaved={async (updatedOrder) => {
+            setChangePaymentModalOrder(null)
+            setMessage(`نحوه پرداخت سفارش #${updatedOrder?.trackingCode ?? changePaymentModalOrder.trackingCode} با موفقیت تغییر کرد و در حسابداری اعمال شد.`)
             await loadBootstrap()
           }}
         />

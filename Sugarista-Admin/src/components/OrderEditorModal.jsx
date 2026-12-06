@@ -6,6 +6,7 @@ import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { useAdmin } from '../context/AdminContext'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { RecipeQuickBadge, RecipeQuickModal } from './RecipeQuickModal.jsx'
+import { ChangePaymentMethodModal } from './ChangePaymentMethodModal.jsx'
 import './OrderEditorModal.css'
 
 function orderKindLabel(kind) {
@@ -78,6 +79,7 @@ export function OrderEditorModal() {
   const [prepEtaMinutes, setPrepEtaMinutes] = useState('15')
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [recipePreviewLine, setRecipePreviewLine] = useState(null)
+  const [changePaymentOpen, setChangePaymentOpen] = useState(false)
 
   useEffect(() => {
     setExclusionReason(selectedOrder?.excludedFromAccountingReason ?? '')
@@ -85,9 +87,10 @@ export function OrderEditorModal() {
     setSettleReason(selectedOrder?.complimentaryReason ?? '')
     setAdvancedOpen(false)
     setRecipePreviewLine(null)
+    setChangePaymentOpen(false)
   }, [selectedOrder?.id, selectedOrder?.excludedFromAccountingReason, selectedOrder?.complimentaryReason])
 
-  useEscapeKey(Boolean(selectedOrder && orderEditForm && !recipePreviewLine), closeOrderEditor)
+  useEscapeKey(Boolean(selectedOrder && orderEditForm && !recipePreviewLine && !changePaymentOpen), closeOrderEditor)
 
   if (!selectedOrder || !orderEditForm) {
     return null
@@ -98,6 +101,12 @@ export function OrderEditorModal() {
   const settleAsNonRevenue =
     registerPaymentMethod === 'InternalUse' || registerPaymentMethod === 'Complimentary'
   const canManageManagerNote = hasPermission(admin.session, PERMISSIONS.pos.managerNote)
+  const canChangePaymentMethod =
+    hasPermission(admin.session, PERMISSIONS.orders.changePaymentMethod) &&
+    selectedOrder.status === 'Paid' &&
+    !isNonRevenue &&
+    selectedOrder.paymentMethod !== 'Wallet' &&
+    Number(selectedOrder.totalAmount || 0) > 0
   const statusInfo = orderStatusMeta(selectedOrder.status)
   const kindBadge = orderKindLabel(selectedOrder.orderKind)
   const methodLabel = paymentMethodPersian(selectedOrder.paymentMethod)
@@ -146,6 +155,16 @@ export function OrderEditorModal() {
               <div className="oem-submeta">
                 <span>ثبت: {formatDateTime(selectedOrder.createdAt)}</span>
                 {methodLabel ? <span>· پرداخت: {methodLabel}</span> : null}
+                {canChangePaymentMethod ? (
+                  <button
+                    type="button"
+                    className="oem-btn-sm"
+                    style={{ marginRight: '0.35rem', padding: '0.16rem 0.55rem', fontSize: '0.73rem' }}
+                    onClick={() => setChangePaymentOpen(true)}
+                  >
+                    تغییر نحوه پرداخت
+                  </button>
+                ) : null}
                 {selectedOrder.deliveryAt ? (
                   <span>· زمان تحویل: {formatDateTime(selectedOrder.deliveryAt)}</span>
                 ) : null}
@@ -673,6 +692,20 @@ export function OrderEditorModal() {
           orderQuantity={recipePreviewLine.quantity}
           token={admin.session?.token}
           onClose={() => setRecipePreviewLine(null)}
+        />
+      ) : null}
+      {changePaymentOpen && canChangePaymentMethod ? (
+        <ChangePaymentMethodModal
+          order={selectedOrder}
+          token={admin.session?.token}
+          onClose={() => setChangePaymentOpen(false)}
+          onSaved={async (updatedOrder) => {
+            setChangePaymentOpen(false)
+            admin.bumpTableReload?.()
+            if (updatedOrder) {
+              await admin.openOrderEditor?.(updatedOrder)
+            }
+          }}
         />
       ) : null}
     </div>

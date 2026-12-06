@@ -227,6 +227,7 @@ export const PERMISSIONS = {
     view: 'admin.orders.view',
     update: 'admin.orders.update',
     delete: 'admin.orders.delete',
+    changePaymentMethod: 'admin.orders.change-payment-method',
   },
   pos: {
     view: 'admin.pos.view',

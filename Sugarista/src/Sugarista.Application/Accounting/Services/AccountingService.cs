@@ -12,6 +12,8 @@ public interface IAccountingService
 
     Task PostOrderPaymentAsync(Order order, CancellationToken cancellationToken = default);
 
+    Task UpdateOrderPaymentMethodAccountingAsync(Order order, CancellationToken cancellationToken = default);
+
     Task RemoveOrderJournalEntriesAsync(Guid orderId, CancellationToken cancellationToken = default);
 
     Task PostInventoryPurchaseAsync(InventoryPurchase purchase, CancellationToken cancellationToken = default);
@@ -297,6 +299,102 @@ internal sealed class AccountingService : IAccountingService
 
         entry.ValidateBalanced();
         await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+    }
+
+    /// <summary>
+    /// Surgically reclassifies ONLY the Cash/Bank debit lines of an existing OrderPayment journal entry
+    /// when an order's payment method changes (e.g., Card -> CardToCard or Card -> Cash).
+    /// Historical COGS, Inventory, Revenue, Wallet lines, and EntryDate remain 100% untouched.
+    /// </summary>
+    public async Task UpdateOrderPaymentMethodAccountingAsync(Order order, CancellationToken cancellationToken = default)
+    {
+        if (order.IsExcludedFromAccounting || order.IsNonRevenue || order.TotalAmount <= 0m)
+        {
+            return;
+        }
+
+        var entry = await _dbContext.JournalEntries
+            .Include(e => e.Lines)
+            .FirstOrDefaultAsync(
+                e => e.SourceType == JournalSourceType.OrderPayment && e.SourceId == order.Id,
+                cancellationToken);
+
+        if (entry is null)
+        {
+            return;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var cashAccount = await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken);
+        var cardAccount = await GetAccountAsync(AccountingAccountCodes.CardReceivable, cancellationToken);
+
+        // Identify only the existing Cash / CardBank debit lines to replace.
+        var existingPaymentDebitLines = entry.Lines
+            .Where(l => l.Debit > 0m && l.Credit == 0m && (l.AccountId == cashAccount.Id || l.AccountId == cardAccount.Id))
+            .ToList();
+
+        if (existingPaymentDebitLines.Count == 0)
+        {
+            return;
+        }
+
+        var expectedDebitTotal = Math.Round(existingPaymentDebitLines.Sum(l => l.Debit), 2, MidpointRounding.AwayFromZero);
+
+        foreach (var oldLine in existingPaymentDebitLines)
+        {
+            entry.Lines.Remove(oldLine);
+            _dbContext.JournalLines.Remove(oldLine);
+        }
+
+        var paidLegs = order.Payments
+            .Where(p => p.Status == OrderPaymentStatus.Paid && p.PaymentMethod != null && p.Amount > 0m)
+            .ToList();
+
+        var legsSum = Math.Round(paidLegs.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
+        if (paidLegs.Count > 0 && legsSum == expectedDebitTotal)
+        {
+            foreach (var group in paidLegs.GroupBy(p => p.PaymentMethod!.Value))
+            {
+                var groupAmount = Math.Round(group.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
+                if (groupAmount <= 0m)
+                {
+                    continue;
+                }
+
+                var targetAccount = group.Key == PosPaymentMethod.Cash ? cashAccount : cardAccount;
+                var lineMemo = group.Key switch
+                {
+                    PosPaymentMethod.Cash => "دریافت نقدی صندوق (اصلاح روش پرداخت)",
+                    PosPaymentMethod.Card => "دریافت کارت‌خوان (POS) (اصلاح روش پرداخت)",
+                    PosPaymentMethod.CardToCard => "دریافت کارت به کارت (اصلاح روش پرداخت)",
+                    PosPaymentMethod.OnlineGateway => "دریافت درگاه اینترنتی (اصلاح روش پرداخت)",
+                    _ => "Receipt of payment"
+                };
+
+                var newLine = new JournalLine(entry.Id, targetAccount.Id, groupAmount, 0m, lineMemo);
+                entry.AddLine(newLine);
+                _dbContext.JournalLines.Add(newLine);
+            }
+        }
+        else
+        {
+            var targetAccount = order.PaymentMethod == PosPaymentMethod.Cash ? cashAccount : cardAccount;
+            var lineMemo = order.PaymentMethod switch
+            {
+                PosPaymentMethod.Cash => "دریافت نقدی صندوق (اصلاح روش پرداخت)",
+                PosPaymentMethod.Card => "دریافت کارت‌خوان (POS) (اصلاح روش پرداخت)",
+                PosPaymentMethod.CardToCard => "دریافت کارت به کارت (اصلاح روش پرداخت)",
+                PosPaymentMethod.OnlineGateway => "دریافت درگاه اینترنتی (اصلاح روش پرداخت)",
+                _ => "Receipt of payment"
+            };
+
+            var newLine = new JournalLine(entry.Id, targetAccount.Id, expectedDebitTotal, 0m, lineMemo);
+            entry.AddLine(newLine);
+            _dbContext.JournalLines.Add(newLine);
+        }
+
+        entry.ValidateBalanced();
     }
 
     public async Task RemoveOrderJournalEntriesAsync(Guid orderId, CancellationToken cancellationToken = default)

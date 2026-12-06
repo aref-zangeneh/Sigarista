@@ -199,6 +199,7 @@ public static class AdminPermissions
         public const string View = "admin.orders.view";
         public const string Update = "admin.orders.update";
         public const string Delete = "admin.orders.delete";
+        public const string ChangePaymentMethod = "admin.orders.change-payment-method";
     }
 
     public static class Customers
@@ -374,6 +375,7 @@ public static class AdminPermissions
         new(Orders.View, "orders", "view", "سفارش‌ها", "مشاهده", "main", "اصلی"),
         new(Orders.Update, "orders", "update", "سفارش‌ها", "ویرایش / آماده‌سازی", "main", "اصلی"),
         new(Orders.Delete, "orders", "delete", "سفارش‌ها", "لغو سفارش", "main", "اصلی"),
+        new(Orders.ChangePaymentMethod, "orders", "change-payment-method", "سفارش‌ها", "تغییر نحوه پرداخت سفارش‌های تسویه‌شده", "main", "اصلی"),
         new(Pos.View, "pos", "view", "صندوق فروش (POS)", "مشاهده", "main", "اصلی"),
         new(Pos.Create, "pos", "create", "صندوق فروش (POS)", "ثبت / نگه‌داشت سفارش", "main", "اصلی"),
         new(Pos.Update, "pos", "update", "صندوق فروش (POS)", "ویرایش سفارش", "main", "اصلی"),

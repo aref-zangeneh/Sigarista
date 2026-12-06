@@ -100,7 +100,11 @@ public class AdminPosController : ApiControllerBase
     /// - By Persian name once at least 2 characters are entered.
     /// </summary>
     [HttpGet("customers/search")]
-    [RequirePermission(AdminPermissions.Pos.View)]
+    [RequireAnyPermission(
+        AdminPermissions.Pos.View,
+        AdminPermissions.CustomerDemands.View,
+        AdminPermissions.CustomerDemands.Create,
+        AdminPermissions.Customers.View)]
     public async Task<ActionResult<IReadOnlyList<PosCustomerSearchItemDto>>> SearchCustomers(
         [FromQuery] string? q,
         [FromQuery] string? mode = "auto",
@@ -116,11 +120,11 @@ public class AdminPosController : ApiControllerBase
         var take = Math.Clamp(limit, 1, 20);
         var latinDigits = NormalizeDigitsOnly(raw);
         var isPhoneSearch = string.Equals(mode, "phone", StringComparison.OrdinalIgnoreCase)
-            || (string.Equals(mode, "auto", StringComparison.OrdinalIgnoreCase) && latinDigits.Length >= 5 && latinDigits.Length >= raw.Replace(" ", "").Length - 2);
+            || (string.Equals(mode, "auto", StringComparison.OrdinalIgnoreCase) && latinDigits.Length >= 4 && latinDigits.Length >= raw.Replace(" ", "").Length - 2);
 
         if (isPhoneSearch)
         {
-            if (latinDigits.Length < 5)
+            if (latinDigits.Length < 4)
             {
                 return Ok(Array.Empty<PosCustomerSearchItemDto>());
             }

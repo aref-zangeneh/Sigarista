@@ -661,6 +661,76 @@ public class Order : BaseAuditableEntity
         return createdPayments;
     }
 
+    /// <summary>
+    /// Safely reclassifies the payment method / payment legs of an already-paid standard revenue order
+    /// without altering PaidAt, AmountPaid, Status, inventory deduction flags, or order totals.
+    /// </summary>
+    public IReadOnlyList<OrderPayment> ReplacePaidPaymentMethod(
+        IReadOnlyCollection<(PosPaymentMethod Method, decimal Amount, string? Reference)> allocations)
+    {
+        if (Status != OrderStatus.Paid)
+        {
+            throw new DomainException("تغییر نحوه پرداخت فقط برای سفارش‌های تسویه‌شده (Paid) مجاز است.");
+        }
+
+        if (IsNonRevenue || OrderKind != OrderKind.Standard)
+        {
+            throw new DomainException("سفارش‌های رایگان یا مصرف داخلی قابلیت تغییر نحوه پرداخت ندارند.");
+        }
+
+        var roundedTotal = Math.Round(TotalAmount, 2, MidpointRounding.AwayFromZero);
+        if (roundedTotal <= 0m)
+        {
+            throw new DomainException("مبلغ این سفارش صفر است و قابلیت تغییر نحوه پرداخت ندارد.");
+        }
+
+        if (allocations is null || allocations.Count == 0)
+        {
+            throw new DomainException("حداقل یک روش پرداخت معتبر باید انتخاب شود.");
+        }
+
+        foreach (var leg in allocations)
+        {
+            if (leg.Method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.OnlineGateway))
+            {
+                throw new DomainException("روش پرداخت جدید فقط می‌تواند نقدی، کارت‌خوان (پوز)، کارت به کارت یا درگاه اینترنتی باشد.");
+            }
+
+            if (leg.Amount <= 0m)
+            {
+                throw new DomainException("مبلغ هر بخش از پرداخت باید بزرگ‌تر از صفر باشد.");
+            }
+        }
+
+        var sum = Math.Round(allocations.Sum(leg => leg.Amount), 2, MidpointRounding.AwayFromZero);
+        if (sum != roundedTotal)
+        {
+            throw new DomainException(
+                $"مجموع مبالغ پرداختی ({sum:N0} تومان) باید دقیقاً برابر مبلغ سفارش ({roundedTotal:N0} تومان) باشد.");
+        }
+
+        var distinctMethods = allocations.Select(leg => leg.Method).Distinct().ToList();
+        PaymentMethod = distinctMethods.Count == 1 ? distinctMethods[0] : PosPaymentMethod.Split;
+
+        var createdPayments = new List<OrderPayment>(allocations.Count);
+        var index = 1;
+        foreach (var leg in allocations)
+        {
+            var payment = new OrderPayment(
+                Id,
+                payerKey: $"reclass-{index}",
+                payerLabel: GetPaymentMethodLabel(leg.Method),
+                amount: Math.Round(leg.Amount, 2, MidpointRounding.AwayFromZero),
+                paymentAuthority: $"RECLASS-{leg.Method}-{Guid.NewGuid():N}",
+                paymentMethod: leg.Method);
+            payment.MarkPaid(string.IsNullOrWhiteSpace(leg.Reference) ? null : leg.Reference.Trim());
+            createdPayments.Add(payment);
+            index++;
+        }
+
+        return createdPayments;
+    }
+
     public void ConfigureOrderKind(OrderKind orderKind, string? reason = null)
     {
         OrderKind = orderKind;

@@ -299,3 +299,65 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Live Customer Autocomplete in Demand Form ── */
+.cd-cust-field {
+  position: relative;
+}
+
+.cd-cust-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 60;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cd-cust-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--heading);
+  font-size: 0.82rem;
+  text-align: right;
+  cursor: pointer;
+}
+
+.cd-cust-option:last-child {
+  border-bottom: none;
+}
+
+.cd-cust-option:hover {
+  background: var(--surface-soft);
+}
+
+.cd-cust-option-name {
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.cd-cust-option-phone {
+  font-size: 0.77rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-cust-status {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}

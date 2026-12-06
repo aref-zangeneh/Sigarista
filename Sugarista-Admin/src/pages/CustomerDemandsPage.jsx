@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
@@ -98,6 +98,53 @@ export function CustomerDemandsPage() {
   const [notes, setNotes] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  const [customerSuggestions, setCustomerSuggestions] = useState([])
+  const [customerSearching, setCustomerSearching] = useState(false)
+  const [activeCustomerField, setActiveCustomerField] = useState(null) // 'name' | 'phone' | null
+  const custSearchTimerRef = useRef(null)
+
+  const triggerCustomerSearch = useCallback(
+    (query, mode) => {
+      if (custSearchTimerRef.current) {
+        clearTimeout(custSearchTimerRef.current)
+      }
+      const trimmed = (query || '').trim()
+      const minLen = mode === 'phone' ? 4 : 2
+      if (!session?.token || trimmed.length < minLen) {
+        setCustomerSuggestions([])
+        setCustomerSearching(false)
+        return
+      }
+      setCustomerSearching(true)
+      custSearchTimerRef.current = setTimeout(async () => {
+        try {
+          const results = await apiRequest(
+            `/admin/pos/customers/search?q=${encodeURIComponent(trimmed)}&mode=${mode}&limit=8`,
+            { token: session.token },
+          )
+          setCustomerSuggestions(Array.isArray(results) ? results : [])
+        } catch {
+          setCustomerSuggestions([])
+        } finally {
+          setCustomerSearching(false)
+        }
+      }, 220)
+    },
+    [apiRequest, session?.token],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (custSearchTimerRef.current) clearTimeout(custSearchTimerRef.current)
+    }
+  }, [])
+
+  const handleSelectCustomerSuggestion = (cust) => {
+    setCustomerName(cust.persianName || '')
+    setCustomerPhone(cust.phoneNumber || '')
+    setCustomerSuggestions([])
+    setActiveCustomerField(null)
+  }
 
   const loadBoard = useCallback(async () => {
     if (!session?.token) return
@@ -408,24 +455,94 @@ export function CustomerDemandsPage() {
           </div>
 
           <div className="cd-add-row2">
-            <label>
-              <span>نام مشتری (اختیاری)</span>
+            <label className="cd-cust-field">
+              <span>نام مشتری (جستجو با نام یا ثبت جدید)</span>
               <input
-                placeholder="برای اطلاع‌رسانی پس از اضافه شدن"
+                placeholder="نام مشتری را بنویسید تا از باشگاه مشتریان پیدا شود..."
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                onFocus={() => {
+                  setActiveCustomerField('name')
+                  if (customerName.trim().length >= 2) triggerCustomerSearch(customerName, 'auto')
+                }}
+                onBlur={() => setTimeout(() => setActiveCustomerField((cur) => (cur === 'name' ? null : cur)), 180)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setCustomerName(val)
+                  setActiveCustomerField('name')
+                  triggerCustomerSearch(val, 'auto')
+                }}
               />
+              {activeCustomerField === 'name' && (customerSearching || customerSuggestions.length > 0) ? (
+                <div className="cd-cust-dropdown">
+                  {customerSearching ? (
+                    <div className="cd-cust-status">در حال جستجوی مشتری...</div>
+                  ) : (
+                    customerSuggestions.map((cust) => (
+                      <button
+                        key={cust.id}
+                        type="button"
+                        className="cd-cust-option"
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          handleSelectCustomerSuggestion(cust)
+                        }}
+                      >
+                        <span className="cd-cust-option-name">{cust.persianName || 'مشتری'}</span>
+                        <span className="cd-cust-option-phone" dir="ltr">
+                          {toPersianDigits(cust.phoneNumber || '')}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : null}
             </label>
-            <label>
-              <span>شماره تماس مشتری (اختیاری)</span>
+
+            <label className="cd-cust-field">
+              <span>شماره تماس مشتری (جستجو با شماره یا ثبت جدید)</span>
               <input
                 className="ltr-input"
                 dir="ltr"
-                placeholder="0912..."
+                placeholder="0912... (حداقل ۴ رقم برای جستجو)"
                 value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
+                onFocus={() => {
+                  setActiveCustomerField('phone')
+                  if (customerPhone.trim().length >= 4) triggerCustomerSearch(customerPhone, 'phone')
+                }}
+                onBlur={() => setTimeout(() => setActiveCustomerField((cur) => (cur === 'phone' ? null : cur)), 180)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setCustomerPhone(val)
+                  setActiveCustomerField('phone')
+                  triggerCustomerSearch(val, 'phone')
+                }}
               />
+              {activeCustomerField === 'phone' && (customerSearching || customerSuggestions.length > 0) ? (
+                <div className="cd-cust-dropdown">
+                  {customerSearching ? (
+                    <div className="cd-cust-status">در حال جستجوی شماره...</div>
+                  ) : (
+                    customerSuggestions.map((cust) => (
+                      <button
+                        key={cust.id}
+                        type="button"
+                        className="cd-cust-option"
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          handleSelectCustomerSuggestion(cust)
+                        }}
+                      >
+                        <span className="cd-cust-option-name">{cust.persianName || 'مشتری'}</span>
+                        <span className="cd-cust-option-phone" dir="ltr">
+                          {toPersianDigits(cust.phoneNumber || '')}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : null}
             </label>
+
             <button type="submit" className="primary-button" disabled={busy}>
               {busy ? 'در حال ثبت...' : '+ ثبت درخواست'}
             </button>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useAdmin } from '../context/AdminContext'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { PERMISSIONS, hasPermission } from '../utils/adminPermissions'
@@ -73,6 +74,19 @@ export function CostDashboardPage() {
   const [bomSaving, setBomSaving] = useState(false)
   const [bomError, setBomError] = useState('')
   const [bomForm, setBomForm] = useState(null)
+  const modalBodyRef = useRef(null)
+
+  const scrollNewRowIntoView = useCallback((sectionAttr) => {
+    requestAnimationFrame(() => {
+      const container = modalBodyRef.current
+      if (!container) return
+      const rows = container.querySelectorAll(`[data-bom-section="${sectionAttr}"] .cc-bom-row`)
+      const last = rows[rows.length - 1]
+      if (last) {
+        last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    })
+  }, [])
 
   const loadBoard = useCallback(async () => {
     if (!session?.token || !canView) return
@@ -367,6 +381,7 @@ export function CostDashboardPage() {
         },
       ],
     }))
+    scrollNewRowIntoView('recipes')
   }
 
   const addSideRow = () => {
@@ -391,6 +406,7 @@ export function CostDashboardPage() {
         },
       ],
     }))
+    scrollNewRowIntoView('sides')
   }
 
   const addPackagingRow = () => {
@@ -411,6 +427,7 @@ export function CostDashboardPage() {
         },
       ],
     }))
+    scrollNewRowIntoView('packagings')
   }
 
   if (!session || !canView) {
@@ -678,28 +695,29 @@ export function CostDashboardPage() {
         </div>
       </div>
 
-      {/* Visual BOM Editor Modal */}
-      {activeRow ? (
-        <div
-          className="cc-modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeBomModal()
-          }}
-        >
-          <div className="cc-modal" role="dialog" aria-modal="true">
-            <div className="cc-modal-header">
-              <h2>
-                <span>شناسنامه بهای تمام‌شده: {activeRow.persianName}</span>
-                {!activeRow.showInPublicMenu ? (
-                  <span className="cc-chip cc-chip--hidden">آیتم مخفی منو</span>
-                ) : null}
-              </h2>
-              <button type="button" className="cc-btn cc-btn-sm" onClick={closeBomModal}>
-                بستن
-              </button>
-            </div>
+      {/* Visual BOM Editor Modal (Portaled to document.body for 100% reliable viewport scrolling) */}
+      {activeRow && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="cc-modal-backdrop"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) closeBomModal()
+              }}
+            >
+              <div className="cc-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+                <div className="cc-modal-header">
+                  <h2>
+                    <span>شناسنامه بهای تمام‌شده: {activeRow.persianName}</span>
+                    {!activeRow.showInPublicMenu ? (
+                      <span className="cc-chip cc-chip--hidden">آیتم مخفی منو</span>
+                    ) : null}
+                  </h2>
+                  <button type="button" className="cc-btn cc-btn-sm" onClick={closeBomModal}>
+                    بستن
+                  </button>
+                </div>
 
-            <div className="cc-modal-body">
+                <div className="cc-modal-body" ref={modalBodyRef}>
               {bomError ? <div className="cc-banner cc-banner--error">{bomError}</div> : null}
 
               {bomLoading || !bomForm ? (
@@ -795,7 +813,7 @@ export function CostDashboardPage() {
                   </div>
 
                   {/* Section 1: Recipes */}
-                  <div className="cc-bom-section">
+                  <div className="cc-bom-section" data-bom-section="recipes">
                     <div className="cc-bom-section-head">
                       <div className="cc-bom-section-title">
                         <strong>۱. مواد اولیه و رسپی</strong>
@@ -899,7 +917,7 @@ export function CostDashboardPage() {
                   </div>
 
                   {/* Section 2: Side / Accompanying Items */}
-                  <div className="cc-bom-section">
+                  <div className="cc-bom-section" data-bom-section="sides">
                     <div className="cc-bom-section-head">
                       <div className="cc-bom-section-title">
                         <strong>۲. اقلام همراه و ساید (کوکی، آب معدنی، دستمال و ...)</strong>
@@ -1038,7 +1056,7 @@ export function CostDashboardPage() {
                   </div>
 
                   {/* Section 3: Product-Level Packagings */}
-                  <div className="cc-bom-section">
+                  <div className="cc-bom-section" data-bom-section="packagings">
                     <div className="cc-bom-section-head">
                       <div className="cc-bom-section-title">
                         <strong>۳. بسته‌بندی اختصاصی محصول (لیوان، درب، جعبه کیک و ...)</strong>
@@ -1178,8 +1196,10 @@ export function CostDashboardPage() {
               ) : null}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
     </div>
   )
 }

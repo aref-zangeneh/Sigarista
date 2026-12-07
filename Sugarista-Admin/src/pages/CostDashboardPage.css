@@ -455,31 +455,31 @@
 .cc-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 12, 22, 0.7);
+  background: rgba(8, 12, 22, 0.72);
   backdrop-filter: blur(4px);
-  z-index: 1200;
+  z-index: 2500;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overflow: hidden;
   overscroll-behavior: contain;
 }
 
 .cc-modal {
   width: min(960px, 100%);
-  height: min(88vh, 860px);
-  max-height: 92vh;
+  height: min(88dvh, 860px);
+  max-height: calc(100dvh - 2rem);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 18px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
 }
 
 .cc-modal-header {
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -501,16 +501,31 @@
 }
 
 .cc-modal-body {
-  flex: 1 1 auto;
   min-height: 0;
-  padding: 1.15rem 1.3rem 1.5rem;
+  height: 100%;
+  padding: 1.15rem 1.3rem 1.8rem;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
   scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.cc-modal-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.cc-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cc-modal-body::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
 }
 
 .cc-modal-body > * {
@@ -518,7 +533,6 @@
 }
 
 .cc-modal-footer {
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;

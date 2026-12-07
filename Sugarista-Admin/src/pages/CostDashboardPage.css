@@ -697,7 +697,29 @@
 }
 
 .cc-bom-row--pack {
-  grid-template-columns: minmax(0, 2.2fr) 80px auto auto minmax(86px, auto) 34px;
+  grid-template-columns: minmax(0, 1.8fr) 74px auto auto minmax(82px, auto) 34px;
+}
+
+.cc-bom-row--pack-variant {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.35fr) 70px auto auto minmax(80px, auto) 34px;
+}
+
+.cc-variant-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+.cc-variant-preview-bar strong {
+  color: var(--heading);
+  margin-left: 0.2rem;
 }
 
 .cc-bom-row > * {

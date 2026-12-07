@@ -2232,6 +2232,25 @@ export function PosPage() {
                         {toPersianNumber(inCartQty)}
                       </span>
                     ) : null}
+                    {item.isBundle || item.variants?.length > 1 || hasOptionGroups ? (
+                      <div className="pos-product-tags">
+                        {item.isBundle ? (
+                          <span className="pos-product-option-tag" style={{ background: 'linear-gradient(135deg,#7c4a2d,#aa3171)', color: '#fff' }}>
+                            باندل{item.bundleSavingsPercent > 0 ? ` · ${toPersianNumber(item.bundleSavingsPercent)}٪-` : ''}
+                          </span>
+                        ) : null}
+                        {item.variants?.length > 1 ? (
+                          <span className="pos-product-variant-tag">
+                            {toPersianNumber(item.variants.length)} سایز
+                          </span>
+                        ) : null}
+                        {hasOptionGroups ? (
+                          <span className="pos-product-option-tag">
+                            {toPersianNumber(item.optionGroups.length)} گزینه
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="pos-product-media">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt={item.persianName} loading="lazy" />
@@ -2241,25 +2260,6 @@ export function PosPage() {
                     </div>
                     <div className="pos-product-body">
                       <h3>{item.persianName}</h3>
-                      {item.isBundle || item.variants?.length > 1 || hasOptionGroups ? (
-                        <div className="pos-product-tags">
-                          {item.isBundle ? (
-                            <span className="pos-product-option-tag" style={{ background: 'linear-gradient(135deg,#7c4a2d,#aa3171)', color: '#fff' }}>
-                              باندل{item.bundleSavingsPercent > 0 ? ` · ${toPersianNumber(item.bundleSavingsPercent)}٪-` : ''}
-                            </span>
-                          ) : null}
-                          {item.variants?.length > 1 ? (
-                            <span className="pos-product-variant-tag">
-                              {toPersianNumber(item.variants.length)} سایز
-                            </span>
-                          ) : null}
-                          {hasOptionGroups ? (
-                            <span className="pos-product-option-tag">
-                              {toPersianNumber(item.optionGroups.length)} گزینه
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
                       {item.isBundle && item.bundleItems?.length ? (
                         <small style={{ color: 'var(--text-muted)', fontSize: '0.74rem', lineHeight: 1.4, display: 'block', marginBottom: '0.25rem' }}>
                           {item.bundleItems.map((c) => `${toPersianNumber(c.quantity)}× ${c.persianName}`).join(' + ')}

@@ -115,11 +115,8 @@ public class AdminCostControlController : ApiControllerBase
                     takeAwaySide += lineCost;
             }
 
-            decimal dineInPack = pLines
-                .Where(p => !p.ApplyOnTakeAwayOnly)
-                .Sum(p => ingMap.TryGetValue(p.IngredientId, out var ing) ? p.Quantity * ing.UnitCost : 0m);
-            decimal takeAwayPack = pLines
-                .Sum(p => ingMap.TryGetValue(p.IngredientId, out var ing) ? p.Quantity * ing.UnitCost : 0m);
+            decimal dineInPack = ComputeBoardPackagingCost(pLines.Where(p => !p.ApplyOnTakeAwayOnly).ToList(), ingMap);
+            decimal takeAwayPack = ComputeBoardPackagingCost(pLines, ingMap);
 
             var dineInTotal = Math.Round(dineInRecipe + dineInSide + dineInPack, 0, MidpointRounding.AwayFromZero);
             var takeAwayTotal = Math.Round(takeAwayRecipe + takeAwaySide + takeAwayPack, 0, MidpointRounding.AwayFromZero);
@@ -239,6 +236,15 @@ public class AdminCostControlController : ApiControllerBase
                 p.MenuItemOptionId))
             .ToListAsync(cancellationToken);
 
+        var optionGroups = await _dbContext.MenuItemOptionGroups
+            .AsNoTracking()
+            .Include(g => g.Options)
+            .Where(g => g.MenuItemId == menuItemId)
+            .OrderBy(g => g.DisplayOrder)
+            .ToListAsync(cancellationToken);
+
+        var availableVariants = BuildBomVariantChoices(item, optionGroups);
+
         return Ok(new ProductBomDetailDto(
             item.Id,
             item.PersianName,
@@ -246,7 +252,82 @@ public class AdminCostControlController : ApiControllerBase
             item.PurchasePrice,
             recipes,
             sides,
-            packagings));
+            packagings,
+            availableVariants));
+    }
+
+    private static decimal ComputeBoardPackagingCost(
+        IReadOnlyList<MenuItemPackaging> lines,
+        IReadOnlyDictionary<Guid, Ingredient> ingMap)
+    {
+        if (lines.Count == 0) return 0m;
+
+        decimal LineCost(MenuItemPackaging p) =>
+            ingMap.TryGetValue(p.IngredientId, out var ing) ? p.Quantity * ing.UnitCost : 0m;
+
+        // General packagings always apply to every unit
+        var generalCost = lines
+            .Where(p => string.IsNullOrWhiteSpace(p.VariantSizeKey) && !p.MenuItemOptionId.HasValue)
+            .Sum(LineCost);
+
+        // Size-specific packagings are mutually exclusive per unit (e.g. 180ml cup vs 220ml cup) — take max, never sum both!
+        var sizeGroups = lines
+            .Where(p => !string.IsNullOrWhiteSpace(p.VariantSizeKey) && !p.MenuItemOptionId.HasValue)
+            .GroupBy(p => p.VariantSizeKey!.Trim().ToLowerInvariant())
+            .Select(g => g.Sum(LineCost))
+            .ToList();
+        var sizeCost = sizeGroups.Count > 0 ? sizeGroups.Max() : 0m;
+
+        // Option-specific packagings (e.g. 180ml option vs 220ml option) — take max single option cost
+        var optionGroups = lines
+            .Where(p => p.MenuItemOptionId.HasValue)
+            .GroupBy(p => p.MenuItemOptionId!.Value)
+            .Select(g => g.Sum(LineCost))
+            .ToList();
+        var optionCost = optionGroups.Count > 0 ? optionGroups.Max() : 0m;
+
+        return generalCost + sizeCost + optionCost;
+    }
+
+    private static IReadOnlyList<BomVariantChoiceDto> BuildBomVariantChoices(
+        MenuItem item,
+        IReadOnlyList<MenuItemOptionGroup> groups)
+    {
+        var list = new List<BomVariantChoiceDto>();
+        if (item.SmallPrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.SmallName) ? item.SmallName : "کوچک";
+            var vol = !string.IsNullOrWhiteSpace(item.SmallVolume) ? $" ({item.SmallVolume})" : string.Empty;
+            list.Add(new BomVariantChoiceDto("size", "small", null, $"سایز: {name}{vol}", item.SmallPrice.Value, 0m));
+        }
+        if (item.MediumPrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.MediumName) ? item.MediumName : "متوسط";
+            var vol = !string.IsNullOrWhiteSpace(item.MediumVolume) ? $" ({item.MediumVolume})" : string.Empty;
+            list.Add(new BomVariantChoiceDto("size", "medium", null, $"سایز: {name}{vol}", item.MediumPrice.Value, 0m));
+        }
+        if (item.LargePrice.HasValue)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.LargeName) ? item.LargeName : "بزرگ";
+            var vol = !string.IsNullOrWhiteSpace(item.LargeVolume) ? $" ({item.LargeVolume})" : string.Empty;
+            list.Add(new BomVariantChoiceDto("size", "large", null, $"سایز: {name}{vol}", item.LargePrice.Value, 0m));
+        }
+
+        foreach (var g in groups)
+        {
+            foreach (var opt in g.Options.Where(o => o.IsActive).OrderBy(o => o.DisplayOrder))
+            {
+                list.Add(new BomVariantChoiceDto(
+                    "option",
+                    null,
+                    opt.Id,
+                    $"آپشن: {g.PersianName} ← {opt.PersianName}",
+                    null,
+                    opt.PriceDelta));
+            }
+        }
+
+        return list;
     }
 
     [HttpPut("items/{menuItemId:guid}/bom")]
@@ -438,6 +519,14 @@ public class AdminCostControlController : ApiControllerBase
         string? VariantSizeKey = null,
         Guid? MenuItemOptionId = null);
 
+    public sealed record BomVariantChoiceDto(
+        string Kind,
+        string? VariantSizeKey,
+        Guid? MenuItemOptionId,
+        string Label,
+        decimal? SellingPrice = null,
+        decimal PriceDelta = 0m);
+
     public sealed record ProductBomDetailDto(
         Guid MenuItemId,
         string PersianName,
@@ -445,7 +534,8 @@ public class AdminCostControlController : ApiControllerBase
         decimal? PurchasePrice,
         IReadOnlyList<BomRecipeLineDto> Recipes,
         IReadOnlyList<BomSideLineDto> Sides,
-        IReadOnlyList<BomPackagingLineDto> Packagings);
+        IReadOnlyList<BomPackagingLineDto> Packagings,
+        IReadOnlyList<BomVariantChoiceDto>? AvailableVariants = null);
 
     public sealed record SaveProductBomRequest(
         decimal? SellingPrice,

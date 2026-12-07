@@ -34,6 +34,19 @@ function computeSuggestedPrice(cost, targetMarginPercent) {
   return Math.ceil(raw / 1000) * 1000
 }
 
+function encodeVariantTarget(variantSizeKey, menuItemOptionId) {
+  if (menuItemOptionId) return `option:${menuItemOptionId}`
+  if (variantSizeKey) return `size:${String(variantSizeKey).toLowerCase()}`
+  return ''
+}
+
+function decodeVariantTarget(target) {
+  if (!target) return { variantSizeKey: null, menuItemOptionId: null }
+  if (target.startsWith('size:')) return { variantSizeKey: target.slice(5), menuItemOptionId: null }
+  if (target.startsWith('option:')) return { variantSizeKey: null, menuItemOptionId: target.slice(7) }
+  return { variantSizeKey: null, menuItemOptionId: null }
+}
+
 export function CostDashboardPage() {
   const { session } = useAdmin()
 
@@ -74,6 +87,7 @@ export function CostDashboardPage() {
   const [bomSaving, setBomSaving] = useState(false)
   const [bomError, setBomError] = useState('')
   const [bomForm, setBomForm] = useState(null)
+  const [previewVariantTarget, setPreviewVariantTarget] = useState('')
   const modalBodyRef = useRef(null)
 
   const scrollNewRowIntoView = useCallback((sectionAttr) => {
@@ -181,13 +195,20 @@ export function CostDashboardPage() {
     setBomError('')
     setBomLoading(true)
     setBomForm(null)
+    setPreviewVariantTarget('')
     try {
       const detail = await apiRequest(`/admin/cost-control/items/${row.menuItemId}/bom`, {
         token: session.token,
       })
+      const availableVariants = Array.isArray(detail.availableVariants) ? detail.availableVariants : []
+      if (availableVariants.length > 0) {
+        const firstVar = availableVariants[0]
+        setPreviewVariantTarget(encodeVariantTarget(firstVar.variantSizeKey, firstVar.menuItemOptionId))
+      }
       setBomForm({
         sellingPrice: detail.sellingPrice ?? row.sellingPrice ?? 0,
         purchasePrice: detail.purchasePrice ?? '',
+        availableVariants,
         recipes: (detail.recipes ?? []).map((r, idx) => ({
           _key: `r-${idx}-${Date.now()}`,
           ingredientId: r.ingredientId,
@@ -208,6 +229,7 @@ export function CostDashboardPage() {
         packagings: (detail.packagings ?? []).map((p, idx) => ({
           _key: `p-${idx}-${Date.now()}`,
           ingredientId: p.ingredientId,
+          variantTarget: encodeVariantTarget(p.variantSizeKey, p.menuItemOptionId),
           quantity: p.quantity,
           applyOnTakeAwayOnly: p.applyOnTakeAwayOnly ?? true,
           isChargeable: p.isChargeable ?? true,
@@ -232,10 +254,18 @@ export function CostDashboardPage() {
     setBomError('')
   }
 
-  // Live BOM calculation preview
+  // Live BOM calculation preview (variant/option aware!)
   const liveSummary = useMemo(() => {
     if (!bomForm) return null
-    const sale = Number(bomForm.sellingPrice || 0)
+    const selectedVar = (bomForm.availableVariants ?? []).find(
+      (v) => encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId) === previewVariantTarget,
+    )
+    const baseSale = Number(bomForm.sellingPrice || 0)
+    const sale = selectedVar
+      ? selectedVar.sellingPrice != null
+        ? Number(selectedVar.sellingPrice)
+        : baseSale + Number(selectedVar.priceDelta || 0)
+      : baseSale
     const purchase = bomForm.purchasePrice === '' || bomForm.purchasePrice === null
       ? 0
       : Number(bomForm.purchasePrice || 0)
@@ -271,6 +301,9 @@ export function CostDashboardPage() {
     let takeAwayPack = 0
     for (const p of bomForm.packagings) {
       if (!p.ingredientId || Number(p.quantity) <= 0) continue
+      const pTarget = p.variantTarget ?? encodeVariantTarget(p.variantSizeKey, p.menuItemOptionId)
+      // Include general packagings (pTarget === '') + only packagings matching the currently previewed variant/option
+      if (pTarget && previewVariantTarget && pTarget !== previewVariantTarget) continue
       const unitCost = packagingMap.get(p.ingredientId)?.unitCost ?? 0
       const line = unitCost * Number(p.quantity || 0)
       if (!p.applyOnTakeAwayOnly) dineInPack += line
@@ -286,6 +319,7 @@ export function CostDashboardPage() {
     const suggestedPrice = computeSuggestedPrice(takeAwayTotal, targetMargin)
 
     return {
+      effectiveSale: Math.round(sale),
       dineInRecipe: Math.round(dineInRecipe),
       dineInSide: Math.round(dineInSide),
       dineInPack: Math.round(dineInPack),
@@ -300,7 +334,7 @@ export function CostDashboardPage() {
       takeAwayMargin,
       suggestedPrice,
     }
-  }, [bomForm, ingredientMap, menuItemMap, packagingMap, targetMargin])
+  }, [bomForm, ingredientMap, menuItemMap, packagingMap, targetMargin, previewVariantTarget])
 
   const handleSaveBom = async () => {
     if (!activeRow || !bomForm || !canEdit) return
@@ -334,17 +368,22 @@ export function CostDashboardPage() {
           })),
         packagings: bomForm.packagings
           .filter((p) => p.ingredientId && Number(p.quantity) > 0)
-          .map((p) => ({
-            ingredientId: p.ingredientId,
-            quantity: Number(p.quantity),
-            applyOnTakeAwayOnly: Boolean(p.applyOnTakeAwayOnly),
-            isChargeable: Boolean(p.isChargeable),
-            customerPriceOverride: p.customerPriceOverride ?? null,
-            note: p.note || null,
-            isActive: true,
-            variantSizeKey: p.variantSizeKey ?? null,
-            menuItemOptionId: p.menuItemOptionId ?? null,
-          })),
+          .map((p) => {
+            const { variantSizeKey, menuItemOptionId } = decodeVariantTarget(
+              p.variantTarget ?? encodeVariantTarget(p.variantSizeKey, p.menuItemOptionId),
+            )
+            return {
+              ingredientId: p.ingredientId,
+              quantity: Number(p.quantity),
+              applyOnTakeAwayOnly: Boolean(p.applyOnTakeAwayOnly),
+              isChargeable: Boolean(p.isChargeable),
+              customerPriceOverride: p.customerPriceOverride ?? null,
+              note: p.note || null,
+              isActive: true,
+              variantSizeKey,
+              menuItemOptionId,
+            }
+          }),
       }
 
       await apiRequest(`/admin/cost-control/items/${activeRow.menuItemId}/bom`, {
@@ -418,6 +457,7 @@ export function CostDashboardPage() {
         {
           _key: `p-new-${Date.now()}-${Math.random()}`,
           ingredientId: first?.id ?? '',
+          variantTarget: previewVariantTarget || '',
           quantity: 1,
           applyOnTakeAwayOnly: true,
           isChargeable: true,
@@ -724,6 +764,33 @@ export function CostDashboardPage() {
                 <div className="cc-empty">در حال بارگذاری اجزای محصول...</div>
               ) : (
                 <>
+                  {/* Variant / Option Preview Bar (when product has sizes or options like 180ml vs 220ml) */}
+                  {(bomForm.availableVariants?.length ?? 0) > 0 ? (
+                    <div className="cc-variant-preview-bar">
+                      <strong>محاسبه زنده برای:</strong>
+                      {bomForm.availableVariants.map((v) => {
+                        const val = encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId)
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            className={`cc-pill ${previewVariantTarget === val ? 'cc-pill--active' : ''}`}
+                            onClick={() => setPreviewVariantTarget(val)}
+                          >
+                            {v.label}
+                          </button>
+                        )
+                      })}
+                      <button
+                        type="button"
+                        className={`cc-pill ${previewVariantTarget === '' ? 'cc-pill--active' : ''}`}
+                        onClick={() => setPreviewVariantTarget('')}
+                      >
+                        همه اقلام
+                      </button>
+                    </div>
+                  ) : null}
+
                   {/* Dual Live Cost & Profit Preview */}
                   {liveSummary ? (
                     <div className="cc-live-grid">
@@ -1077,8 +1144,12 @@ export function CostDashboardPage() {
                         bomForm.packagings.map((line) => {
                           const opt = packagingMap.get(line.ingredientId)
                           const lineCost = (opt?.unitCost ?? 0) * Number(line.quantity || 0)
+                          const hasVariants = (bomForm.availableVariants?.length ?? 0) > 0
                           return (
-                            <div key={line._key} className="cc-bom-row cc-bom-row--pack">
+                            <div
+                              key={line._key}
+                              className={`cc-bom-row ${hasVariants ? 'cc-bom-row--pack-variant' : 'cc-bom-row--pack'}`}
+                            >
                               <select
                                 disabled={!canEdit}
                                 value={line.ingredientId}
@@ -1098,6 +1169,32 @@ export function CostDashboardPage() {
                                   </option>
                                 ))}
                               </select>
+
+                              {hasVariants ? (
+                                <select
+                                  disabled={!canEdit}
+                                  title="اعمال روی سایز یا آپشن خاص (مثلاً ۱۸۰ در برابر ۲۲۰ میلی‌لیتر)"
+                                  value={line.variantTarget ?? ''}
+                                  onChange={(e) =>
+                                    setBomForm((prev) => ({
+                                      ...prev,
+                                      packagings: prev.packagings.map((p) =>
+                                        p._key === line._key ? { ...p, variantTarget: e.target.value } : p,
+                                      ),
+                                    }))
+                                  }
+                                >
+                                  <option value="">همه سایزها / حالت‌ها</option>
+                                  {bomForm.availableVariants.map((v) => {
+                                    const val = encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId)
+                                    return (
+                                      <option key={val} value={val}>
+                                        {v.label}
+                                      </option>
+                                    )
+                                  })}
+                                </select>
+                              ) : null}
 
                               <input
                                 type="number"

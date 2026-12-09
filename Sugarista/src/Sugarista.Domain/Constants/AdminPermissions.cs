@@ -235,6 +235,7 @@ public static class AdminPermissions
         public const string Create = "admin.hr.create";
         public const string Update = "admin.hr.update";
         public const string Delete = "admin.hr.delete";
+        public const string SelfAttendance = "admin.hr.self-attendance";
     }
 
     public static class StaffTasks
@@ -504,6 +505,7 @@ public static class AdminPermissions
         new(Hr.Create, "hr", "create", "منابع انسانی", "ثبت پرسنل / ساختار پرداخت", "hr", "منابع انسانی و پرسنل"),
         new(Hr.Update, "hr", "update", "منابع انسانی", "ویرایش / حضور و پرداخت حقوق", "hr", "منابع انسانی و پرسنل"),
         new(Hr.Delete, "hr", "delete", "منابع انسانی", "حذف / غیرفعال‌سازی", "hr", "منابع انسانی و پرسنل"),
+        new(Hr.SelfAttendance, "hr", "self-attendance", "منابع انسانی", "اعلام حضور و ثبت ورود/خروج شخصی در هدر (مناسب باریستا)", "hr", "منابع انسانی و پرسنل"),
         new(StaffTasks.View, "staff-tasks", "view", "تسک‌های پرسنل", "مشاهده و انجام تسک‌های خود", "hr", "منابع انسانی و پرسنل"),
         new(StaffTasks.ViewAll, "staff-tasks", "view-all", "تسک‌های پرسنل", "مشاهده تسک‌های تمام پرسنل", "hr", "منابع انسانی و پرسنل"),
         new(StaffTasks.Create, "staff-tasks", "create", "تسک‌های پرسنل", "تعریف و تخصیص تسک", "hr", "منابع انسانی و پرسنل"),

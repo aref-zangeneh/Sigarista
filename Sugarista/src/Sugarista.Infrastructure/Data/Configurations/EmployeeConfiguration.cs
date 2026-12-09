@@ -29,6 +29,7 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .HasMaxLength(800);
 
         builder.HasIndex(employee => employee.IsActive);
+        builder.HasIndex(employee => employee.AdminUserId);
 
         builder.HasMany(employee => employee.PayPlans)
             .WithOne()

@@ -474,6 +474,14 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
             foreach (var application in discountEvaluation.Applications)
             {
+                // Guard: if the same code matched an AffiliateCoupon, never double-apply it via regular Discounts!
+                if (posAffiliateCoupon is not null &&
+                    !string.IsNullOrWhiteSpace(application.Code) &&
+                    string.Equals(application.Code, posAffiliateCoupon.Code, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 var scopes = application.LineShares
                     .GroupBy(share => categoryByMenuItem.GetValueOrDefault(share.MenuItemId))
                     .Select(group => new DiscountScopeAmount(group.Key, group.Sum(share => share.Amount)))

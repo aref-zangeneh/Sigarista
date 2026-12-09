@@ -17,6 +17,7 @@ import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVi
 import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
 import { PosSmartPackagingPanel } from '../components/PosSmartPackagingPanel.jsx'
 import { ChangePaymentMethodModal } from '../components/ChangePaymentMethodModal.jsx'
+import { HeaderAttendancePill } from '../components/HeaderAttendancePill.jsx'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
 import {
@@ -1569,14 +1570,45 @@ export function PosPage() {
         : { totalClubDiscount: 0, afterClubTotal: cartTotals.grandTotal, breakdown: [], cappedRedeemPoints: 0 },
     [orderKind, cartTotals.itemsTotal, cartTotals.grandTotal, customerLookup, personalCup, siteSettings, redeemLoyaltyPoints, discountCode],
   )
+  // Live Affiliate Coupon discount (customer discount ONLY — affiliate commission is NEVER deducted from invoice!)
+  const affiliateDiscountPreview = useMemo(() => {
+    if (orderKind !== 'Standard' || !affiliatePreview || !discountCode.trim()) {
+      return { amount: 0, commissionAmount: 0, commissionPercent: 0, discountPercent: null }
+    }
+    const itemsSub = Math.max(0, Number(cartTotals.itemsTotal || 0))
+    if (itemsSub <= 0) {
+      return { amount: 0, commissionAmount: 0, commissionPercent: Number(affiliatePreview.commissionPercent || 0), discountPercent: null }
+    }
+    const isPct =
+      affiliatePreview.discountType === 'Percentage' || affiliatePreview.discountType === 0
+    const rawVal = Number(affiliatePreview.discountValue || 0)
+    let rawDiscount = isPct ? Math.floor((itemsSub * rawVal) / 100) : rawVal
+    if (affiliatePreview.maxDiscountAmount != null && rawDiscount > Number(affiliatePreview.maxDiscountAmount)) {
+      rawDiscount = Number(affiliatePreview.maxDiscountAmount)
+    }
+    const clampedAmount = Math.max(0, Math.min(rawDiscount, clubPreview.afterClubTotal))
+    const commPct = Number(affiliatePreview.commissionPercent || 0)
+    const netForComm = Math.max(0, itemsSub - clampedAmount - clubPreview.totalClubDiscount)
+    const estComm = commPct > 0 ? Math.floor((netForComm * commPct) / 100) : 0
+    return {
+      amount: clampedAmount,
+      commissionAmount: estComm,
+      commissionPercent: commPct,
+      discountPercent: isPct ? rawVal : null,
+    }
+  }, [orderKind, affiliatePreview, discountCode, cartTotals.itemsTotal, clubPreview.afterClubTotal, clubPreview.totalClubDiscount])
+
+  const afterClubAndAffiliateTotal = Math.max(0, clubPreview.afterClubTotal - affiliateDiscountPreview.amount)
+
   const manualDiscountPreview = useMemo(
     () =>
       canApplyManualDiscount && orderKind === 'Standard'
-        ? computeManualDiscount(clubPreview.afterClubTotal, manualDiscountType, manualDiscountValue)
-        : { type: 'Amount', value: 0, amount: 0, finalTotal: clubPreview.afterClubTotal, exceedsLimit: false },
-    [canApplyManualDiscount, orderKind, clubPreview.afterClubTotal, manualDiscountType, manualDiscountValue],
+        ? computeManualDiscount(afterClubAndAffiliateTotal, manualDiscountType, manualDiscountValue)
+        : { type: 'Amount', value: 0, amount: 0, finalTotal: afterClubAndAffiliateTotal, exceedsLimit: false },
+    [canApplyManualDiscount, orderKind, afterClubAndAffiliateTotal, manualDiscountType, manualDiscountValue],
   )
-  const totalCombinedDiscount = clubPreview.totalClubDiscount + manualDiscountPreview.amount
+  const totalCombinedDiscount =
+    clubPreview.totalClubDiscount + affiliateDiscountPreview.amount + manualDiscountPreview.amount
   const effectivePayableTotal = orderKind === 'Standard' ? manualDiscountPreview.finalTotal : 0
 
   const selectedTable = bootstrap?.tables?.find((table) => table.id === salonTableId) ?? null
@@ -2086,6 +2118,7 @@ export function PosPage() {
             </div>
 
             <div className="pos-header-actions">
+              <HeaderAttendancePill />
               <button
                 type="button"
                 className="pos-secondary-button pos-btn-sm"
@@ -2695,10 +2728,40 @@ export function PosPage() {
                               </button>
                             </div>
                             {affiliatePreview ? (
-                              <small style={{ color: '#059669', fontWeight: 600 }}>
-                                ✓ کد معرف {affiliatePreview.code} ({affiliatePreview.affiliateName}) — تخفیف:{' '}
-                                {toPersianNumber(affiliatePreview.discountAmount)} تومان
-                              </small>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '0.2rem',
+                                  padding: '0.45rem 0.65rem',
+                                  borderRadius: '8px',
+                                  background: 'var(--ok-soft, rgba(16,185,129,0.1))',
+                                  border: '1px solid rgba(16,185,129,0.3)',
+                                  fontSize: '0.76rem',
+                                }}
+                              >
+                                <strong style={{ color: 'var(--ok, #059669)' }}>
+                                  ✓ کد معرف {affiliatePreview.code} ({affiliatePreview.affiliateName})
+                                </strong>
+                                <span>
+                                  • تخفیف مشتری (کسر از فاکتور):{' '}
+                                  <strong>
+                                    {affiliateDiscountPreview.discountPercent != null
+                                      ? `${toPersianNumber(affiliateDiscountPreview.discountPercent)}٪ — `
+                                      : ''}
+                                    {toPersianNumber(affiliateDiscountPreview.amount)} تومان
+                                  </strong>
+                                </span>
+                                {affiliateDiscountPreview.commissionPercent > 0 ? (
+                                  <span style={{ color: 'var(--muted)' }}>
+                                    • پورسانت بازاریاب (واریز به حساب بازاریاب · از فاکتور کسر نمی‌شود):{' '}
+                                    <strong>
+                                      {toPersianNumber(affiliateDiscountPreview.commissionPercent)}٪ (~
+                                      {toPersianNumber(affiliateDiscountPreview.commissionAmount)} تومان)
+                                    </strong>
+                                  </span>
+                                ) : null}
+                              </div>
                             ) : null}
                             {affiliatePreviewError ? (
                               <small style={{ color: '#b45309' }}>{affiliatePreviewError}</small>
@@ -3376,6 +3439,17 @@ export function PosPage() {
                       <strong>−{formatPrice(row.amount)} ت</strong>
                     </div>
                   ))}
+                  {affiliateDiscountPreview.amount > 0 && affiliatePreview ? (
+                    <div className="pos-total-row pos-discount-row">
+                      <span>
+                        تخفیف کد معرف {affiliatePreview.code}
+                        {affiliateDiscountPreview.discountPercent != null
+                          ? ` (${toPersianNumber(affiliateDiscountPreview.discountPercent)}٪)`
+                          : ''}
+                      </span>
+                      <strong>−{formatPrice(affiliateDiscountPreview.amount)} ت</strong>
+                    </div>
+                  ) : null}
                   {manualDiscountPreview.amount > 0 ? (
                     <div className="pos-total-row pos-discount-row">
                       <span>

@@ -1,0 +1,113 @@
+.hap-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 34px;
+  padding: 0 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.hap-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.hap-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.hap-btn--in {
+  background: var(--ok-soft, rgba(16, 185, 129, 0.14));
+  border-color: rgba(16, 185, 129, 0.42);
+  color: var(--ok, #059669);
+}
+
+.hap-btn--in:hover:not(:disabled) {
+  background: var(--ok, #059669);
+  border-color: var(--ok, #059669);
+  color: #fff;
+}
+
+.hap-btn--out {
+  background: var(--bad-soft, rgba(220, 38, 38, 0.14));
+  border-color: rgba(220, 38, 38, 0.42);
+  color: var(--bad, #dc2626);
+}
+
+.hap-btn--out:hover:not(:disabled) {
+  background: var(--bad, #dc2626);
+  border-color: var(--bad, #dc2626);
+  color: #fff;
+}
+
+.hap-btn--unlinked {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: default;
+  font-weight: 600;
+}
+
+.hap-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.hap-dot--in {
+  background: var(--ok, #10b981);
+}
+
+.hap-dot--out {
+  background: var(--bad, #ef4444);
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+  animation: hapPulse 1.8s infinite;
+}
+
+.hap-timer {
+  font-variant-numeric: tabular-nums;
+  padding-right: 0.35rem;
+  border-right: 1px solid currentColor;
+  opacity: 0.9;
+}
+
+.hap-toast {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1500;
+  min-width: 210px;
+  padding: 0.45rem 0.72rem;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--heading);
+  white-space: nowrap;
+}
+
+.hap-toast--err {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+@keyframes hapPulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}

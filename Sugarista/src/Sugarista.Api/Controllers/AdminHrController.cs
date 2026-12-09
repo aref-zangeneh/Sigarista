@@ -1,7 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Common.Models;
+using Sugarista.Application.Hr;
+using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 using Sugarista.Application.Hr.Employees.CreateEmployee;
 using Sugarista.Application.Hr.Employees.GetEmployeeDetail;
 using Sugarista.Application.Hr.Employees.GetEmployees;
@@ -45,6 +50,18 @@ public class AdminHrController : ApiControllerBase
 {
     private const string View = AdminPermissions.Hr.View;
     private const string Mutate = AdminPermissions.Hr.Update;
+    private const string SelfAttendance = AdminPermissions.Hr.SelfAttendance;
+
+    private readonly IApplicationDbContext _dbContext;
+    private readonly ICurrentUserService _currentUserService;
+
+    public AdminHrController(
+        IApplicationDbContext dbContext,
+        ICurrentUserService currentUserService)
+    {
+        _dbContext = dbContext;
+        _currentUserService = currentUserService;
+    }
 
     // ── Employees ────────────────────────────────────────────────
 
@@ -349,6 +366,297 @@ public class AdminHrController : ApiControllerBase
         return Ok(await Mediator.Send(new PunchOutCommand(request.EmployeeId), cancellationToken));
     }
 
+    // ── Self-Attendance in Header (ورود و خروج شخصی باریستا/پرسنل) ──
+
+    [HttpGet("punches/me")]
+    [RequirePermission(SelfAttendance)]
+    public async Task<ActionResult<SelfPunchStatusDto>> GetMyPunchStatus(CancellationToken cancellationToken)
+    {
+        var employee = await ResolveCurrentUserEmployeeAsync(cancellationToken);
+        if (employee is null)
+        {
+            return Ok(new SelfPunchStatusDto(
+                Linked: false,
+                EmployeeId: null,
+                EmployeeName: null,
+                Position: null,
+                State: "Unlinked",
+                OpenPunchId: null,
+                PunchInAt: null,
+                PunchOutAt: null,
+                WorkDate: CafeClock.CafeToday(CafeClock.NowUtc),
+                TodayWorkedMinutes: 0m));
+        }
+
+        return Ok(await BuildSelfPunchStatusAsync(employee, cancellationToken));
+    }
+
+    [HttpPost("punches/me/in")]
+    [RequirePermission(SelfAttendance)]
+    public async Task<ActionResult<SelfPunchStatusDto>> SelfPunchIn(
+        [FromBody] SelfPunchInRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var employee = await ResolveCurrentUserEmployeeAsync(cancellationToken)
+            ?? throw new DomainException("حساب کاربری شما هنوز به پرونده پرسنلی در «منابع انسانی» متصل نشده است. از مدیر بخواهید حساب شما را به پروفایل پرسنل وصل کند.");
+
+        var now = CafeClock.NowUtc;
+        var today = CafeClock.CafeToday(now);
+
+        var openPunch = await _dbContext.PunchAttendances
+            .FirstOrDefaultAsync(p => p.EmployeeId == employee.Id && p.PunchInAt != null && p.PunchOutAt == null, cancellationToken);
+
+        if (openPunch is not null)
+        {
+            throw new DomainException("شما هم‌اکنون در شیفت هستید (ورود شما قبلاً ثبت شده است).");
+        }
+
+        var punch = new PunchAttendance(
+            employee.Id,
+            now,
+            today,
+            "header-self",
+            request?.Note);
+
+        _dbContext.PunchAttendances.Add(punch);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(await BuildSelfPunchStatusAsync(employee, cancellationToken));
+    }
+
+    [HttpPost("punches/me/out")]
+    [RequirePermission(SelfAttendance)]
+    public async Task<ActionResult<SelfPunchStatusDto>> SelfPunchOut(CancellationToken cancellationToken)
+    {
+        var employee = await ResolveCurrentUserEmployeeAsync(cancellationToken)
+            ?? throw new DomainException("حساب کاربری شما هنوز به پرونده پرسنلی در «منابع انسانی» متصل نشده است.");
+
+        var openPunch = await _dbContext.PunchAttendances
+            .Where(p => p.EmployeeId == employee.Id && p.PunchInAt != null && p.PunchOutAt == null)
+            .OrderByDescending(p => p.PunchInAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (openPunch is null)
+        {
+            throw new DomainException("ورود بازی برای ثبت خروج یافت نشد.");
+        }
+
+        openPunch.PunchOut(CafeClock.NowUtc);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(await BuildSelfPunchStatusAsync(employee, cancellationToken));
+    }
+
+    // ── Admin Manual Punch Control & Employee-User Linking ───────
+
+    [HttpPut("punches/{id:guid}")]
+    [RequirePermission(Mutate)]
+    public async Task<ActionResult<PunchDto>> AdminUpdatePunch(
+        Guid id,
+        [FromBody] AdminUpdatePunchRequest request,
+        CancellationToken cancellationToken)
+    {
+        var punch = await _dbContext.PunchAttendances
+            .Include(p => p.Employee)
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (punch is null)
+        {
+            return NotFound(new { message = "رکورد حضور و غیاب پیدا نشد." });
+        }
+
+        punch.AdminAdjust(
+            request.WorkDate,
+            request.PunchInAt?.ToUniversalTime(),
+            request.PunchOutAt?.ToUniversalTime(),
+            request.Note);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return Ok(PunchMapper.ToDto(punch, punch.Employee?.PersianName ?? "پرسنل"));
+    }
+
+    [HttpDelete("punches/{id:guid}")]
+    [RequirePermission(Mutate)]
+    public async Task<IActionResult> AdminDeletePunch(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var punch = await _dbContext.PunchAttendances
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (punch is null)
+        {
+            return NotFound(new { message = "رکورد حضور و غیاب پیدا نشد." });
+        }
+
+        _dbContext.PunchAttendances.Remove(punch);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("admin-user-options")]
+    [RequirePermission(View)]
+    public async Task<ActionResult<IReadOnlyList<HrAdminUserOptionDto>>> GetAdminUserOptions(
+        CancellationToken cancellationToken)
+    {
+        var users = await _dbContext.AdminUsers
+            .AsNoTracking()
+            .Where(u => u.IsActive)
+            .OrderBy(u => u.DisplayName)
+            .Select(u => new { u.Id, u.Username, u.DisplayName })
+            .ToListAsync(cancellationToken);
+
+        var links = await _dbContext.Employees
+            .AsNoTracking()
+            .Where(e => e.AdminUserId != null)
+            .Select(e => new { e.Id, e.PersianName, e.AdminUserId })
+            .ToListAsync(cancellationToken);
+
+        var byUser = links
+            .GroupBy(l => l.AdminUserId!.Value)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var result = users.Select(u =>
+        {
+            byUser.TryGetValue(u.Id, out var linked);
+            return new HrAdminUserOptionDto(
+                u.Id,
+                u.Username,
+                u.DisplayName,
+                linked?.Id,
+                linked?.PersianName);
+        }).ToList();
+
+        return Ok(result);
+    }
+
+    [HttpPatch("employees/{id:guid}/admin-user")]
+    [RequirePermission(Mutate)]
+    public async Task<IActionResult> LinkEmployeeAdminUser(
+        Guid id,
+        [FromBody] LinkEmployeeAdminUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var employee = await _dbContext.Employees
+            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+        if (employee is null)
+        {
+            return NotFound(new { message = "پرسنل مورد نظر پیدا نشد." });
+        }
+
+        if (request.AdminUserId.HasValue && request.AdminUserId.Value != Guid.Empty)
+        {
+            var userExists = await _dbContext.AdminUsers
+                .AnyAsync(u => u.Id == request.AdminUserId.Value, cancellationToken);
+            if (!userExists)
+            {
+                return NotFound(new { message = "حساب کاربری انتخاب‌شده یافت نشد." });
+            }
+
+            // Ensure 1:1 link by unlinking any other employee pointing to the same admin user
+            var others = await _dbContext.Employees
+                .Where(e => e.Id != id && e.AdminUserId == request.AdminUserId.Value)
+                .ToListAsync(cancellationToken);
+            foreach (var other in others)
+            {
+                other.SetAdminUserId(null);
+            }
+
+            employee.SetAdminUserId(request.AdminUserId.Value);
+        }
+        else
+        {
+            employee.SetAdminUserId(null);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    private async Task<Employee?> ResolveCurrentUserEmployeeAsync(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(_currentUserService.UserId, out var adminUserId))
+        {
+            return null;
+        }
+
+        var direct = await _dbContext.Employees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.AdminUserId == adminUserId && e.IsActive, cancellationToken);
+        if (direct is not null)
+        {
+            return direct;
+        }
+
+        // Smart fallback: match active employee by exact display name if not yet explicitly linked
+        var adminUser = await _dbContext.AdminUsers
+            .AsNoTracking()
+            .Where(u => u.Id == adminUserId)
+            .Select(u => new { u.DisplayName, u.Username })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (adminUser is null)
+        {
+            return null;
+        }
+
+        var name = (adminUser.DisplayName ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            return await _dbContext.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.IsActive && e.PersianName == name, cancellationToken);
+        }
+
+        return null;
+    }
+
+    private async Task<SelfPunchStatusDto> BuildSelfPunchStatusAsync(
+        Employee employee,
+        CancellationToken cancellationToken)
+    {
+        var today = CafeClock.CafeToday(CafeClock.NowUtc);
+
+        var openPunch = await _dbContext.PunchAttendances
+            .AsNoTracking()
+            .Where(p => p.EmployeeId == employee.Id && p.PunchInAt != null && p.PunchOutAt == null)
+            .OrderByDescending(p => p.PunchInAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var todayPunches = await _dbContext.PunchAttendances
+            .AsNoTracking()
+            .Where(p => p.EmployeeId == employee.Id && p.WorkDate == today)
+            .OrderByDescending(p => p.PunchInAt)
+            .ToListAsync(cancellationToken);
+
+        var todayWorkedMinutes = Math.Round(todayPunches.Sum(p => p.WorkedMinutes), 1);
+
+        if (openPunch is not null)
+        {
+            return new SelfPunchStatusDto(
+                Linked: true,
+                EmployeeId: employee.Id,
+                EmployeeName: employee.PersianName,
+                Position: employee.Position,
+                State: "In",
+                OpenPunchId: openPunch.Id,
+                PunchInAt: openPunch.PunchInAt,
+                PunchOutAt: null,
+                WorkDate: openPunch.WorkDate,
+                TodayWorkedMinutes: todayWorkedMinutes);
+        }
+
+        var latestToday = todayPunches.FirstOrDefault();
+        return new SelfPunchStatusDto(
+            Linked: true,
+            EmployeeId: employee.Id,
+            EmployeeName: employee.PersianName,
+            Position: employee.Position,
+            State: latestToday is not null ? "Out" : "NotPunched",
+            OpenPunchId: null,
+            PunchInAt: latestToday?.PunchInAt,
+            PunchOutAt: latestToday?.PunchOutAt,
+            WorkDate: today,
+            TodayWorkedMinutes: todayWorkedMinutes);
+    }
+
     // ── Glossary ─────────────────────────────────────────────────
 
     [HttpGet("glossary")]
@@ -424,3 +732,32 @@ public record PunchInRequest(
     string? Note);
 
 public record PunchOutRequest(Guid EmployeeId);
+
+public record SelfPunchInRequest(string? Note = null);
+
+public record SelfPunchStatusDto(
+    bool Linked,
+    Guid? EmployeeId,
+    string? EmployeeName,
+    string? Position,
+    string State,
+    Guid? OpenPunchId,
+    DateTimeOffset? PunchInAt,
+    DateTimeOffset? PunchOutAt,
+    DateOnly WorkDate,
+    decimal TodayWorkedMinutes);
+
+public record AdminUpdatePunchRequest(
+    DateOnly WorkDate,
+    DateTimeOffset? PunchInAt,
+    DateTimeOffset? PunchOutAt,
+    string? Note = null);
+
+public record HrAdminUserOptionDto(
+    Guid AdminUserId,
+    string Username,
+    string DisplayName,
+    Guid? LinkedEmployeeId,
+    string? LinkedEmployeeName);
+
+public record LinkEmployeeAdminUserRequest(Guid? AdminUserId);

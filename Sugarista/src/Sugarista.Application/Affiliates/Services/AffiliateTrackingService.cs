@@ -22,7 +22,9 @@ public sealed record AffiliateCouponResolution(
     decimal DiscountValue,
     decimal? MaxDiscountAmount,
     decimal DiscountAmount,
-    string AffiliateName);
+    string AffiliateName,
+    decimal CommissionPercent = 0m,
+    decimal EstimatedCommissionAmount = 0m);
 
 public interface IAffiliateTrackingService
 {
@@ -178,6 +180,8 @@ public sealed class AffiliateTrackingService : IAffiliateTrackingService
             .AsNoTracking()
             .Include(c => c.Affiliate)
                 .ThenInclude(a => a.User)
+            .Include(c => c.Affiliate)
+                .ThenInclude(a => a.Tier)
             .FirstOrDefaultAsync(c => c.Code == normalizedCode, cancellationToken);
 
         if (coupon is null)
@@ -293,6 +297,13 @@ public sealed class AffiliateTrackingService : IAffiliateTrackingService
         }
 
         var discountAmount = AffiliateCommissionCalculator.CalculateCouponDiscount(coupon, itemsSubtotal);
+        var effectiveCommissionPercent = coupon.Affiliate.CustomCommissionRate
+            ?? coupon.Affiliate.Tier?.CommissionPercentage
+            ?? 0m;
+        var netAfterCoupon = Math.Max(0m, itemsSubtotal - discountAmount);
+        var estimatedCommission = effectiveCommissionPercent > 0m
+            ? Math.Floor(netAfterCoupon * effectiveCommissionPercent / 100m)
+            : 0m;
 
         return new AffiliateCouponResolution(
             coupon.Id,
@@ -302,7 +313,9 @@ public sealed class AffiliateTrackingService : IAffiliateTrackingService
             coupon.DiscountValue,
             coupon.MaxDiscountAmount,
             discountAmount,
-            coupon.Affiliate.User?.PersianName ?? coupon.Code);
+            coupon.Affiliate.User?.PersianName ?? coupon.Code,
+            effectiveCommissionPercent,
+            estimatedCommission);
     }
 
     public async Task<AffiliateCommission?> RecordOrderCommissionAsync(

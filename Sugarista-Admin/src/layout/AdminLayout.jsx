@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { OrderAlertsBar } from '../components/OrderAlertsBar'
 import { LowStockAlertBar } from '../components/LowStockAlertBar'
 import { OrderEditorModal } from '../components/OrderEditorModal'
+import { HeaderAttendancePill } from '../components/HeaderAttendancePill.jsx'
 import { StaffTaskToastStack } from '../components/StaffTaskToastStack.jsx'
 import { MoqAlertToastStack } from '../components/MoqAlertToastStack.jsx'
 import { adminRoutes, routeForPath } from '../adminRoutes'
@@ -613,6 +614,7 @@ export function AdminLayout() {
           </div>
 
           <div className="topbar-end">
+            <HeaderAttendancePill />
             <code className="topbar-chip ltr-text">{API_BASE_URL}</code>
             {canViewOrders ? (
               <button

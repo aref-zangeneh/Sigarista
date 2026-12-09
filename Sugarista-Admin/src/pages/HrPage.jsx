@@ -182,6 +182,9 @@ export function HrPage() {
   const [punchStatus, setPunchStatus] = useState([])
   const [punches, setPunches] = useState([])
   const [punchEmployeeId, setPunchEmployeeId] = useState('')
+  const [adminUserOptions, setAdminUserOptions] = useState([])
+  const [editingPunch, setEditingPunch] = useState(null)
+  const [savingPunchEdit, setSavingPunchEdit] = useState(false)
 
   const loadGlossary = useCallback(async () => {
     if (!token) return
@@ -708,13 +711,107 @@ export function HrPage() {
   const loadPunchStatus = useCallback(async () => {
     if (!token) return
     try {
-      const data = await apiRequest('/admin/hr/punches/status', { token })
+      const [data, users] = await Promise.all([
+        apiRequest('/admin/hr/punches/status', { token }),
+        apiRequest('/admin/hr/admin-user-options', { token }).catch(() => []),
+      ])
       setPunchStatus(Array.isArray(data) ? data : [])
+      setAdminUserOptions(Array.isArray(users) ? users : [])
     } catch (requestError) {
       setError(getReadableError(requestError))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
+
+  const linkEmployeeAdminUser = async (employeeId, adminUserId) => {
+    resetFeedback()
+    try {
+      await apiRequest(`/admin/hr/employees/${employeeId}/admin-user`, {
+        method: 'PATCH',
+        token,
+        body: { adminUserId: adminUserId || null },
+      })
+      setMessage('اتصال حساب کاربری پرسنل با موفقیت بروزرسانی شد.')
+      await loadPunchStatus()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+  }
+
+  const openPunchEditor = (punch) => {
+    const toTehranHHMM = (iso) => {
+      if (!iso) return ''
+      try {
+        const d = new Date(iso)
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+          timeZone: 'Asia/Tehran',
+        }).formatToParts(d)
+        const hh = parts.find((p) => p.type === 'hour')?.value ?? '00'
+        const mm = parts.find((p) => p.type === 'minute')?.value ?? '00'
+        return `${hh}:${mm}`
+      } catch {
+        return ''
+      }
+    }
+    setEditingPunch({
+      id: punch.id,
+      employeeName: punch.employeeName,
+      workDate: punch.workDate,
+      punchInTime: toTehranHHMM(punch.punchInAt),
+      punchOutTime: toTehranHHMM(punch.punchOutAt),
+      note: punch.note ?? '',
+    })
+  }
+
+  const savePunchEdit = async (event) => {
+    event.preventDefault()
+    if (!editingPunch || savingPunchEdit) return
+    resetFeedback()
+    setSavingPunchEdit(true)
+    try {
+      const buildTehranIso = (dateStr, hhmm) => {
+        if (!dateStr || !hhmm) return null
+        return `${dateStr}T${hhmm}:00+03:30`
+      }
+      await apiRequest(`/admin/hr/punches/${editingPunch.id}`, {
+        method: 'PUT',
+        token,
+        body: {
+          workDate: editingPunch.workDate,
+          punchInAt: buildTehranIso(editingPunch.workDate, editingPunch.punchInTime),
+          punchOutAt: buildTehranIso(editingPunch.workDate, editingPunch.punchOutTime),
+          note: editingPunch.note.trim() || null,
+        },
+      })
+      setEditingPunch(null)
+      setMessage('رکورد حضور و غیاب با موفقیت اصلاح شد.')
+      await Promise.all([loadPunchStatus(), loadPunches()])
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setSavingPunchEdit(false)
+    }
+  }
+
+  const deletePunchRecord = async (punch) => {
+    if (!window.confirm(`رکورد حضور ${punch.employeeName} در تاریخ ${gregorianIsoToShamsiLabel(punch.workDate)} حذف شود؟`)) {
+      return
+    }
+    resetFeedback()
+    try {
+      await apiRequest(`/admin/hr/punches/${punch.id}`, {
+        method: 'DELETE',
+        token,
+      })
+      setMessage('رکورد حضور و غیاب حذف شد.')
+      await Promise.all([loadPunchStatus(), loadPunches()])
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+  }
 
   const loadPunches = useCallback(async () => {
     if (!token) return
@@ -1359,15 +1456,47 @@ export function HrPage() {
           </div>
 
           <div className="stat-grid">
-            {punchStatus.length === 0 ? <p>پرسنلی ثبت نشده است.</p> : punchStatus.map((status) => (
-              <div key={status.employeeId} className="stat-card">
-                <span>{status.employeeName}</span>
-                <strong>{status.state === 'In' ? 'پانچ باز ⏳' : status.state === 'Out' ? 'خروج ثبت شد ✓' : 'بدون ثبت'}</strong>
-                <span className="table-subtext">
-                  {status.punchInAt ? 'ورود: ' + formatDateTime(status.punchInAt) : 'امروز پانچی ندارد'}
-                </span>
-              </div>
-            ))}
+            {punchStatus.length === 0 ? <p>پرسنلی ثبت نشده است.</p> : punchStatus.map((status) => {
+              const linkedUser = adminUserOptions.find((u) => u.linkedEmployeeId === status.employeeId)
+              return (
+                <div key={status.employeeId} className="stat-card" style={{ gap: '0.4rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                    <span>{status.employeeName}</span>
+                    {canUpdate ? (
+                      <button
+                        type="button"
+                        className={`ghost-button${status.state === 'In' ? ' hr-punch-out' : ''}`}
+                        style={{ padding: '0.2rem 0.55rem', fontSize: '0.73rem', minHeight: '26px' }}
+                        onClick={() => doPunch(status.employeeId, status.state === 'In' ? 'out' : 'in')}
+                      >
+                        {status.state === 'In' ? 'ثبت خروج دستی' : 'ثبت ورود دستی'}
+                      </button>
+                    ) : null}
+                  </div>
+                  <strong>{status.state === 'In' ? 'پانچ باز ⏳' : status.state === 'Out' ? 'خروج ثبت شد ✓' : 'بدون ثبت'}</strong>
+                  <span className="table-subtext">
+                    {status.punchInAt ? 'ورود: ' + formatDateTime(status.punchInAt) : 'امروز پانچی ندارد'}
+                  </span>
+                  {canUpdate && adminUserOptions.length > 0 ? (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.2rem' }}>
+                      <span className="table-subtext" style={{ fontSize: '0.7rem' }}>حساب پنل (دکمه اعلام حضور هدر):</span>
+                      <select
+                        style={{ fontSize: '0.75rem', padding: '0.25rem 0.45rem', minHeight: '28px' }}
+                        value={linkedUser?.adminUserId ?? ''}
+                        onChange={(e) => linkEmployeeAdminUser(status.employeeId, e.target.value)}
+                      >
+                        <option value="">متصل نشده</option>
+                        {adminUserOptions.map((u) => (
+                          <option key={u.adminUserId} value={u.adminUserId}>
+                            {u.displayName} ({u.username})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+              )
+            })}
           </div>
 
           {!punches.length ? (
@@ -1383,6 +1512,7 @@ export function HrPage() {
                   <th>ساعت کارکرد</th>
                   <th>وضعیت</th>
                   <th>یادداشت</th>
+                  {canUpdate ? <th>کنترل دستی</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -1397,12 +1527,107 @@ export function HrPage() {
                       <td>{toPersianNumber(Math.round(punch.workedMinutes / 6) / 10)} ساعت</td>
                       <td>{punch.status === 'Open' ? 'پانچ باز' : punch.status === 'Closed' ? 'بسته' : 'ناتمام'}</td>
                       <td>{punch.note ?? '—'}</td>
+                      {canUpdate ? (
+                        <td className="table-actions">
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            onClick={() => openPunchEditor(punch)}
+                          >
+                            ویرایش
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            style={{ color: 'var(--bad, #dc2626)' }}
+                            onClick={() => deletePunchRecord(punch)}
+                          >
+                            حذف
+                          </button>
+                        </td>
+                      ) : null}
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           )}
+
+          {editingPunch ? (
+            <div
+              className="modal-backdrop"
+              onClick={() => !savingPunchEdit && setEditingPunch(null)}
+            >
+              <div className="modal-card" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+                <form onSubmit={savePunchEdit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div className="panel-head">
+                    <h3>ویرایش دستی حضور و غیاب — {editingPunch.employeeName}</h3>
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      disabled={savingPunchEdit}
+                      onClick={() => setEditingPunch(null)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                    <span>تاریخ (میلادی / روز کاری)</span>
+                    <input
+                      type="date"
+                      className="ltr-input"
+                      required
+                      value={editingPunch.workDate}
+                      onChange={(e) => setEditingPunch((p) => ({ ...p, workDate: e.target.value }))}
+                    />
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                      <span>ساعت ورود (تهران)</span>
+                      <input
+                        type="time"
+                        className="ltr-input"
+                        required
+                        value={editingPunch.punchInTime}
+                        onChange={(e) => setEditingPunch((p) => ({ ...p, punchInTime: e.target.value }))}
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                      <span>ساعت خروج (خالی = شیفت باز)</span>
+                      <input
+                        type="time"
+                        className="ltr-input"
+                        value={editingPunch.punchOutTime}
+                        onChange={(e) => setEditingPunch((p) => ({ ...p, punchOutTime: e.target.value }))}
+                      />
+                    </label>
+                  </div>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                    <span>یادداشت (اختیاری)</span>
+                    <input
+                      type="text"
+                      placeholder="مثلاً اصلاح دستی ساعت خروج توسط مدیر"
+                      value={editingPunch.note}
+                      onChange={(e) => setEditingPunch((p) => ({ ...p, note: e.target.value }))}
+                    />
+                  </label>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      disabled={savingPunchEdit}
+                      onClick={() => setEditingPunch(null)}
+                    >
+                      انصراف
+                    </button>
+                    <button type="submit" className="primary-button" disabled={savingPunchEdit}>
+                      {savingPunchEdit ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

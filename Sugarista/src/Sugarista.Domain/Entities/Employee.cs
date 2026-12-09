@@ -56,6 +56,9 @@ public class Employee : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
+    /// <summary>Optional link to the employee's Admin Panel user account (for self punch-in/out in header).</summary>
+    public Guid? AdminUserId { get; private set; }
+
     public ICollection<EmployeePayPlan> PayPlans { get; private set; } = [];
 
     public ICollection<EmployeeWorkLog> WorkLogs { get; private set; } = [];
@@ -95,6 +98,11 @@ public class Employee : BaseAuditableEntity
     {
         TerminationDate = null;
         IsActive = true;
+    }
+
+    public void SetAdminUserId(Guid? adminUserId)
+    {
+        AdminUserId = adminUserId is { } id && id != Guid.Empty ? id : null;
     }
 
     private void SetName(string value)

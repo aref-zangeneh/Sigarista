@@ -96,4 +96,22 @@ public class PunchAttendance : BaseAuditableEntity
     {
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
     }
+
+    /// <summary>Admin manual correction of punch date, check-in, check-out, and note.</summary>
+    public void AdminAdjust(
+        DateOnly workDate,
+        DateTimeOffset? punchInAt,
+        DateTimeOffset? punchOutAt,
+        string? note)
+    {
+        if (punchInAt.HasValue && punchOutAt.HasValue && punchOutAt.Value <= punchInAt.Value)
+        {
+            throw new DomainException("ساعت خروج باید بعد از ساعت ورود باشد.");
+        }
+
+        WorkDate = workDate;
+        PunchInAt = punchInAt;
+        PunchOutAt = punchOutAt;
+        Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+    }
 }

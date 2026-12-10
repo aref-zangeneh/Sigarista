@@ -1572,13 +1572,11 @@ export function HrPage() {
                     </button>
                   </div>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                    <span>تاریخ (میلادی / روز کاری)</span>
-                    <input
-                      type="date"
-                      className="ltr-input"
-                      required
+                    <span>تاریخ (شمسی)</span>
+                    <ShamsiDatePicker
                       value={editingPunch.workDate}
-                      onChange={(e) => setEditingPunch((p) => ({ ...p, workDate: e.target.value }))}
+                      onChange={(value) => setEditingPunch((p) => ({ ...p, workDate: value }))}
+                      placeholder="انتخاب تاریخ شمسی"
                     />
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>

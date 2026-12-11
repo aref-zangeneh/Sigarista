@@ -5,6 +5,7 @@ import { ReceiptLayoutPanel } from '../components/ReceiptLayoutPanel'
 import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
 import { SeasonalThemePanel } from '../components/SeasonalThemePanel.jsx'
+import { NumericInput } from '../components/NumericInput.jsx'
 import { uploadImage, validateImageFile } from '../utils/imageUpload'
 import {
   ALERT_SOUND_INTERVAL_PRESETS,
@@ -584,7 +585,7 @@ export function SiteSettingsPage() {
               <span
                 className={`switch ${siteSettings.isBlogEnabled !== false ? 'switch-on' : ''}`}
               >
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={siteSettings.isBlogEnabled !== false}
                   onChange={(event) => updateField('isBlogEnabled', event.target.checked)}
@@ -668,23 +669,18 @@ export function SiteSettingsPage() {
             <div className="settings-grid">
               <label>
                 <span>فاصلهٔ تکرار صدا (ثانیه)</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="300"
+                <NumericInput
+                  min={0}
+                  max={300}
                   value={siteSettings.orderAlertSoundIntervalSeconds ?? orderAlertSoundSettings.intervalSeconds}
                   disabled={orderAlertSoundSaving || !orderAlertSoundSettings.enabled}
-                  onChange={(event) => {
-                    const raw = event.target.value
-                    updateField(
-                      'orderAlertSoundIntervalSeconds',
-                      raw === '' ? 0 : Math.max(0, Math.min(300, Number(raw) || 0)),
-                    )
+                  onValueChange={(next) => {
+                    updateField('orderAlertSoundIntervalSeconds', next)
                   }}
-                  onBlur={(event) => {
+                  onBlur={(_event, committed) => {
                     const normalized = normalizeAlertSoundSettings({
                       enabled: orderAlertSoundSettings.enabled,
-                      intervalSeconds: event.target.value === '' ? 0 : Number(event.target.value),
+                      intervalSeconds: committed ?? 0,
                     })
                     updateOrderAlertSoundSettings({
                       enabled: normalized.enabled,
@@ -888,7 +884,6 @@ export function SiteSettingsPage() {
                   <input
                     type="text"
                     maxLength="400"
-                    dir="ltr"
                     data-latin-digits="true"
                     placeholder="https://example.com/event  (خالی = بدون لینک)"
                     value={siteSettings.eventBannerLinkUrl ?? ''}
@@ -977,13 +972,10 @@ export function SiteSettingsPage() {
             <label>
               <span>طول هر بازه (دقیقه)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="5"
                 max="120"
                 value={siteSettings.pickupSlotMinutes ?? 15}
-                onChange={(event) => updateField('pickupSlotMinutes', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupSlotMinutes', next)}
               />
               <small className="settings-hint">
                 بازه‌ها از ساعت شروع کار کافه تا ساعت پایان، پشت‌سرهم ساخته می‌شوند (۵ تا ۱۲۰ دقیقه).
@@ -992,14 +984,11 @@ export function SiteSettingsPage() {
 
             <label>
               <span>ظرفیت هر بازه</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="1"
                 max="1000"
                 value={siteSettings.pickupSlotCapacity ?? 5}
-                onChange={(event) => updateField('pickupSlotCapacity', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupSlotCapacity', next)}
               />
               <small className="settings-hint">
                 حداکثر بار مجاز هر بازه؛ وقتی پر شد، بازه برای مشتری با برچسب «تکمیل» غیرفعال می‌شود.
@@ -1022,14 +1011,11 @@ export function SiteSettingsPage() {
 
             <label>
               <span>حداقل فاصلهٔ سفارش تا تحویل (دقیقه)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="1440"
                 value={siteSettings.pickupMinLeadMinutes ?? 30}
-                onChange={(event) => updateField('pickupMinLeadMinutes', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupMinLeadMinutes', next)}
               />
               <small className="settings-hint">
                 بازه‌هایی که کمتر از این مدت تا شروعشان مانده باشد به مشتری نمایش داده نمی‌شوند.
@@ -1038,14 +1024,11 @@ export function SiteSettingsPage() {
 
             <label>
               <span>حداکثر روزهای آینده</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="60"
                 value={siteSettings.pickupMaxDaysAhead ?? 7}
-                onChange={(event) => updateField('pickupMaxDaysAhead', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupMaxDaysAhead', next)}
               />
               <small className="settings-hint">
                 مشتری تا چند روز بعد می‌تواند سفارش زمان‌بندی‌شده ثبت کند (۰ = فقط امروز).
@@ -1054,14 +1037,11 @@ export function SiteSettingsPage() {
 
             <label>
               <span>مهلت لغو یا تغییر (دقیقه قبل از تحویل)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="10080"
                 value={siteSettings.pickupCancelCutoffMinutes ?? 60}
-                onChange={(event) => updateField('pickupCancelCutoffMinutes', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupCancelCutoffMinutes', next)}
               />
               <small className="settings-hint">
                 بعد از این مهلت، دکمه‌های لغو و تغییر زمان برای مشتری غیرفعال می‌شوند.
@@ -1070,14 +1050,11 @@ export function SiteSettingsPage() {
 
             <label>
               <span>حداکثر تعداد تغییر زمان</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="100"
                 value={siteSettings.pickupMaxReschedules ?? 2}
-                onChange={(event) => updateField('pickupMaxReschedules', Number(event.target.value))}
+                onValueChange={(next) => updateField('pickupMaxReschedules', next)}
               />
               <small className="settings-hint">
                 مشتری تا چند بار می‌تواند زمان تحویل را تغییر دهد (۰ = بدون محدودیت).
@@ -1092,7 +1069,7 @@ export function SiteSettingsPage() {
                     siteSettings.pickupRefundMode !== 'CardToCard' ? 'is-selected' : ''
                   }`}
                 >
-                  <input
+                  <NumericInput
                     type="radio"
                     name="pickupRefundMode"
                     value="Wallet"
@@ -1221,13 +1198,10 @@ export function SiteSettingsPage() {
             <label>
               <span>مدت رهاشدگی سبد (ساعت)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 max="720"
                 value={siteSettings.abandonedCartHours ?? 4}
-                onChange={(event) => updateField('abandonedCartHours', Number(event.target.value))}
+                onValueChange={(next) => updateField('abandonedCartHours', next)}
               />
               <small className="settings-hint">
                 سبدی که بیش از این تعداد ساعت بدون پرداخت بماند یادآوری می‌گیرد — مقدار ۰
@@ -1236,17 +1210,12 @@ export function SiteSettingsPage() {
             </label>
             <label>
               <span>درصد تخفیف کد بازگشت</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="100"
                 step="0.5"
                 value={siteSettings.abandonedCartDiscountPercent ?? 10}
-                onChange={(event) =>
-                  updateField('abandonedCartDiscountPercent', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('abandonedCartDiscountPercent', next)}
               />
               <small className="settings-hint">
                 کد تخفیف یک‌بارمصرفی که همراه پیام ارسال می‌شود، این درصد را از مبلغ سبد کم
@@ -1255,16 +1224,11 @@ export function SiteSettingsPage() {
             </label>
             <label>
               <span>اعتبار کد بازگشت (ساعت)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="1"
                 max="720"
                 value={siteSettings.abandonedCartCodeValidityHours ?? 48}
-                onChange={(event) =>
-                  updateField('abandonedCartCodeValidityHours', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('abandonedCartCodeValidityHours', next)}
               />
               <small className="settings-hint">
                 کد تخفیف پس از این تعداد ساعت منقضی می‌شود (۱ تا ۷۲۰ ساعت)
@@ -1279,7 +1243,7 @@ export function SiteSettingsPage() {
               <span
                 className={`switch ${siteSettings.abandonedCartSmsEnabled === false ? '' : 'switch-on'}`}
               >
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={siteSettings.abandonedCartSmsEnabled !== false}
                   onChange={(event) => updateField('abandonedCartSmsEnabled', event.target.checked)}
@@ -1384,15 +1348,10 @@ export function SiteSettingsPage() {
             <label>
               <span>مدت ماندن مشتری در حساب با شماره موبایل (روز)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="1"
                 max="730"
                 value={siteSettings.customerSessionDurationDays ?? 60}
-                onChange={(event) =>
-                  updateField('customerSessionDurationDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('customerSessionDurationDays', next)}
               />
               <small className="settings-hint">۲ ماه = ۶۰ روز — تغییر فقط برای ورودهای بعدی اعمال می‌شود</small>
             </label>
@@ -1400,7 +1359,7 @@ export function SiteSettingsPage() {
             <h3 className="settings-subheading full-width">پاپ‌آپ ورود با شماره موبایل</h3>
             <label>
               <span>تیتر پاپ‌آپ</span>
-              <input
+              <NumericInput
                 type="text"
                 value={siteSettings.authPopupTitle ?? ''}
                 onChange={(event) => updateField('authPopupTitle', event.target.value)}
@@ -1455,42 +1414,27 @@ export function SiteSettingsPage() {
             <label>
               <span>هر چند تومان = ۱ امتیاز (کسب)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 value={siteSettings.loyaltyEarnTomanPerPoint ?? 10000}
-                onChange={(event) =>
-                  updateField('loyaltyEarnTomanPerPoint', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('loyaltyEarnTomanPerPoint', next)}
               />
               <small className="settings-hint">مقدار ۰ کسب امتیاز را متوقف می‌کند</small>
             </label>
             <label>
               <span>ارزش هر امتیاز (تومان) هنگام مصرف</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 value={siteSettings.loyaltyRedeemTomanPerPoint ?? 1000}
-                onChange={(event) =>
-                  updateField('loyaltyRedeemTomanPerPoint', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('loyaltyRedeemTomanPerPoint', next)}
               />
               <small className="settings-hint">مقدار ۰ مصرف امتیاز را متوقف می‌کند</small>
             </label>
             <label>
               <span>مدت اعتبار امتیاز (روز)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 value={siteSettings.loyaltyPointsExpiryDays ?? 365}
-                onChange={(event) =>
-                  updateField('loyaltyPointsExpiryDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('loyaltyPointsExpiryDays', next)}
               />
               <small className="settings-hint">مقدار ۰ = بدون انقضا</small>
             </label>
@@ -1502,7 +1446,7 @@ export function SiteSettingsPage() {
                 <p>هر مشتری با سفارش‌های پرداخت‌شده مهر می‌گیرد؛ هر کارت کامل جایزهٔ خودکار دارد.</p>
               </div>
               <span className={`switch ${siteSettings.stampCardEnabled ? 'switch-on' : ''}`}>
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={siteSettings.stampCardEnabled === true}
                   onChange={(event) => updateField('stampCardEnabled', event.target.checked)}
@@ -1515,41 +1459,26 @@ export function SiteSettingsPage() {
             <label>
               <span>تعداد سفارش برای هر کارت</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="1"
                 value={siteSettings.stampCardOrdersPerCard ?? 10}
-                onChange={(event) =>
-                  updateField('stampCardOrdersPerCard', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('stampCardOrdersPerCard', next)}
               />
             </label>
             <label>
               <span>درصد جایزهٔ کارت کامل</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="100"
                 value={siteSettings.stampCardRewardPercent ?? 10}
-                onChange={(event) =>
-                  updateField('stampCardRewardPercent', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('stampCardRewardPercent', next)}
               />
             </label>
             <label>
               <span>اعتبار جایزه (روز)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 value={siteSettings.stampCardRewardValidityDays ?? 30}
-                onChange={(event) =>
-                  updateField('stampCardRewardValidityDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('stampCardRewardValidityDays', next)}
               />
               <small className="settings-hint">مقدار ۰ = بدون انقضا؛ جایزه در پرداخت بعدی خودکار اعمال می‌شود</small>
             </label>
@@ -1561,7 +1490,7 @@ export function SiteSettingsPage() {
                 <p>مشتری بر اساس مجموع خرید در بازهٔ زیر ارتقا می‌گیرد و تخفیف دائمی سطحش خودکار اعمال می‌شود.</p>
               </div>
               <span className={`switch ${siteSettings.membershipTiersEnabled ? 'switch-on' : ''}`}>
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={siteSettings.membershipTiersEnabled === true}
                   onChange={(event) => updateField('membershipTiersEnabled', event.target.checked)}
@@ -1574,14 +1503,9 @@ export function SiteSettingsPage() {
             <label>
               <span>بازهٔ ارزیابی خرید (روز)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 value={siteSettings.membershipWindowDays ?? 365}
-                onChange={(event) =>
-                  updateField('membershipWindowDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('membershipWindowDays', next)}
               />
               <small className="settings-hint">مثلاً ۳۶۵ = مجموع خرید یک سال گذشته؛ مقدار ۰ = کل عمر مشتری</small>
             </label>
@@ -1591,7 +1515,7 @@ export function SiteSettingsPage() {
                 <p>اگر فعالیت مشتری در بازهٔ ارزیابی زیر شرط سطحش برود، سطحش به‌طور خودکار پایین می‌آید. خاموش کنید تا سطح‌ها فقط بالا بروند.</p>
               </div>
               <span className={`switch ${siteSettings.membershipDowngradeEnabled ? 'switch-on' : ''}`}>
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={siteSettings.membershipDowngradeEnabled !== false}
                   onChange={(event) => updateField('membershipDowngradeEnabled', event.target.checked)}
@@ -1617,9 +1541,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>حداقل خرید در بازه (تومان)</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       step="10000"
                       value={row.minTotalPaidSpent}
@@ -1629,9 +1550,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>تخفیف دائمی (٪)</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       max="100"
                       value={row.discountPercent}
@@ -1641,9 +1559,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>حداقل سفارش در بازه</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       value={row.minPaidOrders}
                       onChange={(event) => updateTierRow(index, 'minPaidOrders', event.target.value)}
@@ -1652,9 +1567,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>کش‌بک اختصاصی (٪)</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       max="100"
                       placeholder="کلی"
@@ -1666,9 +1578,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>ترتیب</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       value={row.displayOrder}
                       onChange={(event) => updateTierRow(index, 'displayOrder', event.target.value)}
@@ -1721,75 +1630,50 @@ export function SiteSettingsPage() {
             <label>
               <span>درصد کش‌بک هر سفارش</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 max="100"
                 step="0.5"
                 value={siteSettings.walletCashbackPercent ?? 2}
-                onChange={(event) =>
-                  updateField('walletCashbackPercent', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('walletCashbackPercent', next)}
               />
               <small className="settings-hint">بعد از پذیرش سفارش، این درصد به‌صورت اعتبار (تومان) به کیف پول برمی‌گردد؛ صفر = غیرفعال</small>
             </label>
             <label>
               <span>حداقل مبلغ سفارش برای کش‌بک (تومان)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 step="10000"
                 value={siteSettings.walletCashbackMinOrderAmount ?? 0}
-                onChange={(event) =>
-                  updateField('walletCashbackMinOrderAmount', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('walletCashbackMinOrderAmount', next)}
               />
               <small className="settings-hint">مقدار ۰ = بدون حداقل</small>
             </label>
             <label>
               <span>سقف کش‌بک هر سفارش (تومان)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 step="5000"
                 value={siteSettings.walletCashbackMaxPerOrderAmount ?? 0}
-                onChange={(event) =>
-                  updateField('walletCashbackMaxPerOrderAmount', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('walletCashbackMaxPerOrderAmount', next)}
               />
               <small className="settings-hint">کش‌بک هر سفارش بیشتر از این مبلغ نمی‌شود؛ مقدار ۰ = بدون سقف</small>
             </label>
             <label>
               <span>انقضای کش‌بک (روز)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 value={siteSettings.walletCashbackExpiryDays ?? 0}
-                onChange={(event) =>
-                  updateField('walletCashbackExpiryDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('walletCashbackExpiryDays', next)}
               />
               <small className="settings-hint">پس از این روزها کش‌بک‌های مصرف‌نشده از کیف پول حذف می‌شوند؛ مقدار ۰ = بدون انقضا</small>
             </label>
             <label>
               <span>سقف پرداخت از کیف پول (٪ سفارش)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="1"
                 max="100"
                 value={siteSettings.walletPaymentMaxPercent ?? 100}
-                onChange={(event) =>
-                  updateField('walletPaymentMaxPercent', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('walletPaymentMaxPercent', next)}
               />
               <small className="settings-hint">مثلاً ۵۰ = حداکثر نصف هر سفارش با کیف پول پرداخت می‌شود؛ ۱۰۰ = بدون محدودیت</small>
             </label>
@@ -1800,10 +1684,7 @@ export function SiteSettingsPage() {
                 <div key={row.id || `pkg-${index}`} className="tier-row">
                   <label>
                     <span>مبلغ شارژ (تومان)</span>
-                    <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
+                    <NumericInput
                       min="0"
                       step="10000"
                       value={row.amount}
@@ -1813,9 +1694,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>هدیه (تومان)</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       step="10000"
                       value={row.bonusAmount}
@@ -1825,9 +1703,6 @@ export function SiteSettingsPage() {
                   <label>
                     <span>ترتیب</span>
                     <input
-                      className="ltr-input"
-                      dir="ltr"
-                      type="number"
                       min="0"
                       value={row.displayOrder}
                       onChange={(event) => updatePackageRow(index, 'displayOrder', event.target.value)}
@@ -1881,30 +1756,20 @@ export function SiteSettingsPage() {
             <label>
               <span>درصد تخفیف تولد (٪)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 max="100"
                 step="0.5"
                 value={siteSettings.birthdayDiscountPercent ?? 0}
-                onChange={(event) =>
-                  updateField('birthdayDiscountPercent', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('birthdayDiscountPercent', next)}
               />
             </label>
             <label>
               <span>بازهٔ اعتبار اطراف تولد (روز)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="60"
                 value={siteSettings.birthdayDiscountWindowDays ?? 0}
-                onChange={(event) =>
-                  updateField('birthdayDiscountWindowDays', Number(event.target.value))
-                }
+                onValueChange={(next) => updateField('birthdayDiscountWindowDays', next)}
               />
               <small className="settings-hint">۰ = فقط روز تولد؛ ۷ = هفتهٔ تولد</small>
             </label>
@@ -1914,7 +1779,7 @@ export function SiteSettingsPage() {
                 <p>خودکار = تخفیف در تسویه‌حساب بی‌درنگ اعمال می‌شود. کد = کد تخفیف شخصیِ یک‌مصرف به مشتری داده می‌شود تا هنگام سفارش وارد کند.</p>
               </div>
               <span className={`switch ${(siteSettings.birthdayDiscountMode ?? 0) === 0 ? 'switch-on' : ''}`}>
-                <input
+                <NumericInput
                   type="checkbox"
                   checked={(siteSettings.birthdayDiscountMode ?? 0) === 0}
                   onChange={(event) => updateField('birthdayDiscountMode', event.target.checked ? 0 : 1)}
@@ -1974,13 +1839,10 @@ export function SiteSettingsPage() {
             <label>
               <span>مبلغ تخفیف لیوان شخصی (تومان)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 step="1000"
                 value={siteSettings.personalCupDiscountAmount ?? 0}
-                onChange={(event) => updateField('personalCupDiscountAmount', Number(event.target.value))}
+                onValueChange={(next) => updateField('personalCupDiscountAmount', next)}
               />
             </label>
             <label className="full-width">
@@ -2004,7 +1866,7 @@ export function SiteSettingsPage() {
                     .includes(category.id)
                   return (
                     <label key={category.id} className="checkbox-row">
-                      <input
+                      <NumericInput
                         type="checkbox"
                         checked={selected}
                         onChange={() => {
@@ -2065,38 +1927,29 @@ export function SiteSettingsPage() {
             <label>
               <span>حداکثر تلاش ناموفق برای کد</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="1"
                 max="100"
                 value={siteSettings.discountMaxFailedAttempts ?? 5}
-                onChange={(event) => updateField('discountMaxFailedAttempts', Number(event.target.value))}
+                onValueChange={(next) => updateField('discountMaxFailedAttempts', next)}
               />
               <small className="settings-hint">بعد از این تعداد کد اشتباه، استفاده از تخفیف موقتاً قفل می‌شود.</small>
             </label>
             <label>
               <span>مدت قفل موقت (دقیقه)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="1"
                 max="10080"
                 value={siteSettings.discountLockoutMinutes ?? 15}
-                onChange={(event) => updateField('discountLockoutMinutes', Number(event.target.value))}
+                onValueChange={(next) => updateField('discountLockoutMinutes', next)}
               />
               <small className="settings-hint">پس از این مدت، کاربر می‌تواند دوباره کد وارد کند.</small>
             </label>
             <label>
               <span>سقف کل تخفیف روزانه هر کاربر (تومان)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 value={siteSettings.discountDailyCapPerCustomer ?? 0}
-                onChange={(event) => updateField('discountDailyCapPerCustomer', Number(event.target.value))}
+                onValueChange={(next) => updateField('discountDailyCapPerCustomer', next)}
               />
               <small className="settings-hint">
                 مجموع همهٔ تخفیف‌ها (کد، گروه، سطح، لیوان، اشتراک و…) در یک روز. مقدار ۰ یعنی بدون محدودیت.
@@ -2123,9 +1976,7 @@ export function SiteSettingsPage() {
           <div className="settings-grid">
             <label>
               <span>منطقه زمانی کافه</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
+              <NumericInput
                 placeholder="Asia/Tehran"
                 value={siteSettings.timeZoneId ?? 'Asia/Tehran'}
                 onChange={(event) => updateField('timeZoneId', event.target.value)}
@@ -2137,26 +1988,20 @@ export function SiteSettingsPage() {
             <label>
               <span>شروع تم روشن (ساعت)</span>
               <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
                 min="0"
                 max="23"
                 value={siteSettings.lightThemeStartHour ?? 6}
-                onChange={(event) => updateField('lightThemeStartHour', Number(event.target.value))}
+                onValueChange={(next) => updateField('lightThemeStartHour', next)}
               />
               <small className="settings-hint">از این ساعت محلی کافه، تم روشن فعال می‌شود (۰ تا ۲۳)</small>
             </label>
             <label>
               <span>شروع تم تیره (ساعت)</span>
-              <input
-                className="ltr-input"
-                dir="ltr"
-                type="number"
+              <NumericInput
                 min="0"
                 max="23"
                 value={siteSettings.darkThemeStartHour ?? 20}
-                onChange={(event) => updateField('darkThemeStartHour', Number(event.target.value))}
+                onValueChange={(next) => updateField('darkThemeStartHour', next)}
               />
               <small className="settings-hint">
                 از این ساعت محلی کافه، تم تیره فعال می‌شود — می‌تواند از شروع تم روشن کوچک‌تر باشد (تم تیره از شب تا صبح)

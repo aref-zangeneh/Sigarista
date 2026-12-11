@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildQrSvg } from '../utils/qrSvg.js'
+import { NumericInput } from './NumericInput.jsx'
 
 // ── Key catalogs (must mirror the backend whitelists) ────────────────────────
 
@@ -434,12 +435,11 @@ function NumberRangeField({ label, value, min = 12, max = 90, hint, onChange }) 
         {label}
         {hint ? <small>{hint}</small> : null}
       </span>
-      <input
-        type="number"
+      <NumericInput
         min={min}
         max={max}
         value={value}
-        onChange={(event) => onChange(Math.max(min, Math.min(max, Number(event.target.value) || min)))}
+        onValueChange={(next) => onChange(next)}
       />
     </label>
   )
@@ -759,19 +759,15 @@ function ColumnEditor({ columns, onChange, allowMoney }) {
                       onChange={(event) => update(index, { label: event.target.value })}
                     />
                     {isMoney ? (
-                      <input
-                        type="number"
+                      <NumericInput
                         min={15}
                         max={90}
+                        allowEmpty
                         placeholder="عرض ٪"
                         value={column.widthPct ?? ''}
                         disabled={!column.visible}
                         style={{ width: 74 }}
-                        onChange={(event) =>
-                          update(index, {
-                            widthPct: event.target.value === '' ? null : Math.max(15, Math.min(90, Number(event.target.value) || 15)),
-                          })
-                        }
+                        onValueChange={(next) => update(index, { widthPct: next })}
                       />
                     ) : null}
                   </>

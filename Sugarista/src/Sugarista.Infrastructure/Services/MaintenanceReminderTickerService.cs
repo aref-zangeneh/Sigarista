@@ -5,14 +5,12 @@ using Microsoft.Extensions.Logging;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Maintenance;
 using Sugarista.Infrastructure.Data.DbConnection;
+using Sugarista.Infrastructure.MultiTenancy;
 
 namespace Sugarista.Infrastructure.Services;
 
 /// <summary>
-/// Hourly background ticker that walks the maintenance schedules table and
-/// fires SMS/email reminders for every due cycle (Tehran calendar). A due
-/// schedule fires once, then rolls forward a full interval — so each period
-/// reminds exactly one time even if the process was down for a while.
+/// Hourly background ticker that walks the maintenance schedules table across all active tenants.
 /// </summary>
 public class MaintenanceReminderTickerService : BackgroundService
 {
@@ -20,15 +18,18 @@ public class MaintenanceReminderTickerService : BackgroundService
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);
 
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ITenantJobRunner _tenantJobRunner;
     private readonly DbConnectionManager _connectionManager;
     private readonly ILogger<MaintenanceReminderTickerService> _logger;
 
     public MaintenanceReminderTickerService(
         IServiceScopeFactory scopeFactory,
+        ITenantJobRunner tenantJobRunner,
         DbConnectionManager connectionManager,
         ILogger<MaintenanceReminderTickerService> logger)
     {
         _scopeFactory = scopeFactory;
+        _tenantJobRunner = tenantJobRunner;
         _connectionManager = connectionManager;
         _logger = logger;
     }
@@ -46,20 +47,14 @@ public class MaintenanceReminderTickerService : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                try
-                {
-                    using var scope = _scopeFactory.CreateScope();
-                    var dispatcher = scope.ServiceProvider.GetRequiredService<MaintenanceReminderDispatcher>();
-                    await dispatcher.DispatchDueRemindersAsync(stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogError(exception, "Maintenance reminder tick failed.");
-                }
+                await _tenantJobRunner.RunForAllActiveTenantsAsync(
+                    nameof(MaintenanceReminderTickerService),
+                    async (sp, _, ct) =>
+                    {
+                        var dispatcher = sp.GetRequiredService<MaintenanceReminderDispatcher>();
+                        await dispatcher.DispatchDueRemindersAsync(ct);
+                    },
+                    stoppingToken);
             }
         }
         catch (OperationCanceledException)

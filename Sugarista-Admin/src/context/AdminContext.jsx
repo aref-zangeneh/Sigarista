@@ -69,6 +69,44 @@ export function AdminProvider({ children }) {
   const activeTab = useMemo(() => tabForPath(location.pathname), [location.pathname])
   const [session, setSession] = useState(loadStoredSession)
   const [loginForm, setLoginForm] = useState({ username: '', password: '' })
+
+  useEffect(() => {
+    const token = session?.token
+    if (!token) return
+    let cancelled = false
+
+    fetch('/api/admin/billing/summary', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.summary) return
+        const { isPlatformOwner, isBillingExempt, enabledFeatures } = data.summary
+        setSession((prev) => {
+          if (!prev || prev.token !== token) return prev
+          if (
+            prev.isPlatformOwner === isPlatformOwner &&
+            prev.isBillingExempt === isBillingExempt &&
+            prev.tenantFeatures
+          ) {
+            return prev
+          }
+          return {
+            ...prev,
+            isPlatformOwner: Boolean(isPlatformOwner),
+            isBillingExempt: Boolean(isBillingExempt),
+            tenantFeatures: enabledFeatures || null,
+          }
+        })
+      })
+      .catch(() => {
+        // Non-blocking: single-tenant or offline fallback keeps all routes accessible
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [session?.token])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [menuItemOptions, setMenuItemOptions] = useState([])
   const [ingredientOptions, setIngredientOptions] = useState([])

@@ -5,13 +5,12 @@ using Microsoft.Extensions.Logging;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Discounts.Reports;
 using Sugarista.Infrastructure.Data.DbConnection;
+using Sugarista.Infrastructure.MultiTenancy;
 
 namespace Sugarista.Infrastructure.Services;
 
 /// <summary>
-/// Checks scheduled reports every minute and sends the ones that are due. All
-/// schedule fields (frequency, hour, recipients, columns, filters) are read
-/// from the database on every tick, so admin edits apply without a restart.
+/// Checks scheduled reports every minute across all active tenants.
 /// </summary>
 public class ReportScheduleRunnerService : BackgroundService
 {
@@ -19,15 +18,18 @@ public class ReportScheduleRunnerService : BackgroundService
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);
 
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ITenantJobRunner _tenantJobRunner;
     private readonly DbConnectionManager _connectionManager;
     private readonly ILogger<ReportScheduleRunnerService> _logger;
 
     public ReportScheduleRunnerService(
         IServiceScopeFactory scopeFactory,
+        ITenantJobRunner tenantJobRunner,
         DbConnectionManager connectionManager,
         ILogger<ReportScheduleRunnerService> logger)
     {
         _scopeFactory = scopeFactory;
+        _tenantJobRunner = tenantJobRunner;
         _connectionManager = connectionManager;
         _logger = logger;
     }
@@ -44,20 +46,14 @@ public class ReportScheduleRunnerService : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                try
-                {
-                    using var scope = _scopeFactory.CreateScope();
-                    var dispatcher = scope.ServiceProvider.GetRequiredService<ReportScheduleDispatcher>();
-                    await dispatcher.DispatchDueAsync(stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogError(exception, "Scheduled report tick failed.");
-                }
+                await _tenantJobRunner.RunForAllActiveTenantsAsync(
+                    nameof(ReportScheduleRunnerService),
+                    async (sp, _, ct) =>
+                    {
+                        var dispatcher = sp.GetRequiredService<ReportScheduleDispatcher>();
+                        await dispatcher.DispatchDueAsync(ct);
+                    },
+                    stoppingToken);
             }
         }
         catch (OperationCanceledException)

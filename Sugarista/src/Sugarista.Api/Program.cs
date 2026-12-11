@@ -377,6 +377,7 @@ app.UseMiddleware<DigitNormalizationMiddleware>();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<TenantJwtBindingMiddleware>();
+app.UseMiddleware<TenantFeatureGateMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
@@ -417,6 +418,10 @@ static async Task RunBackgroundSeederAsync(WebApplication app, bool setupProvide
                 await scope.ServiceProvider
                     .GetRequiredService<Sugarista.Infrastructure.MultiTenancy.MasterDbSeeder>()
                     .SeedAsync(app.Lifetime.ApplicationStopping);
+
+                await app.Services
+                    .GetRequiredService<Sugarista.Infrastructure.MultiTenancy.TenantJobRunner>()
+                    .MigrateStandardTenantsAsync(app.Lifetime.ApplicationStopping);
 
                 logger.LogInformation("Database migrations and seeding completed automatically.");
 

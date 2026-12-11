@@ -3,28 +3,29 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sugarista.Application.Wallets.Services;
 using Sugarista.Infrastructure.Data.DbConnection;
+using Sugarista.Infrastructure.MultiTenancy;
 
 namespace Sugarista.Infrastructure.Services;
 
 /// <summary>
 /// Periodic background ticker (every 30 minutes) that dispatches automatic
-/// post-order cashback reminder SMS notifications configured in Wallet Settings.
+/// post-order cashback reminder SMS notifications across all active tenants.
 /// </summary>
 public class PostOrderCashbackSmsTickerService : BackgroundService
 {
     private static readonly TimeSpan TickPeriod = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(35);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ITenantJobRunner _tenantJobRunner;
     private readonly DbConnectionManager _connectionManager;
     private readonly ILogger<PostOrderCashbackSmsTickerService> _logger;
 
     public PostOrderCashbackSmsTickerService(
-        IServiceScopeFactory scopeFactory,
+        ITenantJobRunner tenantJobRunner,
         DbConnectionManager connectionManager,
         ILogger<PostOrderCashbackSmsTickerService> logger)
     {
-        _scopeFactory = scopeFactory;
+        _tenantJobRunner = tenantJobRunner;
         _connectionManager = connectionManager;
         _logger = logger;
     }
@@ -45,20 +46,14 @@ public class PostOrderCashbackSmsTickerService : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                try
-                {
-                    using var scope = _scopeFactory.CreateScope();
-                    var dispatcher = scope.ServiceProvider.GetRequiredService<PostOrderCashbackSmsDispatcher>();
-                    await dispatcher.DispatchDueCashbackSmsAsync(ignoreQuietHours: false, stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogError(exception, "Post-order cashback SMS dispatch tick failed.");
-                }
+                await _tenantJobRunner.RunForAllActiveTenantsAsync(
+                    nameof(PostOrderCashbackSmsTickerService),
+                    async (sp, _, ct) =>
+                    {
+                        var dispatcher = sp.GetRequiredService<PostOrderCashbackSmsDispatcher>();
+                        await dispatcher.DispatchDueCashbackSmsAsync(ignoreQuietHours: false, ct);
+                    },
+                    stoppingToken);
             }
         }
         catch (OperationCanceledException)

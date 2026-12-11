@@ -3,30 +3,29 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sugarista.Application.ContentPlanning;
 using Sugarista.Infrastructure.Data.DbConnection;
+using Sugarista.Infrastructure.MultiTenancy;
 
 namespace Sugarista.Infrastructure.Services;
 
 /// <summary>
-/// Persistent background worker for Content Planning &amp; Marketing Calendar SMS reminders.
-/// Runs every 60 seconds, materializes upcoming reminders idempotently into PostgreSQL,
-/// and dispatches due batches via the existing ISmsGateway without blocking HTTP requests.
-/// Survives Ubuntu server restarts cleanly because all state lives in ContentScheduledReminders.
+/// Persistent background worker for Content Planning &amp; Marketing Calendar SMS reminders
+/// across all active tenants.
 /// </summary>
 public sealed class ContentReminderWorkerService : BackgroundService
 {
     private static readonly TimeSpan TickPeriod = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(25);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ITenantJobRunner _tenantJobRunner;
     private readonly DbConnectionManager _connectionManager;
     private readonly ILogger<ContentReminderWorkerService> _logger;
 
     public ContentReminderWorkerService(
-        IServiceScopeFactory scopeFactory,
+        ITenantJobRunner tenantJobRunner,
         DbConnectionManager connectionManager,
         ILogger<ContentReminderWorkerService> logger)
     {
-        _scopeFactory = scopeFactory;
+        _tenantJobRunner = tenantJobRunner;
         _connectionManager = connectionManager;
         _logger = logger;
     }
@@ -60,30 +59,25 @@ public sealed class ContentReminderWorkerService : BackgroundService
 
     private async Task SafeTickAsync(CancellationToken ct)
     {
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var engine = scope.ServiceProvider.GetRequiredService<ContentReminderEngine>();
-            var summary = await engine.RunTickAsync(ct);
-            if (summary.MaterializedCount > 0 || summary.ProcessedCount > 0)
+        await _tenantJobRunner.RunForAllActiveTenantsAsync(
+            nameof(ContentReminderWorkerService),
+            async (sp, tenant, innerCt) =>
             {
-                _logger.LogInformation(
-                    "ContentReminderWorker tick: materialized={Materialized}, processed={Processed}, sent={Sent}, retry={Retry}, failed={Failed}, cancelled={Cancelled}",
-                    summary.MaterializedCount,
-                    summary.ProcessedCount,
-                    summary.SentCount,
-                    summary.RetryScheduledCount,
-                    summary.FailedCount,
-                    summary.CancelledCount);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReminderWorkerService tick failed.");
-        }
+                var engine = sp.GetRequiredService<ContentReminderEngine>();
+                var summary = await engine.RunTickAsync(innerCt);
+                if (summary.MaterializedCount > 0 || summary.ProcessedCount > 0)
+                {
+                    _logger.LogInformation(
+                        "ContentReminderWorker tick ({Tenant}): materialized={Materialized}, processed={Processed}, sent={Sent}, retry={Retry}, failed={Failed}, cancelled={Cancelled}",
+                        tenant.Slug,
+                        summary.MaterializedCount,
+                        summary.ProcessedCount,
+                        summary.SentCount,
+                        summary.RetryScheduledCount,
+                        summary.FailedCount,
+                        summary.CancelledCount);
+                }
+            },
+            ct);
     }
 }

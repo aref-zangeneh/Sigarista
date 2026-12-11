@@ -357,7 +357,61 @@ export function hasAnyPermission(session, permissions = []) {
   return permissions.some((permission) => hasPermission(session, permission))
 }
 
+const ROUTE_FEATURE_MAP = {
+  accounting: 'accounting',
+  'cost-dashboard': 'costControl',
+  'smart-packaging': 'smartPackaging',
+  hr: 'hr',
+  'staff-tasks': 'hr',
+  blog: 'blog',
+  affiliates: 'affiliates',
+  assets: 'maintenance',
+  maintenance: 'maintenance',
+  'content-calendar': 'contentPlanning',
+  wallets: 'loyalty',
+  badges: 'loyalty',
+  'subscription-packages': 'loyalty',
+  'sms-dashboard': 'sms',
+  'sms-send': 'sms',
+  'sms-bulk': 'sms',
+  'sms-contacts': 'sms',
+  'sms-groups': 'sms',
+  'sms-templates': 'sms',
+  'sms-history': 'sms',
+  'sms-providers': 'sms',
+  'sms-settings': 'sms',
+  inventory: 'inventory',
+  'inventory-purchases': 'inventory',
+  warehouses: 'inventory',
+  'warehouse-vouchers': 'inventory',
+  suppliers: 'inventory',
+  'order-list': 'inventory',
+  ingredients: 'inventory',
+  production: 'inventory',
+}
+
+export function isRouteEnabledByPlan(session, routeId) {
+  if (!session || session.isPlatformOwner || session.isBillingExempt || !session.tenantFeatures) {
+    return true
+  }
+
+  const featureKey = ROUTE_FEATURE_MAP[routeId]
+  if (!featureKey) {
+    return true
+  }
+
+  return session.tenantFeatures[featureKey] !== false
+}
+
 export function canViewRoute(session, routeId) {
+  if (routeId === 'billing') {
+    return Boolean(session?.token)
+  }
+
+  if (!isRouteEnabledByPlan(session, routeId)) {
+    return false
+  }
+
   return hasPermission(session, viewPermissionForRoute(routeId))
 }
 

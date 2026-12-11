@@ -142,6 +142,8 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddSingleton<TenantDataSourcePool>();
+        services.AddSingleton<TenantJobRunner>();
+        services.AddSingleton<ITenantJobRunner>(sp => sp.GetRequiredService<TenantJobRunner>());
         services.AddScoped<ITenantResolver, TenantResolver>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
         services.AddScoped<ISaasPaymentGateway, SaasPaymentGateway>();

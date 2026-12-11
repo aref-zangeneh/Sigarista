@@ -70,6 +70,7 @@ import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
 import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
 import { SuperAdminPage } from './pages/SuperAdminPage.jsx'
+import { BillingPage } from './pages/BillingPage.jsx'
 import './App.css'
 import './styles/toggleCheckbox.css'
 
@@ -138,6 +139,7 @@ const pageComponents = {
   'sms-settings': SmsSettingsPage,
   'admin-users': AdminUsersPage,
   'activity-log': ActivityLogPage,
+  billing: BillingPage,
 }
 
 function ProtectedRoute({ route, children }) {

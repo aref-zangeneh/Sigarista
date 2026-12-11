@@ -65,6 +65,7 @@ export const adminRoutes = [
   { id: 'sms-settings', path: 'sms-settings', label: 'تنظیمات پیامک' },
   { id: 'admin-users', path: 'admin-users', label: 'مدیریت کاربران' },
   { id: 'activity-log', path: 'activity-log', label: 'لاگ فعالیت‌ها' },
+  { id: 'billing', path: 'billing', label: 'اشتراک و پلن' },
 ].map((route) => ({
   ...route,
   viewPermission: viewPermissionForRoute(route.id),

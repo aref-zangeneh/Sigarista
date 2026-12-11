@@ -12,6 +12,8 @@ using Sugarista.Application.Pickup.Commands.CancelCustomerOrder;
 using Sugarista.Application.Pickup.Commands.RescheduleCustomerOrder;
 using Sugarista.Application.Pickup.Queries.GetPickupSlots;
 
+using Sugarista.Application.Common.MultiTenancy;
+
 namespace Sugarista.Api.Controllers;
 
 [Route("api/orders")]
@@ -21,8 +23,24 @@ public class OrdersController : ApiControllerBase
     [HttpPost("checkout")]
     public async Task<ActionResult<CreateOrderCheckoutResultDto>> Checkout(
         [FromBody] CreateOrderCheckoutCommand command,
+        [FromServices] ITenantQuotaService quotaService,
         CancellationToken cancellationToken)
     {
+        var quotaDecision = await quotaService.EvaluateOrderCreationAsync(
+            OrderQuotaChannel.OnlineMenu,
+            cancellationToken);
+
+        if (!quotaDecision.Allowed)
+        {
+            return StatusCode(StatusCodes.Status402PaymentRequired, new
+            {
+                code = quotaDecision.BlockCode,
+                message = quotaDecision.MessageFa,
+                usedOrders = quotaDecision.UsedOrders,
+                maxOrders = quotaDecision.MaxOrders,
+            });
+        }
+
         Guid? affiliateTrackingToken = null;
         if (Request.Cookies.TryGetValue(AffiliateRedirectController.AffiliateCookieName, out var rawToken) &&
             Guid.TryParse(rawToken, out var parsedToken))
@@ -36,7 +54,9 @@ public class OrdersController : ApiControllerBase
             AffiliateTrackingToken = command.AffiliateTrackingToken ?? affiliateTrackingToken,
         };
 
-        return Ok(await Mediator.Send(enriched, cancellationToken));
+        var result = await Mediator.Send(enriched, cancellationToken);
+        await quotaService.RecordOrderCreatedAsync(quotaDecision.IsSoftBlockGrace, cancellationToken);
+        return Ok(result);
     }
 
     [HttpGet("pickup-slots")]

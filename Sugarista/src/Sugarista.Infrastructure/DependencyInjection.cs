@@ -138,10 +138,14 @@ public static class DependencyInjection
         // Defaults to MultiTenancy:Enabled = false so existing single-tenant
         // production deployments run untouched with zero behavior change.
         services.Configure<MultiTenancyOptions>(configuration.GetSection(MultiTenancyOptions.SectionName));
+        services.Configure<SaasBillingOptions>(configuration.GetSection(SaasBillingOptions.SectionName));
         services.AddMemoryCache();
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddSingleton<TenantDataSourcePool>();
         services.AddScoped<ITenantResolver, TenantResolver>();
+        services.AddScoped<ITenantQuotaService, TenantQuotaService>();
+        services.AddScoped<ISaasPaymentGateway, SaasPaymentGateway>();
+        services.AddScoped<TenantBillingService>();
         services.AddScoped<SuperAdminAuthService>();
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<MasterDbSeeder>();

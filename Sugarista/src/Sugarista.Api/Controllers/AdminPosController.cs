@@ -204,10 +204,41 @@ public class AdminPosController : ApiControllerBase
     [RequireAnyPermission(AdminPermissions.Pos.Create, AdminPermissions.Pos.Pay, AdminPermissions.Orders.Update)]
     public async Task<ActionResult<UpsertPosOrderResultDto>> UpsertOrder(
         [FromBody] UpsertPosOrderCommand command,
+        [FromServices] Sugarista.Application.Common.MultiTenancy.ITenantQuotaService quotaService,
         CancellationToken cancellationToken)
     {
+        var isNewOrder = !command.OrderId.HasValue;
+        Sugarista.Application.Common.MultiTenancy.TenantQuotaDecision? quotaDecision = null;
+
+        if (isNewOrder)
+        {
+            quotaDecision = await quotaService.EvaluateOrderCreationAsync(
+                Sugarista.Application.Common.MultiTenancy.OrderQuotaChannel.Pos,
+                cancellationToken);
+
+            if (!quotaDecision.Allowed)
+            {
+                return StatusCode(StatusCodes.Status402PaymentRequired, new
+                {
+                    code = quotaDecision.BlockCode,
+                    message = quotaDecision.MessageFa,
+                    usedOrders = quotaDecision.UsedOrders,
+                    maxOrders = quotaDecision.MaxOrders,
+                    graceOrdersRemaining = quotaDecision.GraceOrdersRemaining,
+                    graceEndsAtUtc = quotaDecision.GraceEndsAtUtc,
+                });
+            }
+        }
+
         var adminUserId = ResolveAdminUserId();
-        return Ok(await Mediator.Send(command with { ServedByAdminUserId = adminUserId }, cancellationToken));
+        var result = await Mediator.Send(command with { ServedByAdminUserId = adminUserId }, cancellationToken);
+
+        if (isNewOrder && quotaDecision is not null)
+        {
+            await quotaService.RecordOrderCreatedAsync(quotaDecision.IsSoftBlockGrace, cancellationToken);
+        }
+
+        return Ok(result);
     }
 
     [HttpPut("orders/{id:guid}")]

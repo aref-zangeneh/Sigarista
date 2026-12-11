@@ -374,7 +374,9 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseMiddleware<DigitNormalizationMiddleware>();
+app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthentication();
+app.UseMiddleware<TenantJwtBindingMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
@@ -410,6 +412,10 @@ static async Task RunBackgroundSeederAsync(WebApplication app, bool setupProvide
                 using var scope = app.Services.CreateScope();
                 await scope.ServiceProvider
                     .GetRequiredService<ApplicationDbContextSeeder>()
+                    .SeedAsync(app.Lifetime.ApplicationStopping);
+
+                await scope.ServiceProvider
+                    .GetRequiredService<Sugarista.Infrastructure.MultiTenancy.MasterDbSeeder>()
                     .SeedAsync(app.Lifetime.ApplicationStopping);
 
                 logger.LogInformation("Database migrations and seeding completed automatically.");

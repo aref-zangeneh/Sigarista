@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Common.MultiTenancy;
 using Sugarista.Application.Affiliates.Portal;
 using Sugarista.Application.Affiliates.Services;
 using Sugarista.Application.Carts.Services;
@@ -23,6 +24,7 @@ using Sugarista.Infrastructure.Data;
 using Sugarista.Infrastructure.Data.DbConnection;
 using Sugarista.Infrastructure.Data.Interceptors;
 using Sugarista.Infrastructure.Logging;
+using Sugarista.Infrastructure.MultiTenancy;
 using Sugarista.Infrastructure.Payments;
 using Sugarista.Infrastructure.Printing;
 using Sugarista.Infrastructure.Settings;
@@ -132,10 +134,31 @@ public static class DependencyInjection
             fallbackConnectionString,
             _.GetRequiredService<ILogger<DbConnectionManager>>()));
 
+        // ---- Multi-Tenancy (Database-per-Tenant + Master Control Plane) ----
+        // Defaults to MultiTenancy:Enabled = false so existing single-tenant
+        // production deployments run untouched with zero behavior change.
+        services.Configure<MultiTenancyOptions>(configuration.GetSection(MultiTenancyOptions.SectionName));
+        services.AddMemoryCache();
+        services.AddScoped<ITenantContext, TenantContext>();
+        services.AddSingleton<TenantDataSourcePool>();
+        services.AddScoped<ITenantResolver, TenantResolver>();
+        services.AddScoped<MasterDbSeeder>();
+
+        services.AddDbContext<MasterDbContext>((serviceProvider, options) =>
+        {
+            var pool = serviceProvider.GetRequiredService<TenantDataSourcePool>();
+            var masterDataSource = pool.GetMasterDataSource();
+            if (masterDataSource is not null)
+            {
+                options.UseNpgsql(masterDataSource);
+            }
+        });
+
         services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
         {
-            var manager = serviceProvider.GetRequiredService<DbConnectionManager>();
-            var dataSource = manager.GetDataSource();
+            var pool = serviceProvider.GetRequiredService<TenantDataSourcePool>();
+            var tenantContext = serviceProvider.GetRequiredService<ITenantContext>();
+            var dataSource = pool.GetTenantDataSource(tenantContext.Current);
 
             // Setup mode: no provider is attached — requests never reach the
             // context because the setup gate middleware blocks them first.

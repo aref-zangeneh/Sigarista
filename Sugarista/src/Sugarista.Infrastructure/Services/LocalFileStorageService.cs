@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Common.MultiTenancy;
 using Sugarista.Application.Common.Options;
 
 namespace Sugarista.Infrastructure.Services;
@@ -18,14 +19,34 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
 
     private readonly string _uploadRootPath;
     private readonly int _maxInventoryDocumentBytes;
+    private readonly ITenantContext? _tenantContext;
 
-    public LocalFileStorageService(IHostEnvironment environment, IOptions<FileStorageOptions> options)
+    public LocalFileStorageService(
+        IHostEnvironment environment,
+        IOptions<FileStorageOptions> options,
+        ITenantContext? tenantContext = null)
     {
         var configuredRoot = options.Value.UploadRootPath;
         _uploadRootPath = Path.IsPathRooted(configuredRoot)
             ? configuredRoot
             : Path.Combine(environment.ContentRootPath, configuredRoot);
         _maxInventoryDocumentBytes = options.Value.MaxInventoryDocumentBytes;
+        _tenantContext = tenantContext;
+    }
+
+    private (string DirectoryPath, string UrlPrefix) ResolveBucket(string bucket)
+    {
+        if (_tenantContext is { IsPlatformOwner: false })
+        {
+            var slug = _tenantContext.Current.Slug;
+            return (
+                Path.Combine(_uploadRootPath, "tenants", slug, bucket),
+                $"/api/files/tenants/{slug}/{bucket}/");
+        }
+
+        return (
+            Path.Combine(_uploadRootPath, bucket),
+            $"/api/files/{bucket}/");
     }
 
     public async Task<string> SaveInventoryDocumentAsync(StoredFileUpload file, CancellationToken cancellationToken)
@@ -68,7 +89,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             throw new InvalidOperationException("Unsupported file extension.");
         }
 
-        var directory = Path.Combine(_uploadRootPath, "inventory-documents");
+        var (directory, urlPrefix) = ResolveBucket("inventory-documents");
         Directory.CreateDirectory(directory);
 
         var fileName = $"{Guid.NewGuid():N}{extension}";
@@ -77,7 +98,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         await using var output = File.Create(fullPath);
         await file.Content.CopyToAsync(output, cancellationToken);
 
-        return $"/api/files/inventory-documents/{fileName}";
+        return $"{urlPrefix}{fileName}";
     }
 
     /// <summary>Saves a photo of a café asset into uploads/asset-photos.</summary>
@@ -116,7 +137,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             };
         }
 
-        var directory = Path.Combine(_uploadRootPath, "asset-photos");
+        var (directory, urlPrefix) = ResolveBucket("asset-photos");
         Directory.CreateDirectory(directory);
 
         var fileName = $"{Guid.NewGuid():N}{extension}";
@@ -125,13 +146,13 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         await using var output = File.Create(fullPath);
         await file.Content.CopyToAsync(output, cancellationToken);
 
-        return $"/api/files/asset-photos/{fileName}";
+        return $"{urlPrefix}{fileName}";
     }
 
-    /// <summary>Deletes a stored asset photo file. Ignores URLs that do not belong to the asset gallery.</summary>
+    /// <summary>Deletes a stored asset photo file. Ignores URLs that do not belong to the active tenant's asset gallery.</summary>
     public Task DeleteAssetPhotoAsync(string imageUrl, CancellationToken cancellationToken = default)
     {
-        const string prefix = "/api/files/asset-photos/";
+        var (rawDirectory, prefix) = ResolveBucket("asset-photos");
 
         if (string.IsNullOrWhiteSpace(imageUrl) ||
             !imageUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
@@ -146,7 +167,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             return Task.CompletedTask;
         }
 
-        var directory = Path.GetFullPath(Path.Combine(_uploadRootPath, "asset-photos"));
+        var directory = Path.GetFullPath(rawDirectory);
         var fullPath = Path.GetFullPath(Path.Combine(directory, fileName));
 
         if (!fullPath.StartsWith(directory, StringComparison.OrdinalIgnoreCase))

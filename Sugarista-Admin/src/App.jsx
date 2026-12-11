@@ -69,6 +69,7 @@ import { LiveVisitorsPage } from './pages/LiveVisitorsPage.jsx'
 import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
 import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
+import { SuperAdminPage } from './pages/SuperAdminPage.jsx'
 import './App.css'
 import './styles/toggleCheckbox.css'
 
@@ -246,6 +247,11 @@ function AdminRoutes() {
 }
 
 function App() {
+  const location = useLocation()
+  if (location.pathname === '/superadmin' || location.pathname.startsWith('/superadmin/')) {
+    return <SuperAdminPage />
+  }
+
   return (
     <AdminProvider>
       <AdminRoutes />

@@ -72,6 +72,53 @@ public class ApplicationDbContextSeeder
         _connectionManager.MarkSeeded();
     }
 
+    /// <summary>
+    /// Clean, production-safe bootstrap for a newly provisioned SaaS tenant database.
+    /// Runs EF Core migrations, creates neutral site settings with the café's name,
+    /// seeds the tenant's first SuperAdmin account, chart of accounts, open hours,
+    /// and system roles — with ZERO Sugarista demo/production data.
+    /// </summary>
+    public async Task SeedForNewTenantAsync(
+        string adminUsername,
+        string adminDisplayName,
+        string adminPassword,
+        string cafeDisplayName,
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.Database.MigrateAsync(cancellationToken);
+        await EnsureSchemaCompatibilityAsync(cancellationToken);
+
+        if (!await _dbContext.SiteSettings.AnyAsync(cancellationToken))
+        {
+            _dbContext.SiteSettings.Add(new SiteSettings
+            {
+                CafeName = cafeDisplayName,
+                BrowserTitle = cafeDisplayName,
+                BrandTitle = cafeDisplayName,
+            });
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await _dbContext.AdminUsers.AnyAsync(cancellationToken))
+        {
+            var adminUser = new AdminUser(
+                adminUsername.Trim(),
+                adminDisplayName.Trim(),
+                passwordHash: "placeholder",
+                role: RoleNames.SuperAdmin);
+
+            adminUser.SetSuperAdmin(true);
+            adminUser.SetPasswordHash(_adminPasswordService.HashPassword(adminUser, adminPassword));
+
+            _dbContext.AdminUsers.Add(adminUser);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await SeedAccountingAccountsAsync(cancellationToken);
+        await SeedCafeOpenHoursAsync(cancellationToken);
+        await SeedSystemRolesAsync(cancellationToken);
+    }
+
     private async Task EnsureSchemaCompatibilityAsync(CancellationToken cancellationToken)
     {
         await _dbContext.Database.ExecuteSqlRawAsync(

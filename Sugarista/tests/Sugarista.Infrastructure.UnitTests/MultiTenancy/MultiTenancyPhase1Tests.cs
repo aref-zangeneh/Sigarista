@@ -192,6 +192,30 @@ public sealed class MultiTenancyPhase1Tests
         }
     }
 
+    [Fact]
+    public void SaasFeatureCatalog_SerializesAndParsesOverridesCleanly()
+    {
+        var json = SaasFeatureCatalog.SerializeFeatures(new Dictionary<string, bool>
+        {
+            ["accounting"] = true,
+            ["hr"] = true,
+            ["menu"] = false,
+        });
+
+        var parsed = SaasFeatureCatalog.ParseFeatures(json);
+        Assert.True(parsed["accounting"]);
+        Assert.True(parsed["hr"]);
+        Assert.False(parsed["menu"]);
+        Assert.True(parsed["pos"]); // defaultInFree preserved
+    }
+
+    [Fact]
+    public void TenantProvisioningService_BuildsSafePostgresDatabaseName()
+    {
+        Assert.Equal("sugarista_tenant_cafe_x", TenantProvisioningService.BuildDatabaseName("cafe-x"));
+        Assert.Equal("sugarista_tenant_roastery99", TenantProvisioningService.BuildDatabaseName("roastery99"));
+    }
+
     private sealed class StubHostEnvironment(string rootPath) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Development;

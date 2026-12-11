@@ -142,6 +142,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext, TenantContext>();
         services.AddSingleton<TenantDataSourcePool>();
         services.AddScoped<ITenantResolver, TenantResolver>();
+        services.AddScoped<SuperAdminAuthService>();
+        services.AddScoped<TenantProvisioningService>();
         services.AddScoped<MasterDbSeeder>();
 
         services.AddDbContext<MasterDbContext>((serviceProvider, options) =>

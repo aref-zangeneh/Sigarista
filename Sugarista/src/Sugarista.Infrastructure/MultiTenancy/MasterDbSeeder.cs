@@ -22,6 +22,7 @@ public sealed class MasterDbSeeder
     private readonly MasterDbContext _masterDb;
     private readonly TenantDataSourcePool _pool;
     private readonly DbConnectionManager _dbConnectionManager;
+    private readonly SuperAdminAuthService _superAdminAuth;
     private readonly MultiTenancyOptions _options;
     private readonly IConfiguration _configuration;
     private readonly ILogger<MasterDbSeeder> _logger;
@@ -30,6 +31,7 @@ public sealed class MasterDbSeeder
         MasterDbContext masterDb,
         TenantDataSourcePool pool,
         DbConnectionManager dbConnectionManager,
+        SuperAdminAuthService superAdminAuth,
         IOptions<MultiTenancyOptions> options,
         IConfiguration configuration,
         ILogger<MasterDbSeeder> logger)
@@ -37,6 +39,7 @@ public sealed class MasterDbSeeder
         _masterDb = masterDb;
         _pool = pool;
         _dbConnectionManager = dbConnectionManager;
+        _superAdminAuth = superAdminAuth;
         _options = options.Value;
         _configuration = configuration;
         _logger = logger;
@@ -113,6 +116,28 @@ public sealed class MasterDbSeeder
             _masterDb.SubscriptionPlans.Add(freePlan);
             await _masterDb.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Seeded default free subscription plan 'free-200w' in Master DB.");
+        }
+
+        // 3. Seed bootstrap Platform SuperAdmin account if none exists
+        var hasSuperAdmin = await _masterDb.SuperAdminUsers.AnyAsync(cancellationToken);
+        if (!hasSuperAdmin)
+        {
+            var username = _configuration["SuperAdmin:Username"]
+                ?? _configuration["AdminBootstrap:Username"]
+                ?? "superadmin";
+            var displayName = _configuration["SuperAdmin:DisplayName"]
+                ?? "مدیر کل پلتفرم شوگاریستا";
+            var password = _configuration["SuperAdmin:Password"]
+                ?? _configuration["AdminBootstrap:Password"]
+                ?? "ChangeMe123!";
+
+            var bootstrap = SuperAdminUser.Create(username, displayName, "placeholder", utcNow);
+            var hash = _superAdminAuth.HashPassword(bootstrap, password);
+            var superAdmin = SuperAdminUser.Create(username, displayName, hash, utcNow);
+
+            _masterDb.SuperAdminUsers.Add(superAdmin);
+            await _masterDb.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Seeded bootstrap Platform SuperAdmin '{Username}' in Master DB.", superAdmin.Username);
         }
     }
 

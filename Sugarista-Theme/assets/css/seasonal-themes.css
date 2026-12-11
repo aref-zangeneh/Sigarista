@@ -245,6 +245,81 @@ html[data-seasonal-theme="yalda"][data-theme="dark"] .seasonal-particle {
   color: #fbbf24;
 }
 
+/* ── Yalda Pomegranate Jewel Badge (Top-Right Corner, Yalda Theme ONLY) ── */
+.yalda-pomegranate-badge {
+  display: none;
+  pointer-events: none;
+}
+
+html[data-seasonal-theme="yalda"] .product-card,
+html[data-seasonal-theme="yalda"] .featured-card {
+  position: relative;
+}
+
+html[data-seasonal-theme="yalda"] .yalda-pomegranate-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 6;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 241, 242, 0.96), rgba(255, 228, 230, 0.92));
+  border: 1.5px solid rgba(217, 119, 6, 0.65);
+  box-shadow: 0 3px 10px rgba(159, 18, 57, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  animation: yaldaPomGlow 3.6s ease-in-out infinite;
+}
+
+html[data-seasonal-theme="yalda"][data-theme="dark"] .yalda-pomegranate-badge {
+  background: radial-gradient(circle at 35% 30%, rgba(69, 14, 29, 0.96), rgba(34, 9, 17, 0.94));
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 3px 12px rgba(244, 63, 94, 0.38);
+}
+
+html[data-seasonal-theme="yalda"] .yalda-pomegranate-badge svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(88, 18, 36, 0.35));
+}
+
+html[data-seasonal-theme="yalda"] .yalda-pomegranate-badge--sm {
+  width: 26px;
+  height: 26px;
+  top: 6px;
+  right: 6px;
+}
+
+html[data-seasonal-theme="yalda"] .yalda-pomegranate-badge--sm svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Keep existing discount/barista pills cleanly beside the top-right pomegranate badge */
+html[data-seasonal-theme="yalda"] .featured-card.has-yalda-pomegranate .featured-card-discount,
+html[data-seasonal-theme="yalda"] .featured-card.has-yalda-pomegranate .featured-card-badge {
+  inset-inline-start: 38px;
+}
+
+html[data-seasonal-theme="yalda"] .product-card.has-yalda-pomegranate .product-media-discount,
+html[data-seasonal-theme="yalda"] .product-card.has-yalda-pomegranate .product-media-badge {
+  inset-inline-start: 38px;
+}
+
+@keyframes yaldaPomGlow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-seasonal-theme="yalda"] .yalda-pomegranate-badge {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    2. 🎄 CHRISTMAS (کریسمس — Pine Evergreen, Winter Crimson & Champagne Gold)
    ========================================================================== */

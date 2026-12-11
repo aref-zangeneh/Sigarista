@@ -530,10 +530,18 @@
                 <button
                   type="button"
                   class="featured-card"
+                  :class="{ 'has-yalda-pomegranate': hasYaldaPomegranateBadge(item) }"
                   @click="openProductCard(item)"
                   x-show="item.isOrderable"
                 >
                   <div class="featured-card-media">
+                    <span
+                      class="yalda-pomegranate-badge yalda-pomegranate-badge--sm"
+                      x-show="hasYaldaPomegranateBadge(item)"
+                      x-html="yaldaPomegranateBadgeSvg"
+                      title="پیشنهاد ویژه شب یلدا"
+                      aria-hidden="true"
+                    ></span>
                     <template x-if="item.imageUrl">
                       <img :src="item.imageUrl" :alt="item.name" loading="lazy" decoding="async">
                     </template>
@@ -590,9 +598,17 @@
                       :class="{
                         'product-card--in-cart': cartQtyForItem(item.id) > 0,
                         'product-card--unavailable': !item.isOrderable,
-                        'product-card--bundle': isBundleItem(item)
+                        'product-card--bundle': isBundleItem(item),
+                        'has-yalda-pomegranate': hasYaldaPomegranateBadge(item)
                       }"
                     >
+                      <span
+                        class="yalda-pomegranate-badge"
+                        x-show="hasYaldaPomegranateBadge(item)"
+                        x-html="yaldaPomegranateBadgeSvg"
+                        title="پیشنهاد ویژه شب یلدا"
+                        aria-hidden="true"
+                      ></span>
                       <div
                         class="product-card-main"
                         :class="{ 'is-clickable': item.isOrderable }"

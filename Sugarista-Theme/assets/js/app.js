@@ -304,6 +304,39 @@ document.addEventListener("alpine:init", () => {
     // --- theme (light/dark by café time, manual override persisted) ---
     themePref: null,
     seasonalThemeKey: "default",
+    yaldaPomegranateBadgeSvg: `<svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <radialGradient id="yaldaPomBody" cx="36%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#fb7185"/>
+          <stop offset="38%" stop-color="#e11d48"/>
+          <stop offset="78%" stop-color="#9f1239"/>
+          <stop offset="100%" stop-color="#581224"/>
+        </radialGradient>
+        <linearGradient id="yaldaPomCrown" x1="12" y1="3" x2="24" y2="11" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#fbbf24"/>
+          <stop offset="55%" stop-color="#be123c"/>
+          <stop offset="100%" stop-color="#881337"/>
+        </linearGradient>
+      </defs>
+      <path d="M21.5 9.2C24.2 6.5 27.6 6.2 29.3 7.8C27.5 10.1 24.4 10.9 21.5 9.2Z" fill="#16a34a" stroke="#14532d" stroke-width="0.9"/>
+      <path d="M13.5 9.5L12.2 4.6L15.6 7.1L18 3.6L20.4 7.1L23.8 4.6L22.5 9.5Z" fill="url(#yaldaPomCrown)" stroke="#fde68a" stroke-width="0.7" stroke-linejoin="round"/>
+      <path d="M18 9C11.4 9 6.6 13.8 6.6 20.3C6.6 27.2 11.7 32.4 18 32.4C24.3 32.4 29.4 27.2 29.4 20.3C29.4 13.8 24.6 9 18 9Z" fill="url(#yaldaPomBody)" stroke="#fda4af" stroke-width="0.9"/>
+      <ellipse cx="13.2" cy="15.8" rx="2.6" ry="4.4" transform="rotate(-24 13.2 15.8)" fill="#fff" fill-opacity="0.24"/>
+      <circle cx="21.5" cy="21.6" r="1.45" fill="#fecdd3" fill-opacity="0.9"/>
+      <circle cx="18.6" cy="24.2" r="1.35" fill="#fda4af" fill-opacity="0.9"/>
+      <circle cx="23.2" cy="24.6" r="1.15" fill="#fde68a" fill-opacity="0.88"/>
+      <circle cx="18" cy="32.2" r="1.1" fill="#881337"/>
+    </svg>`,
+
+    hasYaldaPomegranateBadge(item) {
+      if (this.seasonalThemeKey !== "yalda" || !item) return false;
+      return Boolean(
+        item.featured ||
+        (item.badge && String(item.badge).trim()) ||
+        this.isBundleItem(item) ||
+        this.discountPercent(item) > 0
+      );
+    },
     seasonalRibbonText: "",
     seasonalCrestLabel: "",
     seasonalPrimarySvg: "",

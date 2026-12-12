@@ -189,7 +189,7 @@ public class CreateWarehouseVoucherCommandHandler
         }
 
         var actorName = await ResolveActorNameAsync(_currentUserService.UserId, cancellationToken);
-        var voucherDate = request.VoucherDate ?? DateTimeOffset.UtcNow;
+        var voucherDate = (request.VoucherDate ?? DateTimeOffset.UtcNow).ToUniversalTime();
         var voucherNumber = await GenerateUniqueVoucherNumberAsync(voucherType, voucherDate, cancellationToken);
 
         var voucher = new WarehouseVoucher(

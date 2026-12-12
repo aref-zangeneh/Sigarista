@@ -104,7 +104,7 @@ public class WarehouseVoucher : BaseAuditableEntity
         SupplierId = supplierId;
         CounterpartyName = TrimMax(counterpartyName, MaxCounterpartyLength);
         ExternalReference = TrimMax(externalReference, MaxExternalReferenceLength);
-        VoucherDate = voucherDate ?? DateTimeOffset.UtcNow;
+        VoucherDate = (voucherDate ?? DateTimeOffset.UtcNow).ToUniversalTime();
         Note = TrimMax(note, MaxNoteLength);
         CreatedByName = TrimMax(createdByName, MaxActorNameLength);
         TotalAmount = 0m;

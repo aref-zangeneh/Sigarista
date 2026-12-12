@@ -48,12 +48,14 @@ public class GetWarehouseVouchersQueryHandler
 
         if (request.From.HasValue)
         {
-            scoped = scoped.Where(v => v.VoucherDate >= request.From.Value);
+            var fromUtc = request.From.Value.ToUniversalTime();
+            scoped = scoped.Where(v => v.VoucherDate >= fromUtc);
         }
 
         if (request.To.HasValue)
         {
-            scoped = scoped.Where(v => v.VoucherDate <= request.To.Value);
+            var toUtc = request.To.Value.ToUniversalTime();
+            scoped = scoped.Where(v => v.VoucherDate <= toUtc);
         }
 
         var summaryRows = await scoped

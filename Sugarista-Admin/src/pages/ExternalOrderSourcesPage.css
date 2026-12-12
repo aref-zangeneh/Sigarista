@@ -972,3 +972,216 @@
 .ext-empty h3 {
   color: var(--heading);
 }
+
+/* ==========================================================================
+   Multi-Device Responsive Polish (Desktop, Tablet & Mobile — Zero Overflow)
+   ========================================================================== */
+
+.ext-hub,
+.ext-hero,
+.ext-pos-grid,
+.ext-sources-grid,
+.ext-table-wrap {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.ext-hub {
+  overflow-x: clip;
+}
+
+.ext-hub *,
+.ext-hub *::before,
+.ext-hub *::after {
+  box-sizing: border-box;
+}
+
+.ext-pos-grid > *,
+.ext-sources-grid > *,
+.ext-kpi-grid > *,
+.ext-form-grid > * {
+  min-width: 0;
+}
+
+.ext-source-strip,
+.ext-cat-bar,
+.ext-table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+.ext-table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+}
+
+.ext-sources-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+}
+
+@media (max-width: 1060px) {
+  .ext-pos-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .ext-items-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    max-height: 480px;
+  }
+}
+
+@media (max-width: 768px) {
+  .ext-hub {
+    gap: 14px;
+  }
+
+  .ext-hero {
+    padding: 15px 14px 12px;
+    border-radius: 16px;
+  }
+
+  .ext-hero-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .ext-hero-title-wrap {
+    gap: 10px;
+  }
+
+  .ext-hero-emblem {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+
+  .ext-hero-title {
+    font-size: 1.1rem;
+  }
+
+  .ext-hero-sub {
+    font-size: 0.8rem;
+  }
+
+  .ext-hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+  }
+
+  .ext-hero-actions .ext-btn {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 0.82rem;
+  }
+
+  /* Sleek single-row scrollable tab strip on mobile */
+  .ext-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-top: 10px;
+    padding-bottom: 2px;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ext-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ext-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 8px 13px;
+    font-size: 0.82rem;
+  }
+
+  .ext-source-pill {
+    padding: 7px 12px;
+    font-size: 0.82rem;
+  }
+
+  .ext-bulk-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .ext-bulk-bar > * {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .ext-pos-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ext-table th,
+  .ext-table td {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .ext-sources-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .ext-source-card {
+    padding: 14px;
+    border-radius: 15px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Crisp 2x2 KPI grid on phones instead of 4 tall stacked cards */
+  .ext-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ext-kpi {
+    padding: 12px;
+    border-radius: 13px;
+  }
+
+  .ext-kpi-value {
+    font-size: 1.05rem;
+  }
+
+  .ext-items-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 430px;
+  }
+
+  .ext-item-card {
+    padding: 10px;
+    border-radius: 13px;
+  }
+
+  .ext-btn {
+    min-height: 40px;
+    font-size: 0.82rem;
+  }
+
+  .ext-input {
+    min-height: 40px;
+    font-size: 0.86rem;
+  }
+
+  .ext-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 12px;
+    font-size: 0.82rem;
+  }
+}

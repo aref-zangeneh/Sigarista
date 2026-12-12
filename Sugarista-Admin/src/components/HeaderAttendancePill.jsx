@@ -69,6 +69,9 @@ export function HeaderAttendancePill() {
 
   useEffect(() => {
     loadStatus()
+    const onUpdated = () => loadStatus()
+    window.addEventListener('sugarista:attendance-updated', onUpdated)
+    return () => window.removeEventListener('sugarista:attendance-updated', onUpdated)
   }, [loadStatus])
 
   // Keep elapsed shift timer fresh every 30s while clocked in
@@ -112,6 +115,7 @@ export function HeaderAttendancePill() {
         body: isIn ? undefined : { note: null },
       })
       setStatus(next)
+      window.dispatchEvent(new CustomEvent('sugarista:attendance-updated'))
       if (isIn) {
         showToast(`خروج ثبت شد — کارکرد امروز: ${formatMinutesFa(next.todayWorkedMinutes)}`)
       } else {

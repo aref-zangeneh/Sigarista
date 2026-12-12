@@ -3411,3 +3411,173 @@
   justify-content: flex-start;
   text-align: right;
 }
+
+/* ============================================================
+   Mobile & Tablet Ergonomic Hardening (Zero Horizontal Scroll)
+   ============================================================ */
+
+.pos-layout,
+.pos-shell,
+.pos-main,
+.pos-sidebar {
+  max-width: 100%;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.pos-layout *,
+.pos-layout *::before,
+.pos-layout *::after {
+  box-sizing: border-box;
+}
+
+@media (max-width: 980px) {
+  .pos-shell {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px));
+  }
+
+  .pos-main,
+  .pos-sidebar,
+  .pos-sidebar-top,
+  .pos-sidebar-body,
+  .pos-cart-footer {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .pos-header {
+    gap: 8px;
+    padding: 6px 0 8px;
+  }
+
+  .pos-brand {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .pos-brand h1 {
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pos-brand p {
+    display: none;
+  }
+
+  .pos-header-actions {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    max-width: 100%;
+    gap: 6px;
+  }
+
+  .pos-search-row {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .pos-categories {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pos-products {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pos-mobile-dock {
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 720px) {
+  .pos-products {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pos-main {
+    padding: 10px 10px 18px;
+  }
+
+  .pos-sidebar-top,
+  .pos-sidebar-body,
+  .pos-cart-footer {
+    padding-inline: 10px;
+  }
+
+  .pos-modal {
+    width: calc(100vw - 20px) !important;
+    max-width: 100% !important;
+    margin: 0 auto;
+    padding: 14px !important;
+  }
+
+  .pos-print-modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .pos-print-confirm-button {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .pos-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pos-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .pos-btn-sm {
+    padding: 6px 9px !important;
+    font-size: 0.76rem !important;
+  }
+
+  .pos-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+
+  .pos-actions .pos-pay-btn {
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: 0.8rem;
+  }
+
+  .pos-sub-actions {
+    flex-wrap: wrap;
+  }
+
+  .pos-packaging-fee-controls {
+    flex-wrap: wrap;
+  }
+
+  .pos-cart-line,
+  .pos-recent-card {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .pos-mobile-dock-btn {
+    padding: 6px 8px;
+    font-size: 0.78rem;
+    gap: 4px;
+  }
+}

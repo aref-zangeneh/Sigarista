@@ -208,6 +208,7 @@ public static class AdminPermissions
         public const string Create = "admin.customers.create";
         public const string Update = "admin.customers.update";
         public const string Delete = "admin.customers.delete";
+        public const string ViewPhone = "admin.customers.view-phone";
     }
 
     public static class DeliveryMethods
@@ -392,6 +393,7 @@ public static class AdminPermissions
         new(Customers.Create, "customers", "create", "باشگاه مشتریان (گروه‌ها، اشتراک و بج‌ها)", "ایجاد", "main", "اصلی"),
         new(Customers.Update, "customers", "update", "باشگاه مشتریان (گروه‌ها، اشتراک و بج‌ها)", "ویرایش / مدیریت امتیاز", "main", "اصلی"),
         new(Customers.Delete, "customers", "delete", "باشگاه مشتریان (گروه‌ها، اشتراک و بج‌ها)", "حذف", "main", "اصلی"),
+        new(Customers.ViewPhone, "customers", "view-phone", "باشگاه مشتریان (گروه‌ها، اشتراک و بج‌ها)", "مشاهده کامل شماره موبایل مشتریان", "main", "اصلی"),
         new(Wallets.View, "wallets", "view", "کیف پول مشتریان", "مشاهده موجودی‌ها و تراکنش‌ها", "main", "اصلی"),
         new(Wallets.Update, "wallets", "update", "کیف پول مشتریان", "شارژ، کسر/تعدیل، بسته‌ها و تنظیمات", "main", "اصلی"),
         new(Salon.View, "salon", "view", "وضعیت سالن", "مشاهده", "main", "اصلی"),

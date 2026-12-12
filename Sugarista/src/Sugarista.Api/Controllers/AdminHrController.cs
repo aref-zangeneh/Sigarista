@@ -449,6 +449,12 @@ public class AdminHrController : ApiControllerBase
 
     // ── Admin Manual Punch Control & Employee-User Linking ───────
 
+    private bool IsCurrentUserSuperAdmin() =>
+        string.Equals(
+            User.FindFirst(AdminPermissions.SuperAdminClaimType)?.Value,
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+
     [HttpPut("punches/{id:guid}")]
     [RequirePermission(Mutate)]
     public async Task<ActionResult<PunchDto>> AdminUpdatePunch(
@@ -456,6 +462,14 @@ public class AdminHrController : ApiControllerBase
         [FromBody] AdminUpdatePunchRequest request,
         CancellationToken cancellationToken)
     {
+        if (!IsCurrentUserSuperAdmin())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "ویرایش رکورد حضور و غیاب فقط توسط ادمین کل مجاز است."
+            });
+        }
+
         var punch = await _dbContext.PunchAttendances
             .Include(p => p.Employee)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
@@ -480,6 +494,14 @@ public class AdminHrController : ApiControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!IsCurrentUserSuperAdmin())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "حذف رکورد حضور و غیاب فقط توسط ادمین کل مجاز است."
+            });
+        }
+
         var punch = await _dbContext.PunchAttendances
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
         if (punch is null)

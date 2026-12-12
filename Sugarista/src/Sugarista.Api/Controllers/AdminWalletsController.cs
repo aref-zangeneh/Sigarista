@@ -14,6 +14,7 @@ using Sugarista.Application.Wallets.Commands.UpdateWalletSettings;
 using Sugarista.Application.Wallets.Queries.GetAdminWallets;
 using Sugarista.Application.Wallets.Queries.GetAdminWalletSummary;
 using Sugarista.Application.Wallets.Queries.GetAdminWalletTransactions;
+using Sugarista.Domain.Common;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -37,6 +38,18 @@ public class AdminWalletsController : ApiControllerBase
         return Ok(await Mediator.Send(new GetAdminWalletSummaryQuery(), cancellationToken));
     }
 
+    private bool CanViewCustomerPhone() =>
+        string.Equals(
+            User.FindFirst(AdminPermissions.SuperAdminClaimType)?.Value,
+            "true",
+            StringComparison.OrdinalIgnoreCase) ||
+        User.Claims.Any(c => c.Type == AdminPermissions.ClaimType && c.Value == AdminPermissions.Customers.ViewPhone);
+
+    private AdminCustomerWalletDto? ApplyPhoneMask(AdminCustomerWalletDto? dto) =>
+        dto is null || CanViewCustomerPhone()
+            ? dto
+            : dto with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(dto.PhoneNumber) };
+
     [HttpGet]
     [RequirePermission(AdminPermissions.Wallets.View)]
     public async Task<ActionResult<PaginatedList<AdminWalletListItemDto>>> GetWallets(
@@ -49,9 +62,19 @@ public class AdminWalletsController : ApiControllerBase
         [FromQuery] string? sortBy = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await Mediator.Send(
+        var result = await Mediator.Send(
             new GetAdminWalletsQuery(page, pageSize, search, balanceFilter, minBalance, maxBalance, sortBy),
-            cancellationToken));
+            cancellationToken);
+
+        if (!CanViewCustomerPhone())
+        {
+            var masked = result.Items
+                .Select(i => i with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(i.PhoneNumber) })
+                .ToList();
+            return Ok(new PaginatedList<AdminWalletListItemDto>(masked, result.TotalCount, result.Page, result.PageSize));
+        }
+
+        return Ok(result);
     }
 
     [HttpGet("transactions")]
@@ -70,7 +93,7 @@ public class AdminWalletsController : ApiControllerBase
         [FromQuery] string? channel = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await Mediator.Send(
+        var result = await Mediator.Send(
             new GetAdminWalletTransactionsQuery(
                 page,
                 pageSize,
@@ -83,7 +106,17 @@ public class AdminWalletsController : ApiControllerBase
                 minAmount,
                 maxAmount,
                 channel),
-            cancellationToken));
+            cancellationToken);
+
+        if (!CanViewCustomerPhone())
+        {
+            var masked = result.Items
+                .Select(t => t with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(t.PhoneNumber) })
+                .ToList();
+            return Ok(new PaginatedList<AdminGlobalWalletTransactionDto>(masked, result.TotalCount, result.Page, result.PageSize));
+        }
+
+        return Ok(result);
     }
 
     [HttpGet("{customerId:guid}")]
@@ -98,7 +131,7 @@ public class AdminWalletsController : ApiControllerBase
             return NotFound();
         }
 
-        return Ok(wallet);
+        return Ok(ApplyPhoneMask(wallet));
     }
 
     [HttpPost("{customerId:guid}/adjust")]
@@ -116,7 +149,7 @@ public class AdminWalletsController : ApiControllerBase
         try
         {
             var wallet = await Mediator.Send(command, cancellationToken);
-            return Ok(wallet);
+            return Ok(ApplyPhoneMask(wallet));
         }
         catch (KeyNotFoundException)
         {
@@ -143,7 +176,7 @@ public class AdminWalletsController : ApiControllerBase
         try
         {
             var wallet = await Mediator.Send(command, cancellationToken);
-            return Ok(wallet);
+            return Ok(ApplyPhoneMask(wallet));
         }
         catch (KeyNotFoundException exception)
         {

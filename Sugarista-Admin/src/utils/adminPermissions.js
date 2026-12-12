@@ -13,6 +13,7 @@ export const PERMISSIONS = {
     create: 'admin.customers.create',
     update: 'admin.customers.update',
     delete: 'admin.customers.delete',
+    viewPhone: 'admin.customers.view-phone',
   },
   wallets: {
     view: 'admin.wallets.view',

@@ -1512,7 +1512,7 @@ export function HrPage() {
                   <th>ساعت کارکرد</th>
                   <th>وضعیت</th>
                   <th>یادداشت</th>
-                  {canUpdate ? <th>کنترل دستی</th> : null}
+                  {session?.isSuperAdmin ? <th>کنترل دستی</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -1527,7 +1527,7 @@ export function HrPage() {
                       <td>{toPersianNumber(Math.round(punch.workedMinutes / 6) / 10)} ساعت</td>
                       <td>{punch.status === 'Open' ? 'پانچ باز' : punch.status === 'Closed' ? 'بسته' : 'ناتمام'}</td>
                       <td>{punch.note ?? '—'}</td>
-                      {canUpdate ? (
+                      {session?.isSuperAdmin ? (
                         <td className="table-actions">
                           <button
                             type="button"

@@ -168,7 +168,7 @@ export function IncidentsPage() {
   }, [loadIncidents])
 
   useEscapeKey(modalOpen && !saving, () => setModalOpen(false))
-  useEscapeKey(Boolean(resolvingTarget) && !saving, () => setResolvingTarget(null))
+  useEscapeKey(Boolean(resolveTarget) && !saving, () => setResolveTarget(null))
 
   const openCreateModal = (template = null) => {
     setForm(

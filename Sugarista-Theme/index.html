@@ -1843,7 +1843,7 @@
                           >
                             <span class="item-option-radio" aria-hidden="true"></span>
                             <span class="item-option-name">
-                              <span x-text="option.persianName"></span>
+                              <span class="item-option-title" x-text="option.persianName"></span>
                               <small
                                 class="item-option-english"
                                 x-show="option.englishName"
@@ -1851,8 +1851,11 @@
                             </span>
                             <span
                               class="item-option-price"
-                              x-show="option.priceDelta > 0"
+                              x-show="option.isAvailable !== false && option.priceDelta > 0"
                               x-text="`+ ${formatPrice(option.priceDelta)}`"></span>
+                            <span
+                              class="item-option-free"
+                              x-show="option.isAvailable !== false && !(option.priceDelta > 0)">رایگان</span>
                             <span
                               class="item-option-soldout"
                               x-show="option.isAvailable === false">ناموجود</span>
@@ -1861,7 +1864,7 @@
                         <template x-if="group.selectionMode === 'Multi'">
                           <button
                             type="button"
-                            class="item-option-chip"
+                            class="item-option-row multi"
                             :class="{
                               active: isOptionSelected(option.id),
                               unavailable: option.isAvailable === false
@@ -1869,14 +1872,24 @@
                             :disabled="option.isAvailable === false"
                             @click="toggleMultiOption(group, option)"
                           >
-                            <span x-text="option.persianName"></span>
-                            <small
+                            <span class="item-option-check" aria-hidden="true"></span>
+                            <span class="item-option-name">
+                              <span class="item-option-title" x-text="option.persianName"></span>
+                              <small
+                                class="item-option-english"
+                                x-show="option.englishName"
+                                x-text="option.englishName"></small>
+                            </span>
+                            <span
                               class="item-option-price"
-                              x-show="option.priceDelta > 0"
-                              x-text="`+ ${formatPrice(option.priceDelta)}`"></small>
-                            <small
-                              x-show="option.isAvailable === false"
-                              class="item-option-soldout">ناموجود</small>
+                              x-show="option.isAvailable !== false && option.priceDelta > 0"
+                              x-text="`+ ${formatPrice(option.priceDelta)}`"></span>
+                            <span
+                              class="item-option-free"
+                              x-show="option.isAvailable !== false && !(option.priceDelta > 0)">رایگان</span>
+                            <span
+                              class="item-option-soldout"
+                              x-show="option.isAvailable === false">ناموجود</span>
                           </button>
                         </template>
                       </div>

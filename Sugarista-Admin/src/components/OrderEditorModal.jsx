@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatMoney } from './DataTable'
 import { FulfillmentBadge } from './OrderAlertsBar'
 import { toPersianNumber, formatDateTime } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { apiRequest } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { RecipeQuickBadge, RecipeQuickModal } from './RecipeQuickModal.jsx'
@@ -80,6 +81,11 @@ export function OrderEditorModal() {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [recipePreviewLine, setRecipePreviewLine] = useState(null)
   const [changePaymentOpen, setChangePaymentOpen] = useState(false)
+  const [customerSuggestions, setCustomerSuggestions] = useState([])
+  const [customerLookupField, setCustomerLookupField] = useState(null) // 'name' | 'phone' | null
+  const [customerLookupQuery, setCustomerLookupQuery] = useState('')
+  const [customerSearching, setCustomerSearching] = useState(false)
+  const customerLookupRef = useRef(null)
 
   useEffect(() => {
     setExclusionReason(selectedOrder?.excludedFromAccountingReason ?? '')
@@ -88,7 +94,74 @@ export function OrderEditorModal() {
     setAdvancedOpen(false)
     setRecipePreviewLine(null)
     setChangePaymentOpen(false)
+    setCustomerSuggestions([])
+    setCustomerLookupField(null)
+    setCustomerLookupQuery('')
   }, [selectedOrder?.id, selectedOrder?.excludedFromAccountingReason, selectedOrder?.complimentaryReason])
+
+  // Debounced live customer lookup by name or phone from DB
+  useEffect(() => {
+    const token = admin.session?.token
+    const q = (customerLookupQuery || '').trim()
+    if (!token || !customerLookupField || q.length < 2) {
+      setCustomerSuggestions([])
+      setCustomerSearching(false)
+      return undefined
+    }
+
+    const digitsOnly = q.replace(/[^\d۰-۹٠-٩]/g, '')
+    if (customerLookupField === 'phone' && digitsOnly.length < 4) {
+      setCustomerSuggestions([])
+      setCustomerSearching(false)
+      return undefined
+    }
+
+    let cancelled = false
+    setCustomerSearching(true)
+    const timer = window.setTimeout(async () => {
+      try {
+        const mode = customerLookupField === 'phone' ? 'phone' : 'name'
+        const list = await apiRequest(
+          `/admin/pos/customers/search?q=${encodeURIComponent(q)}&mode=${mode}&limit=6`,
+          { token },
+        )
+        if (!cancelled) {
+          setCustomerSuggestions(Array.isArray(list) ? list : [])
+        }
+      } catch {
+        if (!cancelled) setCustomerSuggestions([])
+      } finally {
+        if (!cancelled) setCustomerSearching(false)
+      }
+    }, 220)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [admin.session?.token, customerLookupField, customerLookupQuery])
+
+  useEffect(() => {
+    if (!customerLookupField) return undefined
+    const handleOutside = (e) => {
+      if (customerLookupRef.current && !customerLookupRef.current.contains(e.target)) {
+        setCustomerLookupField(null)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [customerLookupField])
+
+  const selectSuggestedCustomer = (cust) => {
+    setOrderEditForm((current) => ({
+      ...current,
+      customerName: cust.persianName || current.customerName,
+      customerPhone: cust.phoneNumber || current.customerPhone,
+    }))
+    setCustomerSuggestions([])
+    setCustomerLookupField(null)
+    setCustomerLookupQuery('')
+  }
 
   useEscapeKey(Boolean(selectedOrder && orderEditForm && !recipePreviewLine && !changePaymentOpen), closeOrderEditor)
 
@@ -458,33 +531,99 @@ export function OrderEditorModal() {
             ) : null}
 
             {/* مشخصات مشتری و یادداشت‌ها */}
-            <div className="oem-fields-grid">
-              <label className="oem-field">
-                <span>نام مشتری</span>
+            <div className="oem-fields-grid" ref={customerLookupRef}>
+              <label className="oem-field oem-field--lookup">
+                <span>نام مشتری (جستجو از دیتابیس)</span>
                 <input
                   value={orderEditForm.customerName}
-                  onChange={(event) =>
-                    setOrderEditForm((current) => ({ ...current, customerName: event.target.value }))
-                  }
+                  placeholder="نام مشتری را تایپ کنید..."
+                  autoComplete="off"
+                  onFocus={() => {
+                    if ((orderEditForm.customerName || '').trim().length >= 2) {
+                      setCustomerLookupField('name')
+                      setCustomerLookupQuery(orderEditForm.customerName)
+                    }
+                  }}
+                  onChange={(event) => {
+                    const val = event.target.value
+                    setOrderEditForm((current) => ({ ...current, customerName: val }))
+                    setCustomerLookupField('name')
+                    setCustomerLookupQuery(val)
+                  }}
                   disabled={isCancelled}
                 />
+                {!isCancelled && customerLookupField === 'name' && (customerSearching || customerSuggestions.length > 0) && (
+                  <div className="oem-lookup-menu">
+                    {customerSearching && customerSuggestions.length === 0 ? (
+                      <div className="oem-lookup-hint">در حال جستجو...</div>
+                    ) : (
+                      customerSuggestions.map((c) => (
+                        <button
+                          key={c.id || c.phoneNumber}
+                          type="button"
+                          className="oem-lookup-item"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            selectSuggestedCustomer(c)
+                          }}
+                        >
+                          <strong>{c.persianName || 'بدون نام'}</strong>
+                          <span dir="ltr">{c.phoneNumber}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </label>
 
-              <label className="oem-field">
-                <span>شماره تماس</span>
+              <label className="oem-field oem-field--lookup">
+                <span>شماره تماس (جستجو با شماره)</span>
                 <input
                   dir="ltr"
                   className="ltr-input"
+                  autoComplete="off"
                   value={orderEditForm.customerPhone === 'POS' ? '' : orderEditForm.customerPhone}
-                  placeholder="بدون شماره"
-                  onChange={(event) =>
+                  placeholder="۰۹۱۲... (جستجو از دیتابیس)"
+                  onFocus={() => {
+                    const cur = orderEditForm.customerPhone === 'POS' ? '' : (orderEditForm.customerPhone || '')
+                    if (cur.trim().length >= 4) {
+                      setCustomerLookupField('phone')
+                      setCustomerLookupQuery(cur)
+                    }
+                  }}
+                  onChange={(event) => {
+                    const val = event.target.value
                     setOrderEditForm((current) => ({
                       ...current,
-                      customerPhone: event.target.value || 'POS',
+                      customerPhone: val || 'POS',
                     }))
-                  }
+                    setCustomerLookupField('phone')
+                    setCustomerLookupQuery(val)
+                  }}
                   disabled={isCancelled}
                 />
+                {!isCancelled && customerLookupField === 'phone' && (customerSearching || customerSuggestions.length > 0) && (
+                  <div className="oem-lookup-menu">
+                    {customerSearching && customerSuggestions.length === 0 ? (
+                      <div className="oem-lookup-hint">در حال جستجو...</div>
+                    ) : (
+                      customerSuggestions.map((c) => (
+                        <button
+                          key={c.id || c.phoneNumber}
+                          type="button"
+                          className="oem-lookup-item"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            selectSuggestedCustomer(c)
+                          }}
+                        >
+                          <strong>{c.persianName || 'بدون نام'}</strong>
+                          <span dir="ltr">{c.phoneNumber}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </label>
 
               <label className="oem-field oem-field--full">

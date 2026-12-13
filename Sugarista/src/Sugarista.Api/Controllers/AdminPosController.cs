@@ -102,6 +102,8 @@ public class AdminPosController : ApiControllerBase
     [HttpGet("customers/search")]
     [RequireAnyPermission(
         AdminPermissions.Pos.View,
+        AdminPermissions.Orders.View,
+        AdminPermissions.Orders.Update,
         AdminPermissions.CustomerDemands.View,
         AdminPermissions.CustomerDemands.Create,
         AdminPermissions.Customers.View)]

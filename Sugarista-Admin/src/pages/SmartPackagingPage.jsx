@@ -641,163 +641,214 @@ export function SmartPackagingPage() {
 
       {/* ════════════════ TAB 2: PRODUCT-LEVEL PACKAGING ════════════════ */}
       {activeTab === 'products' && (
-        <section className="sp-card">
+        <section className="sp-card sp-prod-section">
           <div className="sp-card-head">
-            <h3>بسته‌بندی اختصاصی محصولات (ضریب مصرف به ازای هر عدد)</h3>
+            <div>
+              <h3>بسته‌بندی محصولات</h3>
+              <p className="sp-sub">روی هر محصول بزنید تا همان‌جا زیر خودش ویرایش شود</p>
+            </div>
             <input
-              className="sp-input"
-              style={{ maxWidth: 260 }}
+              className="sp-input sp-prod-search"
               placeholder="جستجوی محصول یا دسته..."
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
             />
           </div>
 
-          {editingProduct && (
-            <form className="sp-form-grid" style={{ gridTemplateColumns: '1fr' }} onSubmit={handleSaveProductAssignments}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>ویرایش بسته‌بندی اختصاصی «{editingProduct.persianName}»</strong>
-                <button type="button" className="sp-btn sp-btn-sm" onClick={() => setEditingProduct(null)}>بستن</button>
-              </div>
-              {productDraftLines.map((line, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns:
-                      (editingProduct.availableVariants?.length ?? 0) > 0
-                        ? 'minmax(150px, 1.4fr) minmax(150px, 1.2fr) 72px 100px auto auto auto'
-                        : 'minmax(160px, 1.6fr) 85px 115px auto auto auto',
-                    gap: 8,
-                    alignItems: 'center',
-                  }}
-                >
-                  <select
-                    className="sp-input"
-                    value={line.ingredientId}
-                    onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, ingredientId: e.target.value } : r)))}
-                  >
-                    <option value="">-- انتخاب بسته‌بندی --</option>
-                    {activeCatalog.map((c) => (
-                      <option key={c.ingredientId} value={c.ingredientId}>
-                        {c.name} ({c.isChargeable ? formatToman(c.customerPrice) : 'رایگان'})
-                      </option>
-                    ))}
-                  </select>
-                  {(editingProduct.availableVariants?.length ?? 0) > 0 && (
-                    <select
-                      className="sp-input"
-                      title="اعمال روی سایز یا آپشن خاص (مثلاً ۱۸۰ در برابر ۲۲۰ میلی‌لیتر)"
-                      value={line.variantTarget ?? ''}
-                      onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, variantTarget: e.target.value } : r)))}
-                    >
-                      <option value="">همه سایزها / حالت‌ها</option>
-                      {editingProduct.availableVariants.map((v) => {
-                        const val = encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId)
-                        return (
-                          <option key={val} value={val}>
-                            {v.label}
-                          </option>
-                        )
-                      })}
-                    </select>
-                  )}
-                  <input
-                    className="sp-input"
-                    inputMode="decimal"
-                    placeholder="ضریب"
-                    title="تعداد مصرف به ازای هر ۱ عدد محصول"
-                    value={line.quantity}
-                    onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r)))}
-                  />
-                  <input
-                    className="sp-input"
-                    inputMode="numeric"
-                    placeholder="قیمت دلخواه"
-                    title="خالی = قیمت کاتالوگ"
-                    value={line.customerPriceOverride}
-                    onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, customerPriceOverride: e.target.value } : r)))}
-                  />
-                  <label className="sp-toggle-label" style={{ fontSize: '0.73rem' }}>
-                    <input
-                      type="checkbox"
-                      checked={line.isChargeable}
-                      onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, isChargeable: e.target.checked } : r)))}
-                    />
-                    <span>پولی</span>
-                  </label>
-                  <label className="sp-toggle-label" style={{ fontSize: '0.73rem' }}>
-                    <input
-                      type="checkbox"
-                      checked={line.applyOnTakeAwayOnly}
-                      onChange={(e) => setProductDraftLines((prev) => prev.map((r, i) => (i === idx ? { ...r, applyOnTakeAwayOnly: e.target.checked } : r)))}
-                    />
-                    <span>فقط بیرون‌بر</span>
-                  </label>
-                  <button type="button" className="sp-btn sp-btn-sm sp-btn-danger" onClick={() => setProductDraftLines((prev) => prev.filter((_, i) => i !== idx))}>
-                    حذف
-                  </button>
-                </div>
-              ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <button
-                  type="button"
-                  className="sp-btn sp-btn-sm"
-                  onClick={() =>
-                    setProductDraftLines((prev) => [
-                      ...prev,
-                      { ingredientId: activeCatalog[0]?.ingredientId ?? '', variantTarget: '', quantity: '1', customerPriceOverride: '', isChargeable: true, isDefault: true, isActive: true, applyOnTakeAwayOnly: true, note: '' },
-                    ])
-                  }
-                >
-                  + افزودن قلم بسته‌بندی
-                </button>
-                <button type="submit" className="sp-btn sp-btn-primary" disabled={savingProduct}>
-                  {savingProduct ? 'در حال ذخیره...' : 'ذخیره بسته‌بندی محصول'}
-                </button>
-              </div>
-            </form>
-          )}
+          {filteredProducts.length === 0 ? (
+            <div className="sp-empty">محصولی با این جستجو یافت نشد.</div>
+          ) : (
+            <div className="sp-prod-list">
+              {filteredProducts.map((p) => {
+                const isOpen = editingProduct?.menuItemId === p.menuItemId
+                const hasVariants = (p.availableVariants?.length ?? 0) > 0
+                return (
+                  <div key={p.menuItemId} className={`sp-prod-row${isOpen ? ' is-open' : ''}`}>
+                    <div className="sp-prod-summary">
+                      <div className="sp-prod-info">
+                        <div className="sp-prod-title-line">
+                          <strong className="sp-prod-name">{p.persianName}</strong>
+                          <span className="sp-prod-cat">{p.categoryName}</span>
+                        </div>
+                        <div className="sp-prod-chips">
+                          {p.lines.length === 0 ? (
+                            <span className="sp-prod-empty-hint">بدون بسته‌بندی</span>
+                          ) : (
+                            p.lines.map((l) => (
+                              <span key={l.id} className="sp-pill is-ok sp-prod-chip">
+                                {l.packagingName}
+                                {l.variantLabel ? ` · ${l.variantLabel}` : ''} × {toPersianNumber(l.quantity)}
+                                {' · '}
+                                {l.isChargeable ? formatToman(l.effectiveCustomerPrice) : 'رایگان'}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`sp-btn sp-btn-sm${isOpen ? ' sp-btn-active' : ''}`}
+                        onClick={() => (isOpen ? setEditingProduct(null) : openProductEditor(p))}
+                      >
+                        {isOpen ? 'بستن' : p.lines.length > 0 ? 'ویرایش' : '+ افزودن'}
+                      </button>
+                    </div>
 
-          <div className="sp-table-wrap">
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th>محصول</th>
-                  <th>دسته</th>
-                  <th>اقلام بسته‌بندی اختصاصی</th>
-                  <th>عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProducts.map((p) => (
-                  <tr key={p.menuItemId}>
-                    <td><strong>{p.persianName}</strong></td>
-                    <td><span className="sp-pill">{p.categoryName}</span></td>
-                    <td style={{ whiteSpace: 'normal' }}>
-                      {p.lines.length === 0 ? (
-                        <span style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>تعریف نشده</span>
-                      ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                          {p.lines.map((l) => (
-                            <span key={l.id} className="sp-pill is-ok">
-                              {l.packagingName}
-                              {l.variantLabel ? ` [${l.variantLabel}]` : ''} × {toPersianNumber(l.quantity)} ({l.isChargeable ? formatToman(l.effectiveCustomerPrice) : 'رایگان'})
-                            </span>
+                    {isOpen && (
+                      <form className="sp-prod-inline-editor" onSubmit={handleSaveProductAssignments}>
+                        <div className="sp-prod-inline-lines">
+                          {productDraftLines.map((line, idx) => (
+                            <div
+                              key={idx}
+                              className={`sp-prod-draft-row${hasVariants ? ' has-variants' : ''}`}
+                            >
+                              <select
+                                className="sp-input"
+                                value={line.ingredientId}
+                                onChange={(e) =>
+                                  setProductDraftLines((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, ingredientId: e.target.value } : r)),
+                                  )
+                                }
+                              >
+                                <option value="">-- انتخاب بسته‌بندی --</option>
+                                {activeCatalog.map((c) => (
+                                  <option key={c.ingredientId} value={c.ingredientId}>
+                                    {c.name} ({c.isChargeable ? formatToman(c.customerPrice) : 'رایگان'})
+                                  </option>
+                                ))}
+                              </select>
+
+                              {hasVariants && (
+                                <select
+                                  className="sp-input"
+                                  title="اعمال روی سایز یا آپشن خاص"
+                                  value={line.variantTarget ?? ''}
+                                  onChange={(e) =>
+                                    setProductDraftLines((prev) =>
+                                      prev.map((r, i) => (i === idx ? { ...r, variantTarget: e.target.value } : r)),
+                                    )
+                                  }
+                                >
+                                  <option value="">همه سایزها</option>
+                                  {p.availableVariants.map((v) => {
+                                    const val = encodeVariantTarget(v.variantSizeKey, v.menuItemOptionId)
+                                    return (
+                                      <option key={val} value={val}>
+                                        {v.label}
+                                      </option>
+                                    )
+                                  })}
+                                </select>
+                              )}
+
+                              <input
+                                className="sp-input"
+                                inputMode="decimal"
+                                placeholder="ضریب"
+                                title="تعداد مصرف به ازای هر ۱ عدد محصول"
+                                value={line.quantity}
+                                onChange={(e) =>
+                                  setProductDraftLines((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r)),
+                                  )
+                                }
+                              />
+
+                              <input
+                                className="sp-input"
+                                inputMode="numeric"
+                                placeholder="قیمت دلخواه"
+                                title="خالی = قیمت کاتالوگ"
+                                value={line.customerPriceOverride}
+                                onChange={(e) =>
+                                  setProductDraftLines((prev) =>
+                                    prev.map((r, i) => (i === idx ? { ...r, customerPriceOverride: e.target.value } : r)),
+                                  )
+                                }
+                              />
+
+                              <div className="sp-prod-draft-flags">
+                                <label className="sp-toggle-label">
+                                  <input
+                                    type="checkbox"
+                                    checked={line.isChargeable}
+                                    onChange={(e) =>
+                                      setProductDraftLines((prev) =>
+                                        prev.map((r, i) => (i === idx ? { ...r, isChargeable: e.target.checked } : r)),
+                                      )
+                                    }
+                                  />
+                                  <span>پولی</span>
+                                </label>
+                                <label className="sp-toggle-label">
+                                  <input
+                                    type="checkbox"
+                                    checked={line.applyOnTakeAwayOnly}
+                                    onChange={(e) =>
+                                      setProductDraftLines((prev) =>
+                                        prev.map((r, i) => (i === idx ? { ...r, applyOnTakeAwayOnly: e.target.checked } : r)),
+                                      )
+                                    }
+                                  />
+                                  <span>بیرون‌بر</span>
+                                </label>
+                                <button
+                                  type="button"
+                                  className="sp-btn sp-btn-sm sp-btn-danger"
+                                  title="حذف این ردیف"
+                                  onClick={() => setProductDraftLines((prev) => prev.filter((_, i) => i !== idx))}
+                                >
+                                  حذف
+                                </button>
+                              </div>
+                            </div>
                           ))}
                         </div>
-                      )}
-                    </td>
-                    <td>
-                      <button type="button" className="sp-btn sp-btn-sm" onClick={() => openProductEditor(p)}>
-                        {p.lines.length > 0 ? 'ویرایش' : '+ تعریف'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+
+                        <div className="sp-prod-inline-actions">
+                          <button
+                            type="button"
+                            className="sp-btn sp-btn-sm"
+                            onClick={() =>
+                              setProductDraftLines((prev) => [
+                                ...prev,
+                                {
+                                  ingredientId: activeCatalog[0]?.ingredientId ?? '',
+                                  variantTarget: '',
+                                  quantity: '1',
+                                  customerPriceOverride: '',
+                                  isChargeable: true,
+                                  isDefault: true,
+                                  isActive: true,
+                                  applyOnTakeAwayOnly: true,
+                                  note: '',
+                                },
+                              ])
+                            }
+                          >
+                            + افزودن قلم
+                          </button>
+                          <div className="sp-prod-inline-save-group">
+                            <button
+                              type="button"
+                              className="sp-btn sp-btn-sm"
+                              onClick={() => setEditingProduct(null)}
+                            >
+                              انصراف
+                            </button>
+                            <button type="submit" className="sp-btn sp-btn-primary sp-btn-sm" disabled={savingProduct}>
+                              {savingProduct ? 'در حال ذخیره...' : 'ذخیره'}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </section>
       )}
 

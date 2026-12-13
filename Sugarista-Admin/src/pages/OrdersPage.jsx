@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatPhoneNumber } from '../utils/adminFormatters'
 import { useAdmin } from '../context/AdminContext'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
+import { OrderVolumeChart } from '../components/OrderVolumeChart.jsx'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions.js'
@@ -689,6 +690,8 @@ export function OrdersPage() {
             </div>
           </div>
         ) : null}
+
+        <OrderVolumeChart token={session.token} reloadToken={tableReloadToken} />
 
         <PaginatedAdminTable
           apiPath={ordersApiPath}

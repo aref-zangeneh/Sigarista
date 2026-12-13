@@ -11,6 +11,7 @@ using Sugarista.Application.Orders.Commands.UpdateAdminOrder;
 using Sugarista.Application.Orders.Commands.UpdateOrderFulfillment;
 using Sugarista.Application.Orders.Queries.GetAdminOrderAlerts;
 using Sugarista.Application.Orders.Queries.GetAdminOrderById;
+using Sugarista.Application.Orders.Queries.GetAdminOrderVolumeTrends;
 using Sugarista.Application.Orders.Queries.GetAdminOrders;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
@@ -28,6 +29,15 @@ public class AdminOrdersController : ApiControllerBase
         CancellationToken cancellationToken = default)
     {
         return Ok(await Mediator.Send(new GetAdminOrderAlertsQuery(since), cancellationToken));
+    }
+
+    [HttpGet("volume-trends")]
+    [RequirePermission(AdminPermissions.Orders.View)]
+    public async Task<ActionResult<AdminOrderVolumeTrendsDto>> GetVolumeTrends(
+        [FromQuery] string granularity = "day",
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await Mediator.Send(new GetAdminOrderVolumeTrendsQuery(granularity), cancellationToken));
     }
 
     [HttpGet]

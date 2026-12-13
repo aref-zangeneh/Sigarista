@@ -260,7 +260,15 @@ a {
 }
 
 .menu-sticky-nav {
-  padding: 0.7rem 0 0.75rem;
+  padding: 0.65rem 0 0.5rem;
+}
+
+.menu-search-shell {
+  padding: 0.7rem 0 0.25rem;
+}
+
+.menu-search-shell .menu-search-row {
+  margin-top: 0;
 }
 
 .category-tabs {

@@ -221,25 +221,6 @@
       </div>
     </div>
 
-    <!-- بنر ایونت و مناسبت: تصویر + تیتر اختیاری + لینک اختیاری و بازهٔ نمایش
-         اختیاری — کنترل کامل از پنل ادمین. غیرفعال = کلاً از صفحه حذف می‌شود. -->
-    <a
-      class="event-banner"
-      x-show="eventBannerVisible"
-      x-cloak
-      :href="eventBannerLink || false"
-      :target="eventBannerLink ? '_blank' : false"
-      :rel="eventBannerLink ? 'noopener' : false"
-      aria-label="بنر ایونت و مناسبت"
-    >
-      <span
-        class="event-banner-image"
-        :style="eventBannerImage ? `background-image:url('${eventBannerImage}')` : ''"
-        aria-hidden="true"
-      ></span>
-      <span class="event-banner-title" x-show="eventBannerTitle" x-text="eventBannerTitle"></span>
-    </a>
-
     <main>
       <section
         class="flash-sale-banner"
@@ -308,8 +289,32 @@
                   </button>
                 </template>
               </div>
+            </div>
+          </div>
+        </div>
 
-              <div class="menu-search-row">
+        <!-- بنر ایونت و مناسبت: بین منوبار دسته‌بندی‌ها و نوار جستجو قرار می‌گیرد.
+             غیرفعال = کاملاً مخفی (بدون ایجاد فاصله اضافه یا بهم‌ریختگی). -->
+        <a
+          class="event-banner"
+          x-show="eventBannerVisible"
+          x-cloak
+          :href="eventBannerLink || false"
+          :target="eventBannerLink ? '_blank' : false"
+          :rel="eventBannerLink ? 'noopener' : false"
+          aria-label="بنر ایونت و مناسبت"
+        >
+          <span
+            class="event-banner-image"
+            :style="eventBannerImage ? `background-image:url('${eventBannerImage}')` : ''"
+            aria-hidden="true"
+          ></span>
+          <span class="event-banner-title" x-show="eventBannerTitle" x-text="eventBannerTitle"></span>
+        </a>
+
+        <div class="menu-search-shell">
+          <div class="container">
+            <div class="menu-search-row">
                 <div class="search-box" :class="{ 'has-query': (search || '').length > 0 }">
                   <i class="bi bi-search"></i>
                   <input
@@ -366,7 +371,6 @@
                 >
                   پاک کردن فیلتر
                 </button>
-              </div>
             </div>
           </div>
         </div>

@@ -46,6 +46,140 @@ function formatToman(value) {
   return `${toPersianNumber(rounded)} تومان`
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = false } = {}) {
+  const isThermal = mode === 'thermal'
+  const linesHtml = (invoice.lines || [])
+    .map(
+      (l, idx) => `
+      <tr>
+        <td style="text-align:center;">${toPersianNumber(idx + 1)}</td>
+        <td>${escapeHtml(l.itemName)}</td>
+        <td style="text-align:center;">${toPersianNumber(l.quantity)}</td>
+        <td style="text-align:left;white-space:nowrap;">${formatToman(l.unitPrice)}</td>
+        <td style="text-align:left;white-space:nowrap;font-weight:700;">${formatToman(l.lineTotal ?? l.unitPrice * l.quantity)}</td>
+      </tr>`,
+    )
+    .join('')
+
+  const thermalLinesHtml = (invoice.lines || [])
+    .map(
+      (l) => `
+      <div class="t-row">
+        <div class="t-name">${escapeHtml(l.itemName)} × ${toPersianNumber(l.quantity)}</div>
+        <div class="t-price">${formatToman(l.lineTotal ?? l.unitPrice * l.quantity)}</div>
+      </div>`,
+    )
+    .join('')
+
+  const internalBlock = includeInternal
+    ? `
+      <div class="internal-box">
+        <div class="internal-title">اطلاعات داخلی مدیریت (غیرقابل ارائه به مشتری)</div>
+        <div class="sum-row"><span>کمیسیون و کارمزدها:</span><strong>− ${formatToman(invoice.feesTotal || 0)}</strong></div>
+        <div class="sum-row"><span>دریافتی خالص از ${escapeHtml(invoice.sourceName)}:</span><strong>${formatToman(invoice.netReceivable || 0)}</strong></div>
+        <div class="sum-row"><span>بهای تمام‌شده (COGS):</span><strong>− ${formatToman(invoice.totalCogs || 0)}</strong></div>
+        <div class="sum-row"><span>سود خالص واقعی:</span><strong>${formatToman(invoice.netProfit || 0)}</strong></div>
+      </div>`
+    : ''
+
+  const html = `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>فاکتور فروش — ${escapeHtml(invoice.sourceName)}</title>
+  <style>
+    @page { size: ${isThermal ? '80mm auto' : 'A5 portrait'}; margin: ${isThermal ? '4mm' : '10mm'}; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: ${isThermal ? '6px' : '16px'};
+      font-family: Vazirmatn, Tahoma, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      font-size: ${isThermal ? '11px' : '12.5px'};
+      line-height: 1.6;
+    }
+    .sheet { max-width: ${isThermal ? '72mm' : '100%'}; margin: 0 auto; }
+    .head { text-align: center; border-bottom: 1.5px dashed #9ca3af; padding-bottom: 10px; margin-bottom: 10px; }
+    .head h1 { margin: 0; font-size: ${isThermal ? '15px' : '18px'}; font-weight: 800; }
+    .head .badge { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; border: 1px solid #111827; font-size: 11px; font-weight: 700; }
+    .meta { display: grid; grid-template-columns: ${isThermal ? '1fr' : '1fr 1fr'}; gap: 4px 12px; margin-bottom: 10px; font-size: 11.5px; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 6px 5px; text-align: right; }
+    th { background: #f3f4f6; font-weight: 800; font-size: 11.5px; }
+    .t-list { border-top: 1px dashed #9ca3af; border-bottom: 1px dashed #9ca3af; padding: 6px 0; margin: 8px 0; }
+    .t-row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; }
+    .t-name { font-weight: 700; }
+    .t-price { white-space: nowrap; font-weight: 700; }
+    .summary { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .sum-row { display: flex; justify-content: space-between; gap: 8px; }
+    .sum-total { border-top: 1.5px solid #111827; padding-top: 6px; margin-top: 4px; font-size: ${isThermal ? '13px' : '14.5px'}; font-weight: 900; }
+    .note { margin-top: 10px; padding: 6px 8px; border: 1px dashed #9ca3af; border-radius: 6px; font-size: 11px; }
+    .internal-box { margin-top: 12px; padding: 8px; border: 1.5px dashed #6b7280; border-radius: 8px; background: #f9fafb; font-size: 11px; }
+    .internal-title { font-weight: 800; margin-bottom: 4px; border-bottom: 1px solid #d1d5db; padding-bottom: 3px; }
+    .foot { text-align: center; margin-top: 14px; font-size: 10.5px; color: #4b5563; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="head">
+      <h1>فاکتور فروش — شوگاریستا</h1>
+      <div class="badge">کانال فروش: ${escapeHtml(invoice.sourceName)}</div>
+    </div>
+    <div class="meta">
+      <div><strong>تاریخ:</strong> ${escapeHtml(invoice.orderedAtLabel)}</div>
+      <div><strong>کد سفارش:</strong> <span dir="ltr">${escapeHtml(invoice.referenceCode || '—')}</span></div>
+      <div><strong>مشتری:</strong> ${escapeHtml(invoice.customerName || 'مهمان')}</div>
+      ${invoice.customerPhone ? `<div><strong>تلفن:</strong> <span dir="ltr">${escapeHtml(invoice.customerPhone)}</span></div>` : ''}
+    </div>
+    ${
+      isThermal
+        ? `<div class="t-list">${thermalLinesHtml}</div>`
+        : `<table>
+            <thead>
+              <tr>
+                <th style="width:28px;text-align:center;">#</th>
+                <th>شرح کالا</th>
+                <th style="width:48px;text-align:center;">تعداد</th>
+                <th style="text-align:left;">فی واحد</th>
+                <th style="text-align:left;">مبلغ کل</th>
+              </tr>
+            </thead>
+            <tbody>${linesHtml}</tbody>
+          </table>`
+    }
+    <div class="summary">
+      <div class="sum-row"><span>جمع اقلام:</span><span>${formatToman(invoice.subtotal)}</span></div>
+      ${invoice.packagingFee > 0 ? `<div class="sum-row"><span>هزینه بسته‌بندی:</span><span>+ ${formatToman(invoice.packagingFee)}</span></div>` : ''}
+      ${invoice.discountAmount > 0 ? `<div class="sum-row"><span>تخفیف:</span><span>− ${formatToman(invoice.discountAmount)}</span></div>` : ''}
+      <div class="sum-row sum-total"><span>جمع کل فاکتور:</span><span>${formatToman(invoice.grossAmount)}</span></div>
+    </div>
+    ${invoice.note ? `<div class="note"><strong>یادداشت:</strong> ${escapeHtml(invoice.note)}</div>` : ''}
+    ${internalBlock}
+    <div class="foot">از انتخاب شما سپاسگزاریم</div>
+  </div>
+  <script>window.onload = function () { window.print(); };</script>
+</body>
+</html>`
+
+  const win = window.open('', '_blank', 'width=640,height=820')
+  if (!win) {
+    window.alert('پنجره چاپ توسط مرورگر مسدود شد. لطفاً Pop-up را برای این سایت مجاز کنید.')
+    return
+  }
+  win.document.open()
+  win.document.write(html)
+  win.document.close()
+}
+
 function toIsoDate(date) {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -120,6 +254,11 @@ export function ExternalOrderSourcesPage() {
   const [sourceForm, setSourceForm] = useState(EMPTY_SOURCE_FORM)
   const [editorOpen, setEditorOpen] = useState(false)
   const [savingSource, setSavingSource] = useState(false)
+
+  // Dedicated Sales Invoice Modal state
+  const [invoiceModal, setInvoiceModal] = useState(null)
+  const [invoiceIncludeInternal, setInvoiceIncludeInternal] = useState(false)
+  const [lastSubmittedInvoice, setLastSubmittedInvoice] = useState(null)
 
   const activeSource = useMemo(
     () => sources.find((s) => s.id === selectedSourceId) ?? sources[0] ?? null,
@@ -362,12 +501,70 @@ export function ExternalOrderSourcesPage() {
     }
   }, [cart, posPackagingFee, posFixedFee, posDiscount, activeSource])
 
-  async function handleSubmitPosOrder() {
+  function buildInvoiceFromCart(createdOrder = null) {
+    const subtotal = posTotals.subtotal
+    const packagingFee = Math.max(0, parseNum(posPackagingFee, 0))
+    const discountAmount = Math.max(0, parseNum(posDiscount, 0))
+    const grossAmount = posTotals.gross
+    return {
+      sourceName: activeSource?.name || 'منبع فروش',
+      referenceCode: createdOrder?.externalReferenceCode || posRefCode.trim() || '—',
+      orderedAtLabel: formatDateTime(createdOrder?.orderedAt || new Date().toISOString()),
+      customerName: posCustomerName.trim() || 'مهمان',
+      customerPhone: posCustomerPhone.trim() ? formatPhoneNumber(posCustomerPhone.trim()) : '',
+      subtotal,
+      packagingFee,
+      discountAmount,
+      grossAmount,
+      feesTotal: posTotals.commission + posTotals.fixedFee + posTotals.tax,
+      netReceivable: posTotals.netReceivable,
+      totalCogs: posTotals.totalCogs,
+      netProfit: posTotals.netProfit,
+      note: posNote.trim() || '',
+      lines: cart.map((c) => ({
+        itemName: c.displayName,
+        quantity: c.quantity,
+        unitPrice: c.unitPrice,
+        lineTotal: c.unitPrice * c.quantity,
+      })),
+    }
+  }
+
+  function buildInvoiceFromOrder(ord) {
+    const lines = Array.isArray(ord.lines) ? ord.lines : []
+    const subtotal = lines.reduce((sum, l) => sum + Number(l.lineTotal || 0), 0)
+    const feesTotal = Number(ord.commissionAmount || 0) + Number(ord.fixedFeeAmount || 0) + Number(ord.taxAmount || 0)
+    return {
+      sourceName: activeSource?.name || 'منبع فروش',
+      referenceCode: ord.externalReferenceCode || '—',
+      orderedAtLabel: formatDateTime(ord.orderedAt),
+      customerName: ord.customerName || 'مهمان',
+      customerPhone: ord.customerPhone ? formatPhoneNumber(ord.customerPhone) : '',
+      subtotal,
+      packagingFee: Number(ord.packagingFee || 0),
+      discountAmount: Number(ord.discountAmount || 0),
+      grossAmount: Number(ord.grossAmount || subtotal),
+      feesTotal,
+      netReceivable: Number(ord.netReceivableAmount || 0),
+      totalCogs: Number(ord.totalCogs || 0),
+      netProfit: Number(ord.netProfitAmount || 0),
+      note: ord.note || '',
+      lines: lines.map((l) => ({
+        itemName: l.itemName,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice ?? (l.quantity ? Number(l.lineTotal || 0) / l.quantity : 0),
+        lineTotal: Number(l.lineTotal || 0),
+      })),
+    }
+  }
+
+  async function handleSubmitPosOrder({ openInvoice = false } = {}) {
     if (!activeSource || cart.length === 0 || submittingOrder) return
     setSubmittingOrder(true)
     setBanner(null)
+    const invoiceSnapshot = buildInvoiceFromCart()
     try {
-      await apiRequest(`/admin/external-sources/${activeSource.id}/orders`, {
+      const created = await apiRequest(`/admin/external-sources/${activeSource.id}/orders`, {
         method: 'POST',
         token,
         body: {
@@ -386,6 +583,16 @@ export function ExternalOrderSourcesPage() {
           })),
         },
       })
+      const finalInvoice = {
+        ...invoiceSnapshot,
+        referenceCode: created?.externalReferenceCode || invoiceSnapshot.referenceCode,
+        orderedAtLabel: formatDateTime(created?.orderedAt || new Date().toISOString()),
+      }
+      setLastSubmittedInvoice(finalInvoice)
+      if (openInvoice) {
+        setInvoiceIncludeInternal(false)
+        setInvoiceModal(finalInvoice)
+      }
       setCart([])
       setPosRefCode('')
       setPosCustomerName('')
@@ -1042,15 +1249,39 @@ export function ExternalOrderSourcesPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="ext-btn ext-btn-brand"
-                style={{ width: '100%', padding: '12px 16px', fontSize: '0.94rem' }}
-                disabled={cart.length === 0 || submittingOrder}
-                onClick={handleSubmitPosOrder}
-              >
-                {submittingOrder ? 'در حال ثبت...' : `ثبت سفارش در ${activeSource.name}`}
-              </button>
+              <div className="ext-pos-submit-row">
+                <button
+                  type="button"
+                  className="ext-btn ext-btn-brand"
+                  style={{ flex: '1 1 180px', padding: '12px 14px', fontSize: '0.9rem' }}
+                  disabled={cart.length === 0 || submittingOrder}
+                  onClick={() => handleSubmitPosOrder({ openInvoice: true })}
+                >
+                  {submittingOrder ? 'در حال ثبت...' : 'ثبت + صدور فاکتور فروش'}
+                </button>
+                <button
+                  type="button"
+                  className="ext-btn"
+                  style={{ padding: '12px 14px', fontSize: '0.86rem' }}
+                  disabled={cart.length === 0 || submittingOrder}
+                  onClick={() => handleSubmitPosOrder({ openInvoice: false })}
+                >
+                  ثبت بدون چاپ
+                </button>
+              </div>
+              {lastSubmittedInvoice && (
+                <button
+                  type="button"
+                  className="ext-btn ext-btn-sm"
+                  style={{ width: '100%', marginTop: 8 }}
+                  onClick={() => {
+                    setInvoiceIncludeInternal(false)
+                    setInvoiceModal(lastSubmittedInvoice)
+                  }}
+                >
+                  مشاهده و چاپ آخرین فاکتور ثبت‌شده ({lastSubmittedInvoice.sourceName})
+                </button>
+              )}
             </aside>
           </div>
         </section>
@@ -1322,13 +1553,25 @@ export function ExternalOrderSourcesPage() {
                                     {formatToman(ord.netProfitAmount)}
                                   </td>
                                   <td>
-                                    <button
-                                      type="button"
-                                      className="ext-btn ext-btn-sm ext-btn-danger"
-                                      onClick={() => handleDeleteExternalOrder(ord.id)}
-                                    >
-                                      حذف
-                                    </button>
+                                    <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                                      <button
+                                        type="button"
+                                        className="ext-btn ext-btn-sm"
+                                        onClick={() => {
+                                          setInvoiceIncludeInternal(false)
+                                          setInvoiceModal(buildInvoiceFromOrder(ord))
+                                        }}
+                                      >
+                                        فاکتور فروش
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="ext-btn ext-btn-sm ext-btn-danger"
+                                        onClick={() => handleDeleteExternalOrder(ord.id)}
+                                      >
+                                        حذف
+                                      </button>
+                                    </div>
                                   </td>
                                 </tr>
                                 {isOpen && (
@@ -1854,6 +2097,110 @@ export function ExternalOrderSourcesPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════ */}
+      {/* DEDICATED SALES INVOICE MODAL (Thermal 80mm & Formal A5/A4 Print) */}
+      {/* ══════════════════════════════════════════════════════════════════ */}
+      {invoiceModal && (
+        <div className="ext-inv-backdrop" onClick={() => setInvoiceModal(null)}>
+          <div className="ext-inv-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="ext-inv-head">
+              <div>
+                <h3>فاکتور فروش — {invoiceModal.sourceName}</h3>
+                <p className="ext-hero-sub">
+                  کد سفارش: <strong dir="ltr">{invoiceModal.referenceCode || '—'}</strong> · تاریخ: {invoiceModal.orderedAtLabel}
+                </p>
+              </div>
+              <button type="button" className="ext-btn ext-btn-sm" onClick={() => setInvoiceModal(null)}>
+                بستن
+              </button>
+            </div>
+
+            <div className="ext-inv-meta">
+              <span>مشتری: <strong>{invoiceModal.customerName || 'مهمان'}</strong></span>
+              {invoiceModal.customerPhone && (
+                <span>تلفن: <strong dir="ltr">{invoiceModal.customerPhone}</strong></span>
+              )}
+            </div>
+
+            <div className="ext-table-wrap">
+              <table className="ext-table">
+                <thead>
+                  <tr>
+                    <th>شرح کالا</th>
+                    <th style={{ textAlign: 'center' }}>تعداد</th>
+                    <th>فی واحد</th>
+                    <th>مبلغ کل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(invoiceModal.lines || []).map((l, idx) => (
+                    <tr key={idx}>
+                      <td><strong>{l.itemName}</strong></td>
+                      <td style={{ textAlign: 'center' }}>{toPersianNumber(l.quantity)}</td>
+                      <td>{formatToman(l.unitPrice)}</td>
+                      <td><strong>{formatToman(l.lineTotal)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="ext-inv-totals">
+              <div>
+                <span>جمع اقلام</span>
+                <span>{formatToman(invoiceModal.subtotal)}</span>
+              </div>
+              {invoiceModal.packagingFee > 0 && (
+                <div>
+                  <span>هزینه بسته‌بندی</span>
+                  <span>+ {formatToman(invoiceModal.packagingFee)}</span>
+                </div>
+              )}
+              {invoiceModal.discountAmount > 0 && (
+                <div>
+                  <span>تخفیف</span>
+                  <span>− {formatToman(invoiceModal.discountAmount)}</span>
+                </div>
+              )}
+              <div className="is-grand">
+                <span>جمع کل فاکتور فروش</span>
+                <strong>{formatToman(invoiceModal.grossAmount)}</strong>
+              </div>
+            </div>
+
+            {invoiceModal.note && (
+              <div className="ext-inv-note">یادداشت: {invoiceModal.note}</div>
+            )}
+
+            <label className="ext-inv-internal-toggle">
+              <input
+                type="checkbox"
+                checked={invoiceIncludeInternal}
+                onChange={(e) => setInvoiceIncludeInternal(e.target.checked)}
+              />
+              <span>درج اطلاعات داخلی مدیریت (کمیسیون، COGS و سود خالص) در چاپ</span>
+            </label>
+
+            <div className="ext-inv-actions">
+              <button
+                type="button"
+                className="ext-btn ext-btn-brand"
+                onClick={() => openPrintableSalesInvoice(invoiceModal, { mode: 'thermal', includeInternal: invoiceIncludeInternal })}
+              >
+                چاپ فیش حرارتی (۸۰mm)
+              </button>
+              <button
+                type="button"
+                className="ext-btn"
+                onClick={() => openPrintableSalesInvoice(invoiceModal, { mode: 'a5', includeInternal: invoiceIncludeInternal })}
+              >
+                چاپ فاکتور رسمی (A5)
+              </button>
+            </div>
           </div>
         </div>
       )}

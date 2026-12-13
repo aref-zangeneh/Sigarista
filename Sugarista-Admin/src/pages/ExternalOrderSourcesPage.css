@@ -1185,3 +1185,115 @@
     font-size: 0.82rem;
   }
 }
+
+/* ── Dedicated External Sales Invoice Modal ── */
+.ext-pos-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ext-inv-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--veil, rgba(15, 23, 42, 0.56));
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.ext-inv-modal {
+  width: min(96vw, 560px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--panel, var(--surface));
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ext-inv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ext-inv-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  color: var(--heading);
+}
+
+.ext-inv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 0.84rem;
+}
+
+.ext-inv-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft, var(--tint));
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.ext-inv-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ext-inv-totals .is-grand {
+  padding-top: 7px;
+  margin-top: 3px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.94rem;
+  color: var(--heading);
+}
+
+.ext-inv-note {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.ext-inv-internal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ext-inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+@media (max-width: 560px) {
+  .ext-inv-actions > button {
+    flex: 1 1 100%;
+  }
+}

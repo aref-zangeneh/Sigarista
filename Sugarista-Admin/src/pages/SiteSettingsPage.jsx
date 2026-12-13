@@ -6,6 +6,7 @@ import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
 import { SeasonalThemePanel } from '../components/SeasonalThemePanel.jsx'
 import { NumericInput } from '../components/NumericInput.jsx'
+import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { uploadImage, validateImageFile } from '../utils/imageUpload'
 import {
   ALERT_SOUND_INTERVAL_PRESETS,
@@ -892,24 +893,94 @@ export function SiteSettingsPage() {
                 </label>
 
                 <div className="event-banner-schedule">
-                  <span>بازهٔ نمایش (اختیاری)</span>
+                  <span>بازهٔ نمایش (تقویم شمسی — اختیاری)</span>
                   <div className="event-banner-schedule-fields">
-                    <label>
-                      <em>از</em>
-                      <input
-                        type="datetime-local"
-                        value={toDatetimeLocal(siteSettings.eventBannerStartsAt)}
-                        onChange={(event) => updateField('eventBannerStartsAt', fromDatetimeLocal(event.target.value))}
-                      />
-                    </label>
-                    <label>
-                      <em>تا</em>
-                      <input
-                        type="datetime-local"
-                        value={toDatetimeLocal(siteSettings.eventBannerEndsAt)}
-                        onChange={(event) => updateField('eventBannerEndsAt', fromDatetimeLocal(event.target.value))}
-                      />
-                    </label>
+                    {(() => {
+                      const startLocal = toDatetimeLocal(siteSettings.eventBannerStartsAt)
+                      const [startDate = '', startTime = ''] = startLocal ? startLocal.split('T') : ['', '']
+                      const endLocal = toDatetimeLocal(siteSettings.eventBannerEndsAt)
+                      const [endDate = '', endTime = ''] = endLocal ? endLocal.split('T') : ['', '']
+
+                      const setStart = (nextDate, nextTime) => {
+                        if (!nextDate) {
+                          updateField('eventBannerStartsAt', null)
+                          return
+                        }
+                        updateField('eventBannerStartsAt', fromDatetimeLocal(`${nextDate}T${nextTime || '00:00'}`))
+                      }
+
+                      const setEnd = (nextDate, nextTime) => {
+                        if (!nextDate) {
+                          updateField('eventBannerEndsAt', null)
+                          return
+                        }
+                        updateField('eventBannerEndsAt', fromDatetimeLocal(`${nextDate}T${nextTime || '23:59'}`))
+                      }
+
+                      return (
+                        <>
+                          <div className="event-banner-dt-group">
+                            <em>از تاریخ و ساعت</em>
+                            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                              <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                                <ShamsiDatePicker
+                                  value={startDate}
+                                  showHint={false}
+                                  placeholder="انتخاب تاریخ شروع (شمسی)"
+                                  onChange={(isoDate) => setStart(isoDate, startTime)}
+                                />
+                              </div>
+                              <input
+                                type="time"
+                                style={{ width: 112, flex: '0 0 auto' }}
+                                value={startDate ? (startTime || '00:00') : ''}
+                                disabled={!startDate}
+                                onChange={(e) => setStart(startDate, e.target.value)}
+                              />
+                              {startDate && (
+                                <button
+                                  type="button"
+                                  className="ghost-button"
+                                  onClick={() => updateField('eventBannerStartsAt', null)}
+                                >
+                                  پاک
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="event-banner-dt-group">
+                            <em>تا تاریخ و ساعت</em>
+                            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                              <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                                <ShamsiDatePicker
+                                  value={endDate}
+                                  showHint={false}
+                                  placeholder="انتخاب تاریخ پایان (شمسی)"
+                                  onChange={(isoDate) => setEnd(isoDate, endTime)}
+                                />
+                              </div>
+                              <input
+                                type="time"
+                                style={{ width: 112, flex: '0 0 auto' }}
+                                value={endDate ? (endTime || '23:59') : ''}
+                                disabled={!endDate}
+                                onChange={(e) => setEnd(endDate, e.target.value)}
+                              />
+                              {endDate && (
+                                <button
+                                  type="button"
+                                  className="ghost-button"
+                                  onClick={() => updateField('eventBannerEndsAt', null)}
+                                >
+                                  پاک
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )
+                    })()}
                   </div>
                   <p className="event-banner-hint">
                     اگر خالی بگذارید بنر تا وقتی فعال است نمایش داده می‌شود؛ با گذشتن «تا»، بنر خودکار محو می‌شود.

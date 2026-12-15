@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const baseDir = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(baseDir, "..", "index.html"), "utf8");
+const html = readFileSync(join(baseDir, "..", "menu.html"), "utf8");
 const js = readFileSync(join(baseDir, "..", "assets", "js", "app.js"), "utf8");
 const css = readFileSync(join(baseDir, "..", "assets", "css", "style.css"), "utf8");
 const adminRegistry = readFileSync(
@@ -61,7 +61,7 @@ test("notes drawer supports both clean per-person list and aggregated counter vi
 });
 
 test("customer menu tooltips are synced between Admin Panel registry and Theme portal", () => {
-  assert.ok(html.includes('id="menu-tooltip-portal"'), "single global tooltip portal must exist in index.html");
+  assert.ok(html.includes('id="menu-tooltip-portal"'), "single global tooltip portal must exist in menu.html");
   assert.ok(js.includes("DEFAULT_MENU_TOOLTIPS"), "DEFAULT_MENU_TOOLTIPS must be defined in app.js");
   assert.ok(js.includes("syncMenuTooltips()"), "syncMenuTooltips() must resolve admin overrides");
 
@@ -70,7 +70,7 @@ test("customer menu tooltips are synced between Admin Panel registry and Theme p
 
   for (const key of adminMenuKeys) {
     assert.ok(js.includes(`"${key}"`), `Theme DEFAULT_MENU_TOOLTIPS is missing key registered in Admin: ${key}`);
-    assert.ok(html.includes(`'${key}'`), `Theme index.html is missing trigger for tooltip key: ${key}`);
+    assert.ok(html.includes(`'${key}'`), `Theme menu.html is missing trigger for tooltip key: ${key}`);
   }
 });
 

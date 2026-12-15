@@ -5,35 +5,51 @@ A mobile-first digital menu theme for a cafe QR page, built with HTML, CSS, Boot
 ## Stack
 
 - `HTML5`
-- `Bootstrap 5` via CDN
-- `Alpine.js` via CDN
+- `Bootstrap 5` vendored locally in `assets/vendor/`
+- `Alpine.js` vendored locally in `assets/vendor/`
 - Custom CSS in `assets/css/style.css`
+- Landing page CSS in `assets/css/landing.css`
 - Menu data and interactions in `assets/js/app.js`
 
 ## Project Structure
 
 ```text
 Sugarista-Theme/
-├── index.html
+├── index.html          # public landing page (sugarista.ir)
+├── menu.html           # digital menu (served at /menu)
 ├── assets/
 │   ├── css/
+│   │   ├── landing.css
+│   │   ├── seasonal-themes.css
 │   │   └── style.css
-│   └── js/
-│       └── app.js
+│   ├── fonts/          # self-hosted, no Google Fonts request
+│   ├── illustrations/  # original decorative SVGs
+│   ├── js/
+│   │   └── app.js
+│   ├── photos/         # breakfast item photos used on the landing page
+│   └── sugarista-logo.svg
+├── affiliate/
+├── supplier-apply/
 └── README.md
 ```
 
 ## How To Preview
 
-Because this project now requests live API data, opening `index.html` directly from disk is not recommended for normal development. Use a local server or Docker so the API requests work correctly.
-
-If you want a local server instead, run one of these from the project folder:
+The landing page is fully static. The digital menu requests live API data, so
+use Docker (recommended) or a local server with the API running.
 
 ```bash
-python3 -m http.server 8000
+# from the project root
+docker compose up -d --build public-ui proxy
 ```
 
-Then open `http://localhost:8000`.
+Then open:
+
+- landing: `http://localhost/`
+- menu: `http://localhost/menu`
+
+With a plain static server, open `menu.html` directly; the `/menu` pretty URL
+is provided by `nginx.conf` in Docker.
 
 ## How To Edit The Menu
 
@@ -80,7 +96,8 @@ This theme is designed to work best behind the included Docker Compose and nginx
 Recommended deployment:
 
 - `docker compose up --build` from the workspace root
-- public menu at `/`
+- landing page at `/`
+- digital menu at `/menu`
 - admin panel at `/admin/`
 
 ## Notes

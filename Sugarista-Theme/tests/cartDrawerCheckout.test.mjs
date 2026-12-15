@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const baseDir = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(baseDir, "..", "index.html"), "utf8");
+const html = readFileSync(join(baseDir, "..", "menu.html"), "utf8");
 const css = readFileSync(join(baseDir, "..", "assets", "css", "style.css"), "utf8");
 
 let passed = 0;
@@ -38,7 +38,7 @@ function cssBlocks(selector) {
   return blocks;
 }
 
-/* ── index.html: pay button lives in the pinned footer ─────────────────── */
+/* ── menu.html: pay button lives in the pinned footer ─────────────────── */
 
 test("checkout footer keeps the pay button wired to validation + loading state", () => {
   assert.ok(

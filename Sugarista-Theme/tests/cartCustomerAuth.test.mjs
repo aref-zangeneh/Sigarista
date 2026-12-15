@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const baseDir = dirname(fileURLToPath(import.meta.url));
-const html = readFileSync(join(baseDir, "..", "index.html"), "utf8");
+const html = readFileSync(join(baseDir, "..", "menu.html"), "utf8");
 const js = readFileSync(join(baseDir, "..", "assets", "js", "app.js"), "utf8");
 const css = readFileSync(join(baseDir, "..", "assets", "css", "style.css"), "utf8");
 
@@ -38,7 +38,7 @@ function cssBlocks(selector) {
   return blocks;
 }
 
-/* ── index.html: the popup ──────────────────────────────────────────────── */
+/* ── menu.html: the popup ──────────────────────────────────────────────── */
 
 test("phone-only login popup exists and only asks for the phone", () => {
   assert.ok(html.includes("auth-popup-overlay"), "popup overlay must exist");

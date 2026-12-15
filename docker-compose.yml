@@ -104,6 +104,7 @@ services:
     logging: *default-logging
     volumes:
       - ./Sugarista-Theme/index.html:/usr/share/nginx/html/index.html:ro
+      - ./Sugarista-Theme/menu.html:/usr/share/nginx/html/menu.html:ro
       - ./Sugarista-Theme/assets:/usr/share/nginx/html/assets:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]

@@ -8,7 +8,7 @@
 // sending `expectedTotalAmount`, disabling the server-side price-change guard.
 //
 // Contracts between Sugarista-Theme/assets/js/app.js (the Alpine component)
-// and Sugarista-Theme/index.html (the bindings), plus the component itself:
+// and Sugarista-Theme/menu.html (the bindings), plus the component itself:
 //   1. a name bound as a PROPERTY (no call parens) must be a getter
 //   2. a name bound as a CALL `name(...)` must be a plain method
 //   3. `this.x` reads inside app.js follow the same rules
@@ -22,7 +22,7 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appJsPath = join(root, "assets", "js", "app.js");
-const indexHtmlPath = join(root, "index.html");
+const indexHtmlPath = join(root, "menu.html");
 
 const appJs = readFileSync(appJsPath, "utf8");
 const indexHtml = readFileSync(indexHtmlPath, "utf8");
@@ -81,19 +81,19 @@ if (getterNames.size === 0 || methodNames.size === 0) {
   );
 }
 
-/* ── bindings inside index.html ───────────────────────────────────────── */
+/* ── bindings inside menu.html ───────────────────────────────────────── */
 
 const alpineValues = [];
 for (const match of indexHtml.matchAll(/\b((?:x-[\w:-]+)|(?::[\w-]+)|@[\w-]+)\s*=\s*"([^"]*)"/g)) {
   if (match[2].trim()) alpineValues.push(match[2]);
 }
 
-// Matcher sanity: index.html currently carries 400+ Alpine attribute values.
+// Matcher sanity: menu.html currently carries 400+ Alpine attribute values.
 // If extraction ever drops near zero (e.g. quoting style changes), fail loudly
 // instead of silently checking nothing.
 if (alpineValues.length < 100) {
   failures.push(
-    `Binding extraction from index.html looks broken: only ${alpineValues.length} values captured. ` +
+    `Binding extraction from menu.html looks broken: only ${alpineValues.length} values captured. ` +
     `Expected several hundred — fix the attribute regex before trusting the contracts.`
   );
 }
@@ -124,7 +124,7 @@ for (const match of code.matchAll(/\bthis\.([a-zA-Z_$][\w$]*)/g)) {
 for (const name of bindsAsProperty) {
   if (methodNames.has(name) && !getterNames.has(name)) {
     failures.push(
-      `"${name}" is bound as a property in index.html but defined as a plain method in app.js — ` +
+      `"${name}" is bound as a property in menu.html but defined as a plain method in app.js — ` +
       `the template receives a function (this is how cartTotal ended up displaying "۰ تومان").`
     );
   }
@@ -132,7 +132,7 @@ for (const name of bindsAsProperty) {
 
 for (const name of bindsAsCall) {
   if (getterNames.has(name) && !methodNames.has(name)) {
-    failures.push(`"${name}" is called with () in index.html but defined as a getter in app.js.`);
+    failures.push(`"${name}" is called with () in menu.html but defined as a getter in app.js.`);
   }
 }
 
@@ -157,7 +157,7 @@ if (failures.length) {
 
 const summary =
   `${getterNames.size} getters / ${methodNames.size} methods parsed OK; ` +
-  `${bindsAsProperty.size + bindsAsCall.size} names bound in index.html checked; ` +
+  `${bindsAsProperty.size + bindsAsCall.size} names bound in menu.html checked; ` +
   `${thisReads.size} this.* reads checked.`;
 
 if (process.argv.includes("--verbose")) {

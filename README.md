@@ -29,12 +29,14 @@ docker compose up -d --build --force-recreate admin-ui public-ui proxy
 
 | App | Folder | How changes apply |
 |-----|--------|-------------------|
-| Digital menu | `Sugarista-Theme/` | **Immediate** — files are volume-mounted; refresh the browser |
+| Landing page | `Sugarista-Theme/` | **Immediate** — files are volume-mounted; refresh the browser |
+| Digital menu | `Sugarista-Theme/` | **Immediate** — served at `/menu`; files are volume-mounted |
 | Admin panel | `Sugarista-Admin/` | **Auto-rebuild** when you save files (file watcher in container). First load still happens on container start. |
 
 ### URLs
 
-- Digital menu: http://localhost/
+- Landing page: http://localhost/
+- Digital menu: http://localhost/menu
 - Admin panel: http://localhost/admin/
 
 ### Full stack

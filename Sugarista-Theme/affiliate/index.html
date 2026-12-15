@@ -21,7 +21,7 @@
         <template x-if="dashboard?.isAuthenticated && dashboard?.hasAffiliateAccount">
           <span class="aff-badge aff-badge--accent" x-text="'سطح ' + (dashboard.tierName || 'پایه') + ' • ' + formatNum(dashboard.effectiveCommissionPercentage) + '٪ پورسانت'"></span>
         </template>
-        <a href="/" class="aff-btn aff-btn--ghost aff-btn--sm">منوی کافه</a>
+        <a href="/menu" class="aff-btn aff-btn--ghost aff-btn--sm">منوی کافه</a>
       </div>
     </header>
 

@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 require(join(baseDir, "..", "assets", "js", "persianDigits.js"));
 
 const digits = globalThis.SugaristaDigits;
-const html = readFileSync(join(baseDir, "..", "index.html"), "utf8");
+const html = readFileSync(join(baseDir, "..", "menu.html"), "utf8");
 const js = readFileSync(join(baseDir, "..", "assets", "js", "app.js"), "utf8");
 
 test("SugaristaDigits helpers convert between Persian, Arabic-Indic, and English digits", () => {
@@ -50,9 +50,9 @@ test("normalizePayloadDigits normalizes JSON payload digits to ASCII while keepi
   assert.equal(payload.token, "tok-۹۹");
 });
 
-test("Theme index.html uses Persian-capable numeric inputs instead of native type=number", () => {
-  assert.ok(!/type="number"/i.test(html), "index.html must not contain native <input type='number'>");
-  assert.ok(html.includes('persianDigits.js'), "index.html must load persianDigits.js");
+test("Theme menu.html uses Persian-capable numeric inputs instead of native type=number", () => {
+  assert.ok(!/type="number"/i.test(html), "menu.html must not contain native <input type='number'>");
+  assert.ok(html.includes('persianDigits.js'), "menu.html must load persianDigits.js");
   assert.ok(html.includes('data-numeric-input="true"'), "numeric inputs must opt into data-numeric-input");
 });
 

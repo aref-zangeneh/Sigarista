@@ -48,7 +48,7 @@ public class AdminLoggingController(
         ["Verbose", "Debug", "Information", "Warning", "Error", "Fatal"];
 
     [HttpGet]
-    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    [RequirePermission(AdminPermissions.SystemLogs.View)]
     public ActionResult<LoggingStatusResponse> Get()
     {
         var (dropped, accepted, depth) = diagnostics.QueueStats;

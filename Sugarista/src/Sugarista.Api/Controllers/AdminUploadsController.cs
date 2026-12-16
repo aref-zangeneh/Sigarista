@@ -15,7 +15,9 @@ namespace Sugarista.Api.Controllers;
 public class AdminUploadsController : ApiControllerBase
 {
     [HttpPost("inventory-documents")]
-    [RequirePermission(AdminPermissions.Uploads.Create)]
+    [RequireAnyPermission(
+        AdminPermissions.Uploads.Create,
+        AdminPermissions.InventoryPurchases.Create)]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<ActionResult<UploadedFileDto>> UploadInventoryDocument(
         IFormFile file,
@@ -38,7 +40,16 @@ public class AdminUploadsController : ApiControllerBase
     [RequireAnyPermission(
         AdminPermissions.Uploads.Create,
         AdminPermissions.Incidents.Create,
-        AdminPermissions.Incidents.Update)]
+        AdminPermissions.Incidents.Update,
+        AdminPermissions.MenuItems.Create,
+        AdminPermissions.MenuItems.Update,
+        AdminPermissions.Categories.Create,
+        AdminPermissions.Categories.Update,
+        AdminPermissions.Blog.Create,
+        AdminPermissions.Blog.Update,
+        AdminPermissions.Recipes.Create,
+        AdminPermissions.Recipes.Update,
+        AdminPermissions.SiteSettings.Update)]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<UploadedImageResult>> UploadImage(
         IFormFile file,

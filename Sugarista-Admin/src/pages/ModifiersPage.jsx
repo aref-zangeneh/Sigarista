@@ -1,4 +1,5 @@
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import './MenuSectionMinimal.css'
 
@@ -18,6 +19,9 @@ export function ModifiersPage() {
     getReadableError,
     emptyModifierForm,
   } = useAdmin()
+  const canCreate = hasPermission(session, PERMISSIONS.modifiers.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.modifiers.update)
+  const canSave = modifierForm.id ? canUpdate : canCreate
 
   return (
       <section className="two-column-layout menu-minimal-scope">
@@ -25,6 +29,10 @@ export function ModifiersPage() {
           className="panel form-panel"
           onSubmit={async (event) => {
             event.preventDefault()
+            if (!canSave) {
+              setError(modifierForm.id ? 'برای ویرایش گزینه تغییر سفارش به دسترسی ویرایش نیاز دارید.' : 'برای ایجاد گزینه تغییر سفارش به دسترسی ایجاد نیاز دارید.')
+              return
+            }
             setSaving(true)
             setError('')
             setMessage('')
@@ -123,9 +131,13 @@ export function ModifiersPage() {
             />
             <span>برای مشتری نمایش داده شود</span>
           </label>
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره...' : 'ذخیره تغییر سفارش'}
-          </button>
+          {canSave ? (
+            <button type="submit" disabled={saving}>
+              {saving ? 'در حال ذخیره...' : 'ذخیره تغییر سفارش'}
+            </button>
+          ) : (
+            <p className="table-subtext">فقط مشاهده — ذخیرهٔ گزینه تغییر سفارش نیازمند دسترسی مربوطه است.</p>
+          )}
         </form>
     
         <section className="panel list-panel">

@@ -1,5 +1,6 @@
 import { useAdmin } from '../context/AdminContext'
 import { DataTable } from '../components/DataTable'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 export function RecordSalePage() {
   const {
@@ -22,6 +23,7 @@ export function RecordSalePage() {
     getReadableError,
     toPersianNumber,
   } = useAdmin()
+  const canRecordSale = hasPermission(session, PERMISSIONS['record-sale'].create)
 
   return (
       <section className="panel-stack">
@@ -40,6 +42,10 @@ export function RecordSalePage() {
             <form
               onSubmit={async (event) => {
                 event.preventDefault()
+                if (!canRecordSale) {
+                  setError('برای ثبت فروش به دسترسی ثبت فروش نیاز دارید.')
+                  return
+                }
                 setSaving(true)
                 setError('')
                 setMessage('')
@@ -109,9 +115,13 @@ export function RecordSalePage() {
                 </div>
               ) : null}
     
-              <button type="submit" disabled={saving || salePreview.length === 0}>
-                {saving ? 'در حال ثبت...' : 'تأیید و ثبت فروش'}
-              </button>
+              {canRecordSale ? (
+                <button type="submit" disabled={saving || salePreview.length === 0}>
+                  {saving ? 'در حال ثبت...' : 'تأیید و ثبت فروش'}
+                </button>
+              ) : (
+                <p className="sale-preview-note">فقط مشاهده — ثبت فروش نیازمند دسترسی «ثبت فروش» است.</p>
+              )}
             </form>
           ) : (
             <div className="sale-result">

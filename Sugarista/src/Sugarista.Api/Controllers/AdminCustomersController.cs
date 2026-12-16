@@ -11,6 +11,7 @@ using Sugarista.Application.Customers.Queries.GetAdminCustomerWallet;
 using Sugarista.Application.Customers.Queries.GetAdminCustomers;
 using Sugarista.Application.Customers.Services;
 using Sugarista.Application.Sms;
+using Sugarista.Domain.Common;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -34,6 +35,23 @@ public class AdminCustomersController : ApiControllerBase
         _currentUser = currentUser;
         _logger = logger;
     }
+    private bool CanViewCustomerPhone() =>
+        _currentUser.IsSuperAdmin || _currentUser.HasPermission(AdminPermissions.Customers.ViewPhone);
+
+    private AdminCustomerListItemDto MaskPhone(AdminCustomerListItemDto dto) =>
+        CanViewCustomerPhone() ? dto : dto with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(dto.PhoneNumber) };
+
+    private AdminCustomerDetailDto MaskPhone(AdminCustomerDetailDto dto) =>
+        CanViewCustomerPhone() ? dto : dto with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(dto.PhoneNumber) };
+
+    private AdminCustomerWalletDto? MaskPhone(AdminCustomerWalletDto? dto) =>
+        dto is null || CanViewCustomerPhone()
+            ? dto
+            : dto with { PhoneNumber = PhoneMaskingHelper.MaskMiddle(dto.PhoneNumber) };
+
+    private string MaskPhone(string phoneNumber) =>
+        CanViewCustomerPhone() ? phoneNumber : PhoneMaskingHelper.MaskMiddle(phoneNumber);
+
     [HttpGet]
     [RequirePermission(AdminPermissions.Customers.View)]
     public async Task<ActionResult<PaginatedList<AdminCustomerListItemDto>>> Get(
@@ -42,7 +60,18 @@ public class AdminCustomersController : ApiControllerBase
         [FromQuery] string? search = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await Mediator.Send(new GetAdminCustomersQuery(page, pageSize, search), cancellationToken));
+        var result = await Mediator.Send(new GetAdminCustomersQuery(page, pageSize, search), cancellationToken);
+        if (CanViewCustomerPhone())
+        {
+            return Ok(result);
+        }
+
+        var masked = result.Items.Select(MaskPhone).ToList();
+        return Ok(new PaginatedList<AdminCustomerListItemDto>(
+            masked,
+            result.TotalCount,
+            result.Page,
+            result.PageSize));
     }
 
     [HttpGet("{id:guid}")]
@@ -55,7 +84,7 @@ public class AdminCustomersController : ApiControllerBase
             return NotFound();
         }
 
-        return Ok(customer);
+        return Ok(MaskPhone(customer));
     }
 
     [HttpPut("{id:guid}")]
@@ -86,7 +115,7 @@ public class AdminCustomersController : ApiControllerBase
             return NotFound();
         }
 
-        return Ok(wallet);
+        return Ok(MaskPhone(wallet));
     }
 
     /// <summary>
@@ -109,7 +138,7 @@ public class AdminCustomersController : ApiControllerBase
         try
         {
             var wallet = await Mediator.Send(command, cancellationToken);
-            return Ok(wallet);
+            return Ok(MaskPhone(wallet));
         }
         catch (DomainException exception)
         {
@@ -217,7 +246,7 @@ public class AdminCustomersController : ApiControllerBase
         return new ImpersonateCustomerResultDto(
             customer.Id,
             customer.PersianName,
-            customer.PhoneNumber,
+            MaskPhone(customer.PhoneNumber),
             impersonationMinutes);
     }
 }

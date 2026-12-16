@@ -422,7 +422,11 @@ public sealed class AdminContentPlanningController : ControllerBase
 
     // ── Drag & Drop Move ─────────────────────────────────────────────────────
     [HttpPatch("calendar/move")]
-    [RequirePermission(AdminPermissions.ContentCalendar.View)]
+    [RequireAnyPermission(
+        AdminPermissions.ContentCalendar.OccasionsUpdate,
+        AdminPermissions.ContentCalendar.ContentUpdate,
+        AdminPermissions.ContentCalendar.TasksManage,
+        AdminPermissions.ContentCalendar.CampaignsManage)]
     public async Task<IActionResult> MoveCalendarItem([FromBody] MoveCalendarItemRequest req, CancellationToken ct)
     {
         var setting = await ContentPlanningSeeder.EnsureDefaultsAsync(_db, ct);

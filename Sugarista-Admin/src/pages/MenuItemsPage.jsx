@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { DataTable, formatMoney } from '../components/DataTable'
 import { ImageUploader } from '../components/ImageUploader'
@@ -98,6 +99,9 @@ export function MenuItemsPage() {
     closeMenuItemPriceHistory,
   } = useAdmin()
 
+  const canCreate = hasPermission(session, PERMISSIONS['menu-items'].create)
+  const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
+  const canDelete = hasPermission(session, PERMISSIONS['menu-items'].delete)
   const [pricingItems, setPricingItems] = useState([])
   const [pricingLoading, setPricingLoading] = useState(true)
   const [markupByItem, setMarkupByItem] = useState({})
@@ -163,7 +167,13 @@ export function MenuItemsPage() {
     prevEditingIdRef.current = currentId
   }, [menuItemForm.id, scrollToEditor])
 
+  const canSaveMenuItem = menuItemForm.id ? canUpdate : canCreate
+
   const handleStartNewItem = () => {
+    if (!canCreate) {
+      setError('برای ایجاد آیتم منوی جدید به دسترسی ایجاد آیتم‌های منو نیاز دارید.')
+      return
+    }
     resetMenuItemForm()
     setActiveTab('editor')
     setTimeout(() => scrollToEditor(), 0)
@@ -244,6 +254,10 @@ export function MenuItemsPage() {
 
   const applyPricing = useCallback(
     async ({ itemIds, markupPercent, manualPrice }) => {
+      if (!canUpdate) {
+        setError('برای تغییر قیمت آیتم‌های منو به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+        return
+      }
       setSaving(true)
       setError('')
       setMessage('')
@@ -288,7 +302,7 @@ export function MenuItemsPage() {
         setSaving(false)
       }
     },
-    [session?.token, apiRequest, loadPricing, toPersianNumber, setError, setMessage, setSaving],
+    [session?.token, apiRequest, loadPricing, toPersianNumber, setError, setMessage, setSaving, canUpdate],
   )
 
   const handleMarkupChange = useCallback((itemId, value) => {
@@ -1191,9 +1205,13 @@ export function MenuItemsPage() {
               <button type="button" className="ghost-button" onClick={resetMenuItemForm}>
                 پاک کردن فرم
               </button>
-              <button type="submit" className="primary-button" disabled={saving || !categoryOptions.length}>
-                {saving ? 'در حال ذخیره...' : menuItemForm.id ? 'ذخیره تغییرات آیتم' : 'ذخیره آیتم منو'}
-              </button>
+              {canSaveMenuItem ? (
+                <button type="submit" className="primary-button" disabled={saving || !categoryOptions.length}>
+                  {saving ? 'در حال ذخیره...' : menuItemForm.id ? 'ذخیره تغییرات آیتم' : 'ذخیره آیتم منو'}
+                </button>
+              ) : (
+                <p className="table-subtext">فقط مشاهده — ذخیرهٔ آیتم منو نیازمند دسترسی مربوطه است.</p>
+              )}
             </div>
           </div>
         </form>
@@ -1207,13 +1225,15 @@ export function MenuItemsPage() {
               <p>لیست کامل محصولات منو با جستجو، فیلتر و صفحه‌بندی مستقیم از سرور</p>
             </div>
             <div className="mi-head-actions">
-              <button
-                type="button"
-                className="primary-button"
-                onClick={handleStartNewItem}
-              >
-                + افزودن آیتم جدید
-              </button>
+              {canCreate ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleStartNewItem}
+                >
+                  + افزودن آیتم جدید
+                </button>
+              ) : null}
             </div>
           </div>
           <PaginatedAdminTable
@@ -1229,6 +1249,7 @@ export function MenuItemsPage() {
 
         {activeTab === 'pricing' ? (
         <MenuItemInlinePricingPanel
+          canUpdate={canUpdate}
           items={pricingItems}
           loading={pricingLoading}
           saving={sharedSaving}

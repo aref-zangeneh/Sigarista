@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Domain.Constants;
 
 namespace Sugarista.Infrastructure.Services;
 
@@ -28,7 +29,7 @@ public class AdminAuthorizationService : IAdminAuthorizationService
 
         if (user.IsSuperAdmin)
         {
-            return Domain.Constants.AdminPermissions.AllKeys.ToList();
+            return AdminPermissions.AllKeys.ToList();
         }
 
         // union of the user's own permission rows and the bundle of the role
@@ -44,6 +45,7 @@ public class AdminAuthorizationService : IAdminAuthorizationService
         return user.Permissions
             .Select(permission => permission.PermissionKey)
             .Concat(rolePermissions)
+            .Where(AdminPermissions.IsValid)
             .Distinct(StringComparer.Ordinal)
             .ToList();
     }

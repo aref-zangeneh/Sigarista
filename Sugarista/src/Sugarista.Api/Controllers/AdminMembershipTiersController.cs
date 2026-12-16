@@ -16,7 +16,7 @@ namespace Sugarista.Api.Controllers;
 public class AdminMembershipTiersController : ApiControllerBase
 {
     [HttpGet]
-    [RequirePermission(AdminPermissions.Orders.View)]
+    [RequirePermission(AdminPermissions.Customers.View)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken = default)
     {
         var tiers = await Mediator.Send(
@@ -26,7 +26,7 @@ public class AdminMembershipTiersController : ApiControllerBase
     }
 
     [HttpPost]
-    [RequirePermission(AdminPermissions.Orders.Update)]
+    [RequirePermission(AdminPermissions.Customers.Create)]
     public async Task<IActionResult> Create(
         [FromBody] Sugarista.Application.MembershipTiers.Commands.UpsertMembershipTier.UpsertMembershipTierCommand request,
         CancellationToken cancellationToken = default)
@@ -36,7 +36,7 @@ public class AdminMembershipTiersController : ApiControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [RequirePermission(AdminPermissions.Orders.Update)]
+    [RequirePermission(AdminPermissions.Customers.Update)]
     public async Task<IActionResult> Update(
         Guid id,
         [FromBody] Sugarista.Application.MembershipTiers.Commands.UpsertMembershipTier.UpsertMembershipTierCommand request,
@@ -47,7 +47,7 @@ public class AdminMembershipTiersController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [RequirePermission(AdminPermissions.Orders.Update)]
+    [RequirePermission(AdminPermissions.Customers.Delete)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
         await Mediator.Send(

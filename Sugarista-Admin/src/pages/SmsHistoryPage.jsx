@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { toEnglishDigits } from '../utils/persianDigits'
 import {
   SMS_KIND_LABELS,
@@ -15,6 +16,8 @@ import './sms.css'
 
 export function SmsHistoryPage() {
   const { session } = useAdmin()
+  const canManageProviders = hasPermission(session, PERMISSIONS['sms-providers'].view)
+  const canExportReports = hasPermission(session, PERMISSIONS['sms-history'].exportReports)
   const [providers, setProviders] = useState([])
   const [rows, setRows] = useState({ items: [], total: 0 })
   const [filters, setFilters] = useState({ mobile: '', providerId: '', status: '', kind: '' })
@@ -40,8 +43,12 @@ export function SmsHistoryPage() {
   }, [session.token, page, pageSize, filters])
 
   useEffect(() => {
+    if (!canManageProviders) {
+      setProviders([])
+      return
+    }
     apiRequest('/admin/sms/providers', { token: session.token }).then(setProviders).catch(() => {})
-  }, [session.token])
+  }, [session.token, canManageProviders])
 
   useEffect(() => {
     if (session.token) load()
@@ -71,6 +78,10 @@ export function SmsHistoryPage() {
   }
 
   const exportCsv = async () => {
+    if (!canExportReports) {
+      setError('برای خروجی CSV به دسترسی خروجی گزارش‌های پیامک نیاز دارید.')
+      return
+    }
     try {
       const params = new URLSearchParams()
       if (filters.mobile.trim()) params.set('mobile', toEnglishDigits(filters.mobile.trim()))
@@ -148,9 +159,11 @@ export function SmsHistoryPage() {
           >
             {filters.kind === 'Otp' ? 'نمایش همه پیامک‌ها' : 'فقط کدهای تایید (OTP)'}
           </button>
-          <button type="button" className="sms-btn sms-btn--secondary" style={{ flex: 'initial' }} onClick={exportCsv}>
-            خروجی CSV
-          </button>
+          {canExportReports ? (
+            <button type="button" className="sms-btn sms-btn--secondary" style={{ flex: 'initial' }} onClick={exportCsv}>
+              خروجی CSV
+            </button>
+          ) : null}
         </div>
       </div>
 

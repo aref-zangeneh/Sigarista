@@ -4,6 +4,7 @@ import { apiRequest, getReadableError } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { toEnglishDigits } from '../utils/persianDigits'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
+import { hasAnyPermission, hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './SmartPackagingPage.css'
 
 const EMPTY_CATALOG_FORM = {
@@ -61,6 +62,12 @@ function formatToman(v) {
 export function SmartPackagingPage() {
   const { session, categoryOptions, menuItemOptions, setMessage, setError } = useAdmin()
   const token = session?.token
+  const canCreateCatalog = hasAnyPermission(session, [PERMISSIONS['menu-items'].update, PERMISSIONS.ingredients.create, PERMISSIONS['delivery-methods'].create])
+  const canUpdateCatalog = hasAnyPermission(session, [PERMISSIONS['menu-items'].update, PERMISSIONS.ingredients.update, PERMISSIONS['delivery-methods'].update])
+  const canDeleteCatalog = hasAnyPermission(session, [PERMISSIONS['menu-items'].update, PERMISSIONS.ingredients.delete, PERMISSIONS['delivery-methods'].delete])
+  const canUpdateAssignments = hasPermission(session, PERMISSIONS['menu-items'].update)
+  const canSaveRule = hasAnyPermission(session, [PERMISSIONS['menu-items'].update, PERMISSIONS['delivery-methods'].update])
+  const canDeleteRule = hasAnyPermission(session, [PERMISSIONS['menu-items'].update, PERMISSIONS['delivery-methods'].delete])
 
   const [activeTab, setActiveTab] = useState('catalog') // 'catalog' | 'products' | 'rules' | 'analytics'
   const [catalog, setCatalog] = useState([])
@@ -161,6 +168,10 @@ export function SmartPackagingPage() {
 
   async function handleSaveCatalog(e) {
     e.preventDefault()
+    if (catalogForm.ingredientId ? !canUpdateCatalog : !canCreateCatalog) {
+      setError('برای ذخیرهٔ قلم بسته‌بندی دسترسی کافی ندارید.')
+      return
+    }
     if (savingCatalog) return
     if (!catalogForm.ingredientId && catalogForm.createMode === 'existing' && !catalogForm.existingIngredientId) {
       setError('لطفاً یک قلم بسته‌بندی از لیست مواد اولیه انتخاب کنید.')
@@ -214,6 +225,10 @@ export function SmartPackagingPage() {
   }
 
   async function handleDeleteCatalog(item) {
+    if (!canDeleteCatalog) {
+      setError('برای حذف/غیرفعال‌سازی قلم بسته‌بندی دسترسی کافی ندارید.')
+      return
+    }
     if (!window.confirm(`آیا قلم «${item.name}» غیرفعال/حذف شود؟`)) return
     try {
       const res = await apiRequest(`/admin/smart-packaging/catalog/${item.ingredientId}`, {
@@ -242,6 +257,10 @@ export function SmartPackagingPage() {
   }
 
   function openProductEditor(prod) {
+    if (!canUpdateAssignments) {
+      setError('برای ویرایش بسته‌بندی محصولات به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     setEditingProduct(prod)
     setProductDraftLines(
       prod.lines.length > 0
@@ -274,6 +293,10 @@ export function SmartPackagingPage() {
 
   async function handleSaveProductAssignments(e) {
     e.preventDefault()
+    if (!canUpdateAssignments) {
+      setError('برای ذخیرهٔ بسته‌بندی محصولات به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (!editingProduct || savingProduct) return
     setSavingProduct(true)
     setError('')
@@ -341,6 +364,10 @@ export function SmartPackagingPage() {
 
   async function handleSaveRule(e) {
     e.preventDefault()
+    if (!canSaveRule) {
+      setError('برای ذخیرهٔ قانون بسته‌بندی دسترسی کافی ندارید.')
+      return
+    }
     if (!ruleForm.name.trim() || !ruleForm.ingredientId || savingRule) return
     setSavingRule(true)
     setError('')
@@ -392,6 +419,10 @@ export function SmartPackagingPage() {
   }
 
   async function handleDeleteRule(rule) {
+    if (!canDeleteRule) {
+      setError('برای حذف قانون بسته‌بندی دسترسی کافی ندارید.')
+      return
+    }
     if (!window.confirm(`قانون «${rule.name}» حذف شود؟`)) return
     try {
       await apiRequest(`/admin/smart-packaging/rules/${rule.id}`, { method: 'DELETE', token })
@@ -420,7 +451,7 @@ export function SmartPackagingPage() {
               کاتالوگ مرکزی، بسته‌بندی اختصاصی محصولات، موتور قوانین سطح سفارش (بیرون‌بر / ترکیبی) و گزارش سود و انبار — همه در یک صفحه واحد
             </p>
           </div>
-          {activeTab === 'catalog' && (
+          {activeTab === 'catalog' && canCreateCatalog && (
             <button
               type="button"
               className="sp-btn sp-btn-primary"
@@ -432,7 +463,7 @@ export function SmartPackagingPage() {
               + افزودن قلم بسته‌بندی
             </button>
           )}
-          {activeTab === 'rules' && (
+          {activeTab === 'rules' && canSaveRule && (
             <button
               type="button"
               className="sp-btn sp-btn-primary"
@@ -544,9 +575,13 @@ export function SmartPackagingPage() {
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="sp-btn" onClick={() => setCatalogEditorOpen(false)}>انصراف</button>
-                <button type="submit" className="sp-btn sp-btn-primary" disabled={savingCatalog}>
-                  {savingCatalog ? 'در حال ذخیره...' : 'ذخیره در کاتالوگ'}
-                </button>
+                {(catalogForm.ingredientId ? canUpdateCatalog : canCreateCatalog) ? (
+                  <button type="submit" className="sp-btn sp-btn-primary" disabled={savingCatalog}>
+                    {savingCatalog ? 'در حال ذخیره...' : 'ذخیره در کاتالوگ'}
+                  </button>
+                ) : (
+                  <span style={{ fontSize: 12, opacity: 0.75 }}>فقط مشاهده — دسترسی ذخیره ندارید.</span>
+                )}
               </div>
             </form>
           )}
@@ -599,6 +634,7 @@ export function SmartPackagingPage() {
                         </span>
                       </td>
                       <td style={{ display: 'flex', gap: 6 }}>
+                        {canUpdateCatalog ? (
                         <button
                           type="button"
                           className="sp-btn sp-btn-sm"
@@ -626,9 +662,12 @@ export function SmartPackagingPage() {
                         >
                           ویرایش
                         </button>
-                        <button type="button" className="sp-btn sp-btn-sm sp-btn-danger" onClick={() => handleDeleteCatalog(item)}>
-                          {item.orderUsageCount > 0 || item.productUsageCount > 0 ? 'غیرفعال' : 'حذف'}
-                        </button>
+                        ) : null}
+                        {canDeleteCatalog ? (
+                          <button type="button" className="sp-btn sp-btn-sm sp-btn-danger" onClick={() => handleDeleteCatalog(item)}>
+                            {item.orderUsageCount > 0 || item.productUsageCount > 0 ? 'غیرفعال' : 'حذف'}
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -685,13 +724,15 @@ export function SmartPackagingPage() {
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className={`sp-btn sp-btn-sm${isOpen ? ' sp-btn-active' : ''}`}
-                        onClick={() => (isOpen ? setEditingProduct(null) : openProductEditor(p))}
-                      >
-                        {isOpen ? 'بستن' : p.lines.length > 0 ? 'ویرایش' : '+ افزودن'}
-                      </button>
+                      {canUpdateAssignments ? (
+                        <button
+                          type="button"
+                          className={`sp-btn sp-btn-sm${isOpen ? ' sp-btn-active' : ''}`}
+                          onClick={() => (isOpen ? setEditingProduct(null) : openProductEditor(p))}
+                        >
+                          {isOpen ? 'بستن' : p.lines.length > 0 ? 'ویرایش' : '+ افزودن'}
+                        </button>
+                      ) : null}
                     </div>
 
                     {isOpen && (
@@ -947,9 +988,13 @@ export function SmartPackagingPage() {
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="sp-btn" onClick={() => setRuleEditorOpen(false)}>انصراف</button>
-                <button type="submit" className="sp-btn sp-btn-primary" disabled={savingRule}>
-                  {savingRule ? 'در حال ذخیره...' : 'ذخیره قانون'}
-                </button>
+                {canSaveRule ? (
+                  <button type="submit" className="sp-btn sp-btn-primary" disabled={savingRule}>
+                    {savingRule ? 'در حال ذخیره...' : 'ذخیره قانون'}
+                  </button>
+                ) : (
+                  <span style={{ fontSize: 12, opacity: 0.75 }}>فقط مشاهده — دسترسی ذخیره ندارید.</span>
+                )}
               </div>
             </form>
           )}
@@ -990,8 +1035,13 @@ export function SmartPackagingPage() {
                           <span className={`sp-pill ${r.isActive ? 'is-ok' : 'is-bad'}`}>{r.isActive ? 'فعال' : 'غیرفعال'}</span>
                         </td>
                         <td style={{ display: 'flex', gap: 6 }}>
-                          <button type="button" className="sp-btn sp-btn-sm" onClick={() => openRuleEdit(r)}>ویرایش</button>
-                          <button type="button" className="sp-btn sp-btn-sm sp-btn-danger" onClick={() => handleDeleteRule(r)}>حذف</button>
+                          {canSaveRule ? (
+                            <button type="button" className="sp-btn sp-btn-sm" onClick={() => openRuleEdit(r)}>ویرایش</button>
+                          ) : null}
+                          {canDeleteRule ? (
+                            <button type="button" className="sp-btn sp-btn-sm sp-btn-danger" onClick={() => handleDeleteRule(r)}>حذف</button>
+                          ) : null}
+                          {!canSaveRule && !canDeleteRule ? <span style={{ fontSize: 12, opacity: 0.75 }}>—</span> : null}
                         </td>
                       </tr>
                     )

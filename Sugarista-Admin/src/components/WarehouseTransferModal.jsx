@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { hasAnyPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 export const MAIN_WAREHOUSE_KEY = '__MAIN__'
 
@@ -61,6 +62,7 @@ export function WarehouseTransferModal({
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const canTransfer = hasAnyPermission(session, [PERMISSIONS.warehouses.update, PERMISSIONS.inventory.update])
 
   // Initialize modal state whenever opened
   useEffect(() => {
@@ -153,6 +155,10 @@ export function WarehouseTransferModal({
   const handleSubmit = async (event) => {
     event.preventDefault()
     setFormError('')
+    if (!canTransfer) {
+      setFormError('برای ثبت انتقال بین انبارها به دسترسی ویرایش انبار یا ویرایش موجودی نیاز دارید.')
+      return
+    }
 
     if (!destinationKey || sourceKey === destinationKey) {
       setFormError('انبار مبدا و مقصد باید متفاوت و مشخص باشند.')
@@ -424,12 +430,16 @@ export function WarehouseTransferModal({
               <button type="button" className="ghost-button" onClick={onClose}>
                 انصراف
               </button>
-              <button
-                type="submit"
-                disabled={submitting || !canTransferBetweenTwo || availableItems.length === 0}
-              >
-                {submitting ? 'در حال ثبت انتقال...' : 'ثبت حواله انتقال'}
-              </button>
+              {canTransfer ? (
+                <button
+                  type="submit"
+                  disabled={submitting || !canTransferBetweenTwo || availableItems.length === 0}
+                >
+                  {submitting ? 'در حال ثبت انتقال...' : 'ثبت حواله انتقال'}
+                </button>
+              ) : (
+                <span className="table-subtext">فقط مشاهده — ثبت انتقال نیازمند دسترسی ویرایش انبار یا موجودی است.</span>
+              )}
             </div>
           </div>
         </form>

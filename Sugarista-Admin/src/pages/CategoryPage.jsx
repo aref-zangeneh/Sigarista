@@ -19,6 +19,8 @@ export function CategoryPage() {
   } = useAdmin()
 
   const canCreate = hasPermission(session, PERMISSIONS.categories.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.categories.update)
+  const canSave = categoryForm.id ? canUpdate : canCreate
   const [modalOpen, setModalOpen] = useState(false)
   const prevReloadTokenRef = useRef(tableReloadToken)
 
@@ -112,7 +114,16 @@ export function CategoryPage() {
               </button>
             </div>
 
-            <form className="category-modal-form" onSubmit={handleCategorySubmit}>
+            <form
+              className="category-modal-form"
+              onSubmit={(event) => {
+                if (!canSave) {
+                  event.preventDefault()
+                  return
+                }
+                handleCategorySubmit(event)
+              }}
+            >
               <div className="category-modal-grid">
                 <label>
                   <span>نام دسته‌بندی</span>
@@ -204,9 +215,13 @@ export function CategoryPage() {
                 <button type="button" className="ghost-button" onClick={closeModal} disabled={saving}>
                   انصراف
                 </button>
-                <button type="submit" disabled={saving}>
-                  {saving ? 'در حال ذخیره...' : categoryForm.id ? 'ذخیره تغییرات' : 'ایجاد دسته‌بندی'}
-                </button>
+                {canSave ? (
+                  <button type="submit" disabled={saving}>
+                    {saving ? 'در حال ذخیره...' : categoryForm.id ? 'ذخیره تغییرات' : 'ایجاد دسته‌بندی'}
+                  </button>
+                ) : (
+                  <span className="table-subtext">فقط مشاهده — ذخیرهٔ دسته‌بندی نیازمند دسترسی مربوطه است.</span>
+                )}
               </div>
             </form>
           </div>

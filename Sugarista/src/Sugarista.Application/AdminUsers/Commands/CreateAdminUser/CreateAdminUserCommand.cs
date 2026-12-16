@@ -1,5 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.AdminUsers.Commands.CreateAdminUser;
 
@@ -41,9 +43,40 @@ public class CreateAdminUserCommandHandler : IRequestHandler<CreateAdminUserComm
 
     public async Task<Guid> Handle(CreateAdminUserCommand request, CancellationToken cancellationToken)
     {
-        if (request.IsSuperAdmin && !_currentUserService.IsSuperAdmin)
+        var isSuperAdmin = _currentUserService.IsSuperAdmin;
+        if (request.IsSuperAdmin && !isSuperAdmin)
         {
             throw new UnauthorizedAccessException("Only super admins can create other super admins.");
+        }
+
+        var requestedRole = request.Role.Trim();
+        var requestedPermissions = AdminPermissions.NormalizePermissionKeys(request.Permissions);
+
+        if (!isSuperAdmin)
+        {
+            var callerPermissions = _currentUserService.Permissions.ToHashSet(StringComparer.Ordinal);
+            var rolePermissions = await _dbContext.AdminRoles
+                .AsNoTracking()
+                .Where(role => role.Name == requestedRole)
+                .SelectMany(role => role.Permissions)
+                .Select(permission => permission.PermissionKey)
+                .ToListAsync(cancellationToken);
+
+            var canManagePermissions = _currentUserService.HasPermission(AdminPermissions.Users.ManagePermissions);
+            if (!canManagePermissions && (requestedPermissions.Count > 0 || rolePermissions.Count > 0))
+            {
+                throw new UnauthorizedAccessException(
+                    "Assigning permissions or a permission-bearing role requires the manage-permissions permission.");
+            }
+
+            var beyondCallerPermissions = requestedPermissions
+                .Concat(rolePermissions)
+                .FirstOrDefault(permission => !callerPermissions.Contains(permission));
+            if (beyondCallerPermissions is not null)
+            {
+                throw new UnauthorizedAccessException(
+                    $"You cannot grant permissions you do not have: {beyondCallerPermissions}");
+            }
         }
 
         var normalizedUsername = request.Username.Trim().ToLowerInvariant();
@@ -59,7 +92,7 @@ public class CreateAdminUserCommandHandler : IRequestHandler<CreateAdminUserComm
             normalizedUsername,
             request.DisplayName,
             passwordHash: "placeholder",
-            request.Role,
+            requestedRole,
             request.IsActive);
 
         if (request.IsSuperAdmin)
@@ -68,7 +101,7 @@ public class CreateAdminUserCommandHandler : IRequestHandler<CreateAdminUserComm
         }
         else
         {
-            user.ReplacePermissions(request.Permissions);
+            user.ReplacePermissions(requestedPermissions);
         }
 
         user.SetPasswordHash(_adminPasswordService.HashPassword(user, request.Password));

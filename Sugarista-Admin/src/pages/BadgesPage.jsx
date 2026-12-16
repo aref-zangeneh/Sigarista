@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { formatPrice } from '../utils/posCart'
 import { uploadImage } from '../utils/imageUpload'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const emptyBadgeForm = {
   id: '',
@@ -27,6 +28,12 @@ function describeConditions(badge) {
 
 export function BadgesPage() {
   const { session, apiRequest, getReadableError, saving, setSaving, message, error, setMessage, setError } = useAdmin()
+  const canCreateBadge = hasPermission(session, PERMISSIONS.badges.create)
+  const canUpdateBadge = hasPermission(session, PERMISSIONS.badges.update)
+  const canDeleteBadge = hasPermission(session, PERMISSIONS.badges.delete)
+  const canUploadBadgeImage =
+    canCreateBadge || canUpdateBadge || hasPermission(session, PERMISSIONS.uploads.create)
+  const canSaveBadge = badgeForm.id ? canUpdateBadge : canCreateBadge
 
   const [badgeForm, setBadgeForm] = useState(emptyBadgeForm)
   const [badges, setBadges] = useState([])
@@ -55,6 +62,11 @@ export function BadgesPage() {
   const handleImageUpload = async (event) => {
     const file = event.target.files?.[0]
     if (!file) return
+    if (!canUploadBadgeImage) {
+      setError('برای آپلود تصویر بج به دسترسی ایجاد یا ویرایش باشگاه مشتریان نیاز دارید.')
+      event.target.value = ''
+      return
+    }
     setUploading(true)
     setError('')
     try {
@@ -74,6 +86,12 @@ export function BadgesPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (!canSaveBadge) {
+      setError(badgeForm.id
+        ? 'برای ویرایش بج به دسترسی ویرایش باشگاه مشتریان نیاز دارید.'
+        : 'برای ساخت بج به دسترسی ایجاد باشگاه مشتریان نیاز دارید.')
+      return
+    }
     if (!badgeForm.name.trim()) return
     if (!badgeForm.minPaidOrders && !badgeForm.minTotalSpent) {
       setError('حداقل یکی از شرط‌های سفارش یا مبلغ را پر کنید.')
@@ -108,6 +126,7 @@ export function BadgesPage() {
   }
 
   const handleEdit = (badge) => {
+    if (!canUpdateBadge) return
     setBadgeForm({
       id: badge.id,
       name: badge.name ?? '',
@@ -124,6 +143,10 @@ export function BadgesPage() {
   }
 
   const handleDelete = async (badge) => {
+    if (!canDeleteBadge) {
+      setError('برای حذف بج به دسترسی حذف باشگاه مشتریان نیاز دارید.')
+      return
+    }
     if (!window.confirm(`بج «${badge.name}» حذف شود؟ بج‌های کسب‌شدهٔ مشتریان هم حذف می‌شوند.`)) return
     setError('')
     try {
@@ -139,6 +162,10 @@ export function BadgesPage() {
   }
 
   const handleToggle = async (badge) => {
+    if (!canUpdateBadge) {
+      setError('برای تغییر وضعیت بج به دسترسی ویرایش باشگاه مشتریان نیاز دارید.')
+      return
+    }
     setError('')
     try {
       await apiRequest(`/admin/badges/${badge.id}`, {
@@ -221,14 +248,16 @@ export function BadgesPage() {
               </span>
             )}
             <div className="badge-image-actions">
-              <input
-                type="file"
-                accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg"
-                onChange={handleImageUpload}
-                disabled={uploading}
-                className="ltr-text"
-              />
-              {badgeForm.imageUrl ? (
+              {canUploadBadgeImage ? (
+                <input
+                  type="file"
+                  accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg"
+                  onChange={handleImageUpload}
+                  disabled={uploading}
+                  className="ltr-text"
+                />
+              ) : null}
+              {badgeForm.imageUrl && canUploadBadgeImage ? (
                 <button type="button" className="link-button" onClick={() => setBadgeForm((current) => ({ ...current, imageUrl: '' }))}>
                   حذف تصویر
                 </button>
@@ -280,9 +309,13 @@ export function BadgesPage() {
           </label>
         </div>
 
-        <button type="submit" disabled={saving || uploading}>
-          {saving ? 'در حال ذخیره...' : 'ذخیره بج'}
-        </button>
+        {canSaveBadge ? (
+          <button type="submit" disabled={saving || uploading}>
+            {saving ? 'در حال ذخیره...' : 'ذخیره بج'}
+          </button>
+        ) : (
+          <p className="feedback">فقط مشاهده — بدون دسترسی ایجاد یا ویرایش بج</p>
+        )}
       </form>
 
       <div className="panel list-panel-wrap">
@@ -334,15 +367,24 @@ export function BadgesPage() {
                     <td>{badge.isEnabled ? 'فعال' : 'غیرفعال'}</td>
                     <td>
                       <div className="table-actions">
-                        <button type="button" className="link-button" onClick={() => handleEdit(badge)}>
-                          ویرایش
-                        </button>
-                        <button type="button" className="link-button" onClick={() => handleToggle(badge)}>
-                          {badge.isEnabled ? 'غیرفعال' : 'فعال'}
-                        </button>
-                        <button type="button" className="link-button link-danger" onClick={() => handleDelete(badge)}>
-                          حذف
-                        </button>
+                        {canUpdateBadge ? (
+                          <>
+                            <button type="button" className="link-button" onClick={() => handleEdit(badge)}>
+                              ویرایش
+                            </button>
+                            <button type="button" className="link-button" onClick={() => handleToggle(badge)}>
+                              {badge.isEnabled ? 'غیرفعال' : 'فعال'}
+                            </button>
+                          </>
+                        ) : null}
+                        {canDeleteBadge ? (
+                          <button type="button" className="link-button link-danger" onClick={() => handleDelete(badge)}>
+                            حذف
+                          </button>
+                        ) : null}
+                        {!canUpdateBadge && !canDeleteBadge ? (
+                          <span className="fixed-note">فقط مشاهده</span>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

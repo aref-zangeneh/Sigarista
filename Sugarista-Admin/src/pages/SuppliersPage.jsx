@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { SupplierProposalsPanel } from '../components/SupplierProposalsPanel.jsx'
+import { hasAnyPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const emptySupplierForm = {
   id: '',
@@ -24,6 +25,9 @@ const phonesForEdit = (supplier) => {
 
 export function SuppliersPage() {
   const { session, apiRequest, getReadableError, saving, setSaving, setMessage, setError } = useAdmin()
+  const canCreate = hasAnyPermission(session, [PERMISSIONS.suppliers.create, PERMISSIONS.ingredients.create])
+  const canUpdate = hasAnyPermission(session, [PERMISSIONS.suppliers.update, PERMISSIONS.ingredients.update])
+  const canDelete = hasAnyPermission(session, [PERMISSIONS.suppliers.delete, PERMISSIONS.ingredients.delete])
 
   const [supplierForm, setSupplierForm] = useState(emptySupplierForm)
   const [suppliers, setSuppliers] = useState([])
@@ -80,6 +84,10 @@ export function SuppliersPage() {
   }, [session?.token, apiRequest])
 
   const handleDelete = async (supplier) => {
+    if (!canDelete) {
+      setError('برای حذف تامین‌کننده به دسترسی حذف تامین‌کنندگان نیاز دارید.')
+      return
+    }
     if (!window.confirm(`حذف تامین‌کننده «${supplier.persianName}»؟\nارتباطش با اقلام حذف می‌شود اما خریدهای ثبت‌شده حفظ می‌شوند.`)) {
       return
     }
@@ -177,6 +185,10 @@ export function SuppliersPage() {
         className="panel form-panel"
         onSubmit={async (event) => {
           event.preventDefault()
+          if (supplierForm.id ? !canUpdate : !canCreate) {
+            setError('برای ذخیرهٔ تامین‌کننده دسترسی کافی ندارید.')
+            return
+          }
           setSaving(true)
           setError('')
           setMessage('')
@@ -369,20 +381,24 @@ export function SuppliersPage() {
                   <td>{supplier.isActive ? 'فعال' : 'غیرفعال'}</td>
                   <td>
                     <div className="table-actions">
-                      <button type="button" className="link-button" onClick={() => setSupplierForm({
-                        id: supplier.id,
-                        persianName: supplier.persianName,
-                        phoneNumbers: phonesForEdit(supplier),
-                        contactName: supplier.contactName ?? '',
-                        notes: supplier.notes ?? '',
-                        displayOrder: supplier.displayOrder ?? 0,
-                        isActive: supplier.isActive,
-                      })}>
-                        ویرایش
-                      </button>
-                      <button type="button" className="link-button link-danger" onClick={() => handleDelete(supplier)}>
-                        حذف
-                      </button>
+                      {canUpdate ? (
+                        <button type="button" className="link-button" onClick={() => setSupplierForm({
+                          id: supplier.id,
+                          persianName: supplier.persianName,
+                          phoneNumbers: phonesForEdit(supplier),
+                          contactName: supplier.contactName ?? '',
+                          notes: supplier.notes ?? '',
+                          displayOrder: supplier.displayOrder ?? 0,
+                          isActive: supplier.isActive,
+                        })}>
+                          ویرایش
+                        </button>
+                      ) : null}
+                      {canDelete ? (
+                        <button type="button" className="link-button link-danger" onClick={() => handleDelete(supplier)}>
+                          حذف
+                        </button>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

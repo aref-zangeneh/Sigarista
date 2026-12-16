@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { formatPrice } from '../utils/posCart'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const emptyMethodForm = {
   id: '',
@@ -17,6 +18,10 @@ const emptyPackagingRow = { ingredientId: '', quantityPerOrder: 1 }
 
 export function DeliveryMethodsPage() {
   const { session, apiRequest, getReadableError, saving, setSaving, message, error, setMessage, setError } = useAdmin()
+  const canCreate = hasPermission(session, PERMISSIONS['delivery-methods'].create)
+  const canUpdate = hasPermission(session, PERMISSIONS['delivery-methods'].update)
+  const canDelete = hasPermission(session, PERMISSIONS['delivery-methods'].delete)
+  const canSaveForm = methodForm.id ? canUpdate : canCreate
 
   const [methodForm, setMethodForm] = useState(emptyMethodForm)
   const [packagingRow, setPackagingRow] = useState(emptyPackagingRow)
@@ -58,6 +63,10 @@ export function DeliveryMethodsPage() {
   }, [session?.token])
 
   const handleDelete = async (method) => {
+    if (!canDelete) {
+      setError('برای حذف روش تحویل به دسترسی حذف روش‌های تحویل نیاز دارید.')
+      return
+    }
     if (!window.confirm(`حذف روش تحویل «${method.persianName}»؟\nسفارش‌های قبلی حفظ می‌شوند اما این روش از صندوق فروش حذف می‌شود.`)) {
       return
     }
@@ -102,6 +111,10 @@ export function DeliveryMethodsPage() {
         className="panel form-panel"
         onSubmit={async (event) => {
           event.preventDefault()
+          if (!canSaveForm) {
+            setError('برای ذخیرهٔ روش تحویل دسترسی کافی ندارید.')
+            return
+          }
           setSaving(true)
           setError('')
           setMessage('')
@@ -293,9 +306,13 @@ export function DeliveryMethodsPage() {
           </ul>
         </div>
 
-        <button type="submit" disabled={saving}>
-          {saving ? 'در حال ذخیره...' : 'ذخیره روش تحویل'}
-        </button>
+        {canSaveForm ? (
+          <button type="submit" disabled={saving}>
+            {saving ? 'در حال ذخیره...' : 'ذخیره روش تحویل'}
+          </button>
+        ) : (
+          <p className="feedback">فقط مشاهده — ایجاد/ویرایش روش تحویل نیازمند دسترسی مربوطه است.</p>
+        )}
       </form>
 
       <section className="panel list-panel">
@@ -342,6 +359,7 @@ export function DeliveryMethodsPage() {
                   <td>{method.isActive ? 'فعال' : 'غیرفعال'}</td>
                   <td>
                     <div className="table-actions">
+                      {canUpdate ? (
                       <button
                         type="button"
                         className="link-button"
@@ -363,9 +381,12 @@ export function DeliveryMethodsPage() {
                       >
                         ویرایش
                       </button>
-                      <button type="button" className="link-button link-danger" onClick={() => handleDelete(method)}>
-                        حذف
-                      </button>
+                      ) : null}
+                      {canDelete ? (
+                        <button type="button" className="link-button link-danger" onClick={() => handleDelete(method)}>
+                          حذف
+                        </button>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

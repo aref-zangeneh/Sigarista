@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import {
   SMS_PROVIDER_TYPES,
   formatSmsDateTime,
@@ -28,6 +29,7 @@ const LINE_EMPTY = { number: '', label: '', isDefault: false }
 
 export function SmsProvidersPage() {
   const { session } = useAdmin()
+  const canManageProviders = hasPermission(session, PERMISSIONS['sms-providers'].view)
   const [providers, setProviders] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [flash, setFlash] = useState('')
@@ -47,6 +49,10 @@ export function SmsProvidersPage() {
   }, [session.token, load])
 
   const save = async () => {
+    if (!canManageProviders) {
+      setError('برای مدیریت سرویس‌دهندگان پیامک دسترسی کافی ندارید.')
+      return
+    }
     setBusy(true)
     setError('')
     setFlash('')
@@ -83,6 +89,10 @@ export function SmsProvidersPage() {
   }
 
   const remove = async (provider) => {
+    if (!canManageProviders) {
+      setError('برای حذف سرویس‌دهنده دسترسی کافی ندارید.')
+      return
+    }
     setBusy(true)
     try {
       await apiRequest(`/admin/sms/providers/${provider.id}`, { method: 'DELETE', token: session.token })
@@ -246,7 +256,7 @@ export function SmsProvidersPage() {
             </label>
           </div>
           <div className="sms-actions">
-            <button type="button" className="sms-btn" disabled={busy || !form.name.trim()} onClick={save}>
+            <button type="button" className="sms-btn" disabled={busy || !form.name.trim() || !canManageProviders} onClick={save}>
               {form.id ? 'ذخیرهٔ تغییرات' : 'افزودن'}
             </button>
             {form.id ? (
@@ -321,11 +331,11 @@ export function SmsProvidersPage() {
                     >
                       ویرایش
                     </button>
-                    <button type="button" className="sms-inline-btn" onClick={() => testConnection(provider)} disabled={busy}>تست اتصال</button>
+                    <button type="button" className="sms-inline-btn" onClick={() => testConnection(provider)} disabled={busy || !canManageProviders}>تست اتصال</button>
                     {provider.supportsCredit ? (
-                      <button type="button" className="sms-inline-btn" onClick={() => checkCredit(provider)} disabled={busy}>اعتبار</button>
+                      <button type="button" className="sms-inline-btn" onClick={() => checkCredit(provider)} disabled={busy || !canManageProviders}>اعتبار</button>
                     ) : null}
-                    <button type="button" className="sms-inline-btn sms-inline-btn--danger" onClick={() => remove(provider)} disabled={busy}>حذف</button>
+                    <button type="button" className="sms-inline-btn sms-inline-btn--danger" onClick={() => remove(provider)} disabled={busy || !canManageProviders}>حذف</button>
                   </td>
                 </tr>
               ))}

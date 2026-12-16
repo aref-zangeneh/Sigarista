@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi.js'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions.js'
 import {
   SMS_STATUS_LABELS,
   formatSmsDateTime,
@@ -8,7 +9,9 @@ import {
   toneClass,
 } from '../utils/smsHelpers.js'
 
-export function SmsOtpMonitorCard({ token }) {
+export function SmsOtpMonitorCard({ token, session }) {
+  const canSendSingle = hasPermission(session, PERMISSIONS['sms-dashboard'].sendSingle)
+  const canViewHistory = hasPermission(session, PERMISSIONS['sms-dashboard'].viewHistory)
   const [diag, setDiag] = useState(null)
   const [loading, setLoading] = useState(false)
   const [testMobile, setTestMobile] = useState('')
@@ -37,6 +40,10 @@ export function SmsOtpMonitorCard({ token }) {
 
   const sendTestOtp = async (event) => {
     event.preventDefault()
+    if (!canSendSingle) {
+      setError('برای ارسال کد OTP آزمایشی به دسترسی ارسال تکی پیامک نیاز دارید.')
+      return
+    }
     if (!testMobile.trim() || sendingTest) return
     setSendingTest(true)
     setError('')
@@ -64,6 +71,10 @@ export function SmsOtpMonitorCard({ token }) {
 
   const refreshDeliveryStatus = async (messageId) => {
     if (!messageId || refreshingId) return
+    if (!canViewHistory) {
+      setError('برای استعلام وضعیت به دسترسی مشاهدهٔ تاریخچهٔ پیامک نیاز دارید.')
+      return
+    }
     setRefreshingId(messageId)
     setError('')
     setFlash('')
@@ -175,6 +186,11 @@ export function SmsOtpMonitorCard({ token }) {
         </div>
       ) : null}
 
+      {!canSendSingle ? (
+        <p style={{ fontSize: 12, color: 'var(--muted, #6b7280)', marginBottom: 14 }}>
+          ارسال کد OTP آزمایشی نیازمند دسترسی «ارسال تکی و تست OTP» است.
+        </p>
+      ) : (
       <form
         onSubmit={sendTestOtp}
         className="sms-row"
@@ -205,7 +221,7 @@ export function SmsOtpMonitorCard({ token }) {
         >
           {sendingTest ? 'در حال ارسال…' : 'ارسال کد OTP آزمایشی'}
         </button>
-        {testResult?.messageId ? (
+        {testResult?.messageId && canViewHistory ? (
           <button
             type="button"
             className="sms-btn sms-btn--secondary"
@@ -217,6 +233,7 @@ export function SmsOtpMonitorCard({ token }) {
           </button>
         ) : null}
       </form>
+      )}
 
       {testResult ? (
         <div
@@ -275,7 +292,7 @@ export function SmsOtpMonitorCard({ token }) {
               </td>
               <td style={{ fontSize: 12 }}>{formatSmsDateTime(row.requestedAt)}</td>
               <td>
-                {row.canRefreshStatus ? (
+                {row.canRefreshStatus && canViewHistory ? (
                   <button
                     type="button"
                     className="sms-inline-btn"

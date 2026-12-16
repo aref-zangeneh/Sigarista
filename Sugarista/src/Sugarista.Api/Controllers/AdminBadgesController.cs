@@ -29,7 +29,7 @@ public class AdminBadgesController : ApiControllerBase
     }
 
     [HttpPost]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequirePermission(AdminPermissions.Customers.Create)]
     public async Task<ActionResult<AdminBadgeDto>> Create(
         [FromBody] UpsertBadgeCommand request,
         CancellationToken cancellationToken = default)
@@ -50,7 +50,7 @@ public class AdminBadgesController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequirePermission(AdminPermissions.Customers.Delete)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
         await Mediator.Send(new DeleteBadgeCommand(id), cancellationToken);
@@ -58,7 +58,10 @@ public class AdminBadgesController : ApiControllerBase
     }
 
     [HttpPost("image")]
-    [RequirePermission(AdminPermissions.Uploads.Create)]
+    [RequireAnyPermission(
+        AdminPermissions.Uploads.Create,
+        AdminPermissions.Customers.Create,
+        AdminPermissions.Customers.Update)]
     [RequestSizeLimit(8 * 1024 * 1024)]
     public async Task<ActionResult<UploadBadgeImageResultDto>> UploadImage(
         IFormFile file,

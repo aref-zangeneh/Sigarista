@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sugarista.Api.Authorization;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.CustomerGroups;
 using Sugarista.Application.CustomerSubscriptions;
 using Sugarista.Application.SubscriptionPackages;
@@ -18,6 +19,16 @@ namespace Sugarista.Api.Controllers;
 [Route("api/admin/customer-groups")]
 public class AdminCustomerGroupsController : ApiControllerBase
 {
+    private readonly ICurrentUserService _currentUser;
+
+    public AdminCustomerGroupsController(ICurrentUserService currentUser)
+    {
+        _currentUser = currentUser;
+    }
+
+    private bool Can(string permission) =>
+        _currentUser.IsSuperAdmin || _currentUser.HasPermission(permission);
+
     [HttpGet]
     [RequirePermission(AdminPermissions.Customers.View)]
     public async Task<ActionResult<IReadOnlyCollection<AdminCustomerGroupDto>>> Get(
@@ -27,16 +38,24 @@ public class AdminCustomerGroupsController : ApiControllerBase
     }
 
     [HttpPost]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequireAnyPermission(AdminPermissions.Customers.Create, AdminPermissions.Customers.Update)]
     public async Task<ActionResult<AdminCustomerGroupDto>> Upsert(
         [FromBody] UpsertCustomerGroupCommand command,
         CancellationToken cancellationToken = default)
     {
+        var requiredPermission = command.Id == Guid.Empty
+            ? AdminPermissions.Customers.Create
+            : AdminPermissions.Customers.Update;
+        if (!Can(requiredPermission))
+        {
+            return Forbid();
+        }
+
         return Ok(await Mediator.Send(command, cancellationToken));
     }
 
     [HttpDelete("{id:guid}")]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequirePermission(AdminPermissions.Customers.Delete)]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
         try
@@ -55,6 +74,16 @@ public class AdminCustomerGroupsController : ApiControllerBase
 [Route("api/admin/subscription-packages")]
 public class AdminSubscriptionPackagesController : ApiControllerBase
 {
+    private readonly ICurrentUserService _currentUser;
+
+    public AdminSubscriptionPackagesController(ICurrentUserService currentUser)
+    {
+        _currentUser = currentUser;
+    }
+
+    private bool Can(string permission) =>
+        _currentUser.IsSuperAdmin || _currentUser.HasPermission(permission);
+
     [HttpGet]
     [RequirePermission(AdminPermissions.Customers.View)]
     public async Task<ActionResult<IReadOnlyCollection<AdminSubscriptionPackageDto>>> Get(
@@ -64,16 +93,24 @@ public class AdminSubscriptionPackagesController : ApiControllerBase
     }
 
     [HttpPost]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequireAnyPermission(AdminPermissions.Customers.Create, AdminPermissions.Customers.Update)]
     public async Task<ActionResult<AdminSubscriptionPackageDto>> Upsert(
         [FromBody] UpsertSubscriptionPackageCommand command,
         CancellationToken cancellationToken = default)
     {
+        var requiredPermission = command.Id == Guid.Empty
+            ? AdminPermissions.Customers.Create
+            : AdminPermissions.Customers.Update;
+        if (!Can(requiredPermission))
+        {
+            return Forbid();
+        }
+
         return Ok(await Mediator.Send(command, cancellationToken));
     }
 
     [HttpDelete("{id:guid}")]
-    [RequirePermission(AdminPermissions.Customers.Update)]
+    [RequirePermission(AdminPermissions.Customers.Delete)]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken = default)
     {
         try

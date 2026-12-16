@@ -1,4 +1,5 @@
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import './MenuSectionMinimal.css'
 
@@ -19,6 +20,9 @@ export function AddonsPage() {
     splitTags,
     emptyAddonForm,
   } = useAdmin()
+  const canCreate = hasPermission(session, PERMISSIONS.addons.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.addons.update)
+  const canSave = addonForm.id ? canUpdate : canCreate
 
   return (
       <section className="two-column-layout menu-minimal-scope">
@@ -26,6 +30,10 @@ export function AddonsPage() {
           className="panel form-panel"
           onSubmit={async (event) => {
             event.preventDefault()
+            if (!canSave) {
+              setError(addonForm.id ? 'برای ویرایش افزودنی به دسترسی ویرایش افزودنی‌ها نیاز دارید.' : 'برای ایجاد افزودنی به دسترسی ایجاد افزودنی نیاز دارید.')
+              return
+            }
             setSaving(true)
             setError('')
             setMessage('')
@@ -188,9 +196,13 @@ export function AddonsPage() {
             />
             <span>افزودنی فعال باشد</span>
           </label>
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره...' : 'ذخیره افزودنی'}
-          </button>
+          {canSave ? (
+            <button type="submit" disabled={saving}>
+              {saving ? 'در حال ذخیره...' : 'ذخیره افزودنی'}
+            </button>
+          ) : (
+            <p className="table-subtext">فقط مشاهده — ذخیرهٔ افزودنی نیازمند دسترسی مربوطه است.</p>
+          )}
         </form>
     
         <section className="panel list-panel">

@@ -1,3 +1,5 @@
+using Sugarista.Domain.Exceptions;
+
 namespace Sugarista.Domain.Constants;
 
 public static class AdminPermissions
@@ -8,7 +10,6 @@ public static class AdminPermissions
     public static class Dashboard
     {
         public const string View = "admin.dashboard.view";
-        public const string Update = "admin.dashboard.update";
     }
 
     public static class CostDashboard
@@ -288,7 +289,6 @@ public static class AdminPermissions
         public const string View = "admin.accounting.view";
         public const string Create = "admin.accounting.create";
         public const string Update = "admin.accounting.update";
-        public const string Delete = "admin.accounting.delete";
     }
 
     public static class Exports
@@ -371,7 +371,6 @@ public static class AdminPermissions
     [
         // ── ۱. اصلی ─────────────────────────────────────────────────────────
         new(Dashboard.View, "dashboard", "view", "نمای کلی", "مشاهده داشبورد", "main", "اصلی"),
-        new(Dashboard.Update, "dashboard", "update", "نمای کلی", "ویرایش تنظیمات داشبورد", "main", "اصلی"),
         new(CostDashboard.View, "cost-dashboard", "view", "کاست کنترل و قیمت‌گذاری", "مشاهده", "main", "اصلی"),
         new(CostDashboard.Update, "cost-dashboard", "update", "کاست کنترل و قیمت‌گذاری", "ویرایش و ذخیره قیمت‌گذاری", "main", "اصلی"),
         new(Orders.View, "orders", "view", "سفارش‌ها", "مشاهده", "main", "اصلی"),
@@ -497,7 +496,6 @@ public static class AdminPermissions
         new(Accounting.View, "accounting", "view", "حسابداری", "مشاهده", "sales", "فروش و مالی"),
         new(Accounting.Create, "accounting", "create", "حسابداری", "ثبت سند / سرمایه", "sales", "فروش و مالی"),
         new(Accounting.Update, "accounting", "update", "حسابداری", "ویرایش شرکا / تقسیم سود", "sales", "فروش و مالی"),
-        new(Accounting.Delete, "accounting", "delete", "حسابداری", "حذف / لغو", "sales", "فروش و مالی"),
         new(Exports.View, "exports", "view", "خروجی اکسل", "مشاهده و دانلود گزارش اکسل", "sales", "فروش و مالی"),
         new(Affiliates.View, "affiliates", "view", "همکاری در فروش (Affiliate)", "مشاهده بازاریاب‌ها، تسویه‌ها و آمار", "sales", "فروش و مالی"),
         new(Affiliates.Update, "affiliates", "update", "همکاری در فروش (Affiliate)", "تایید، سطوح، تسویه، کدها و بانک محتوا", "sales", "فروش و مالی"),
@@ -567,6 +565,27 @@ public static class AdminPermissions
 
     public static bool IsValid(string? permissionKey) =>
         !string.IsNullOrWhiteSpace(permissionKey) && AllKeys.Contains(permissionKey);
+
+    /// <summary>
+    /// Trims, removes empty/duplicate entries and rejects any key that is not
+    /// part of the catalog. Used by user/role permission replacement.
+    /// </summary>
+    public static IReadOnlyList<string> NormalizePermissionKeys(IEnumerable<string>? permissionKeys)
+    {
+        var normalized = (permissionKeys ?? [])
+            .Select(key => key?.Trim() ?? string.Empty)
+            .Where(key => key.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var invalid = normalized.FirstOrDefault(key => !IsValid(key));
+        if (invalid is not null)
+        {
+            throw new DomainException($"مجوز نامعتبر: {invalid}");
+        }
+
+        return normalized;
+    }
 
     public static string ViewPermissionForSection(string sectionId) =>
         Catalog.First(permission => permission.SectionId == sectionId && permission.Action == "view").Key;

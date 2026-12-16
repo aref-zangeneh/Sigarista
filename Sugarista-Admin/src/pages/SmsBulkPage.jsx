@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import {
   SMS_KIND_LABELS,
   campaignStatusLabel,
@@ -19,6 +20,10 @@ function parseManualRecipients(raw) {
 
 export function SmsBulkPage() {
   const { session } = useAdmin()
+  const canManageGroups = hasPermission(session, PERMISSIONS['sms-groups'].view)
+  const canManageProviders = hasPermission(session, PERMISSIONS['sms-providers'].view)
+  const canManageTemplates = hasPermission(session, PERMISSIONS['sms-templates'].view)
+  const canViewHistory = hasPermission(session, PERMISSIONS['sms-history'].view)
   const [groups, setGroups] = useState([])
   const [providers, setProviders] = useState([])
   const [templates, setTemplates] = useState([])
@@ -42,6 +47,10 @@ export function SmsBulkPage() {
   const providerLines = selectedProvider?.senderLines ?? []
 
   const loadCampaigns = async () => {
+    if (!canViewHistory) {
+      setCampaigns([])
+      return
+    }
     try {
       const data = await apiRequest('/admin/sms/campaigns?page=1&pageSize=10', { token: session.token })
       setCampaigns(data?.items ?? [])
@@ -51,13 +60,25 @@ export function SmsBulkPage() {
   }
 
   useEffect(() => {
-    apiRequest('/admin/sms/groups', { token: session.token }).then(setGroups).catch(() => {})
-    apiRequest('/admin/sms/providers', { token: session.token }).then(setProviders).catch(() => {})
-    apiRequest('/admin/sms/templates', { token: session.token })
-      .then((list) => setTemplates((list ?? []).filter((template) => template.isActive)))
-      .catch(() => {})
+    if (canManageGroups) {
+      apiRequest('/admin/sms/groups', { token: session.token }).then(setGroups).catch(() => {})
+    } else {
+      setGroups([])
+    }
+    if (canManageProviders) {
+      apiRequest('/admin/sms/providers', { token: session.token }).then(setProviders).catch(() => {})
+    } else {
+      setProviders([])
+    }
+    if (canManageTemplates) {
+      apiRequest('/admin/sms/templates', { token: session.token })
+        .then((list) => setTemplates((list ?? []).filter((template) => template.isActive)))
+        .catch(() => {})
+    } else {
+      setTemplates([])
+    }
     loadCampaigns()
-  }, [session.token])
+  }, [session.token, canManageGroups, canManageProviders, canManageTemplates, canViewHistory])
 
   const onCsvFile = (file) => {
     if (!file) return

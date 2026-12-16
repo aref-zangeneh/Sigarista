@@ -21,6 +21,11 @@ public class DeactivateAdminUserCommandHandler : IRequestHandler<DeactivateAdmin
             .FirstOrDefaultAsync(adminUser => adminUser.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException("Admin user was not found.");
 
+        if (user.IsSuperAdmin && !_currentUserService.IsSuperAdmin)
+        {
+            throw new UnauthorizedAccessException("Only super admins can deactivate super admin accounts.");
+        }
+
         if (Guid.TryParse(_currentUserService.UserId, out var currentUserId) && currentUserId == user.Id)
         {
             throw new InvalidOperationException("You cannot deactivate your own account.");

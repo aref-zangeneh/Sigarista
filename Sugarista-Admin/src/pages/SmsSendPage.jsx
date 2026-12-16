@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { SMS_KIND_LABELS } from '../utils/smsHelpers'
 import './sms.css'
 
 export function SmsSendPage() {
   const { session } = useAdmin()
+  const canManageProviders = hasPermission(session, PERMISSIONS['sms-providers'].view)
+  const canManageTemplates = hasPermission(session, PERMISSIONS['sms-templates'].view)
   const [providers, setProviders] = useState([])
   const [templates, setTemplates] = useState([])
   const [mobile, setMobile] = useState('')
@@ -21,13 +24,21 @@ export function SmsSendPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    apiRequest('/admin/sms/providers', { token: session.token })
-      .then(setProviders)
-      .catch(() => {})
-    apiRequest('/admin/sms/templates', { token: session.token })
-      .then((list) => setTemplates((list ?? []).filter((template) => template.isActive)))
-      .catch(() => {})
-  }, [session.token])
+    if (canManageProviders) {
+      apiRequest('/admin/sms/providers', { token: session.token })
+        .then(setProviders)
+        .catch(() => {})
+    } else {
+      setProviders([])
+    }
+    if (canManageTemplates) {
+      apiRequest('/admin/sms/templates', { token: session.token })
+        .then((list) => setTemplates((list ?? []).filter((template) => template.isActive)))
+        .catch(() => {})
+    } else {
+      setTemplates([])
+    }
+  }, [session.token, canManageProviders, canManageTemplates])
 
   const selectedProvider = providers.find((provider) => provider.id === providerId)
   const providerLines = selectedProvider?.senderLines ?? []

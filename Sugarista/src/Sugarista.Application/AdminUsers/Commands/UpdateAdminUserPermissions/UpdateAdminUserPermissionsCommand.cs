@@ -1,5 +1,6 @@
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.AdminUsers.Commands.UpdateAdminUserPermissions;
 
@@ -37,16 +38,31 @@ public class UpdateAdminUserPermissionsCommandHandler : IRequestHandler<UpdateAd
             throw new InvalidOperationException("You cannot change your own permissions.");
         }
 
+        var normalizedKeys = AdminPermissions.NormalizePermissionKeys(request.Permissions);
+
+        if (!_currentUserService.IsSuperAdmin)
+        {
+            if (!_currentUserService.HasPermission(AdminPermissions.Users.ManagePermissions))
+            {
+                throw new UnauthorizedAccessException(
+                    "You need the manage-permissions permission to change user permissions.");
+            }
+
+            var callerPermissions = _currentUserService.Permissions.ToHashSet(StringComparer.Ordinal);
+            var beyondCallerPermissions = normalizedKeys
+                .FirstOrDefault(permission => !callerPermissions.Contains(permission));
+            if (beyondCallerPermissions is not null)
+            {
+                throw new UnauthorizedAccessException(
+                    $"You cannot grant permissions you do not have: {beyondCallerPermissions}");
+            }
+        }
+
         if (user.Permissions.Count > 0)
         {
             _dbContext.AdminUserPermissions.RemoveRange(user.Permissions.ToList());
             user.Permissions.Clear();
         }
-
-        var normalizedKeys = request.Permissions
-            .Where(AdminPermissions.IsValid)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
 
         foreach (var permissionKey in normalizedKeys)
         {

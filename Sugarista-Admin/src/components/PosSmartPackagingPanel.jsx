@@ -36,6 +36,7 @@ export function PosSmartPackagingPanel({
   onSummaryChange,
   isOpen,
   onToggleOpen,
+  canEdit = false,
 }) {
   const [catalog, setCatalog] = useState([])
   const [optionalSearch, setOptionalSearch] = useState('')
@@ -167,6 +168,7 @@ export function PosSmartPackagingPanel({
   }
 
   function stepLineQty(target, delta) {
+    if (!canEdit) return
     const nextLines = (lines ?? []).map((l) => {
       if (l.ingredientId !== target.ingredientId || normalizeScope(l.scope) !== normalizeScope(target.scope)) return l
       const nextQty = Math.max(0, Number(l.quantity || 0) + delta)
@@ -193,6 +195,7 @@ export function PosSmartPackagingPanel({
   }
 
   function addOptionalItem(catItem) {
+    if (!canEdit) return
     const existingIdx = (lines ?? []).findIndex(
       (l) => l.ingredientId === catItem.ingredientId && normalizeScope(l.scope) === 'Optional',
     )
@@ -258,11 +261,15 @@ export function PosSmartPackagingPanel({
           {line.sourceReason ? ` · ${line.sourceReason}` : ''}
         </span>
       </div>
-      <div className="pos-packaging-stepper">
-        <button type="button" className="pos-packaging-step-btn" onClick={() => stepLineQty(line, 1)}>+</button>
+      {canEdit ? (
+        <div className="pos-packaging-stepper">
+          <button type="button" className="pos-packaging-step-btn" onClick={() => stepLineQty(line, 1)}>+</button>
+          <strong className="pos-packaging-qty">{toPersianNumber(line.quantity)}</strong>
+          <button type="button" className="pos-packaging-step-btn" onClick={() => stepLineQty(line, -1)}>−</button>
+        </div>
+      ) : (
         <strong className="pos-packaging-qty">{toPersianNumber(line.quantity)}</strong>
-        <button type="button" className="pos-packaging-step-btn" onClick={() => stepLineQty(line, -1)}>−</button>
-      </div>
+      )}
     </div>
   )
 
@@ -304,40 +311,48 @@ export function PosSmartPackagingPanel({
           <div style={{ display: 'grid', gap: 5 }}>
             <small style={{ fontWeight: 800, opacity: 0.78 }}>۳. بسته‌بندی اختیاری</small>
             {optionalLines.map(renderLineRow)}
-            <input
-              type="text"
-              placeholder="جستجو و افزودن (کاتلری، هدیه، پاکت اضافه)..."
-              value={optionalSearch}
-              onChange={(e) => setOptionalSearch(e.target.value)}
-              style={{ fontSize: '0.77rem', padding: '5px 8px', borderRadius: 8 }}
-            />
-            {optionalCatalogMatches.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                {optionalCatalogMatches.map((c) => (
-                  <button
-                    key={c.ingredientId}
-                    type="button"
-                    className="pos-secondary-button"
-                    style={{ fontSize: '0.71rem', padding: '3px 8px' }}
-                    onClick={() => addOptionalItem(c)}
-                  >
-                    + {c.name} ({c.isChargeable ? `${formatPrice(c.customerPrice)} ت` : 'رایگان'})
-                  </button>
-                ))}
-              </div>
+            {canEdit ? (
+              <>
+                <input
+                  type="text"
+                  placeholder="جستجو و افزودن (کاتلری، هدیه، پاکت اضافه)..."
+                  value={optionalSearch}
+                  onChange={(e) => setOptionalSearch(e.target.value)}
+                  style={{ fontSize: '0.77rem', padding: '5px 8px', borderRadius: 8 }}
+                />
+                {optionalCatalogMatches.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {optionalCatalogMatches.map((c) => (
+                      <button
+                        key={c.ingredientId}
+                        type="button"
+                        className="pos-secondary-button"
+                        style={{ fontSize: '0.71rem', padding: '3px 8px' }}
+                        onClick={() => addOptionalItem(c)}
+                      >
+                        + {c.name} ({c.isChargeable ? `${formatPrice(c.customerPrice)} ت` : 'رایگان'})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <small style={{ opacity: 0.75 }}>فقط مشاهده — برای تغییر بسته‌بندی به دسترسی ثبت/ویرایش سفارش نیاز دارید.</small>
             )}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6, borderTop: '1px dashed var(--pos-border)' }}>
             <strong style={{ fontSize: '0.8rem' }}>جمع بسته‌بندی: {formatPrice(totalCharge)} ت</strong>
-            <button
-              type="button"
-              className="pos-secondary-button"
-              style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-              onClick={() => evaluateFromServer(true)}
-            >
-              ↻ بازنشانی پیشنهادها
-            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className="pos-secondary-button"
+                style={{ fontSize: '0.72rem', padding: '3px 8px' }}
+                onClick={() => evaluateFromServer(true)}
+              >
+                ↻ بازنشانی پیشنهادها
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

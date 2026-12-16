@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { toPersian, toPersianNumberString } from '../utils/smsHelpers'
 import './sms.css'
 
@@ -18,6 +19,8 @@ const EMPTY_FORM = {
 
 export function SmsContactsPage() {
   const { session } = useAdmin()
+  const canManageGroups = hasPermission(session, PERMISSIONS['sms-groups'].view)
+  const canExportReports = hasPermission(session, PERMISSIONS['sms-contacts'].exportReports)
   const [rows, setRows] = useState({ items: [], total: 0 })
   const [groups, setGroups] = useState([])
   const [search, setSearch] = useState('')
@@ -44,8 +47,12 @@ export function SmsContactsPage() {
   }, [session.token, page, pageSize, search])
 
   useEffect(() => {
+    if (!canManageGroups) {
+      setGroups([])
+      return
+    }
     apiRequest('/admin/sms/groups', { token: session.token }).then(setGroups).catch(() => {})
-  }, [session.token])
+  }, [session.token, canManageGroups])
 
   useEffect(() => {
     if (session.token) load()
@@ -160,6 +167,10 @@ export function SmsContactsPage() {
   }
 
   const exportCsv = async () => {
+    if (!canExportReports) {
+      setError('برای خروجی CSV به دسترسی خروجی گزارش‌های پیامک نیاز دارید.')
+      return
+    }
     try {
       const csv = await apiRequest('/admin/sms/contacts/export', { token: session.token })
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
@@ -250,9 +261,11 @@ export function SmsContactsPage() {
             فایل CSV (mobile,firstName,lastName,email,notes)
             <input type="file" accept=".csv,text/csv" onChange={(event) => importCsv(event.target.files?.[0])} disabled={busy} />
           </label>
-          <button type="button" className="sms-btn sms-btn--secondary" onClick={exportCsv}>
-            خروجی CSV
-          </button>
+          {canExportReports ? (
+            <button type="button" className="sms-btn sms-btn--secondary" onClick={exportCsv}>
+              خروجی CSV
+            </button>
+          ) : null}
         </div>
         {importReport ? (
           <p style={{ fontSize: 13 }}>

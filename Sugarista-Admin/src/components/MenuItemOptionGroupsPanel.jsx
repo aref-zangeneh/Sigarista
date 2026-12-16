@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NumberStepperInput } from './NumberStepperInput.jsx'
 import { applyOptionGroupRuleChange } from '../utils/optionGroupRules'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 let uidCounter = 0
 const nextUid = () => `opt-${Date.now()}-${uidCounter++}`
@@ -135,6 +136,8 @@ export function MenuItemOptionGroupsPanel({
   const [selectedMenuItemId, setSelectedMenuItemId] = useState('')
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(false)
+  const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
+  const canCreateTemplate = hasPermission(session, PERMISSIONS['option-templates'].create)
   const [dirty, setDirty] = useState(false)
 
   // Reusable templates library cache
@@ -421,6 +424,10 @@ export function MenuItemOptionGroupsPanel({
   }
 
   const handleSave = async () => {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ گروه‌های آپشن به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return false
+    }
     if (!selectedMenuItemId) return
 
     const validationError = validateGroupsClientSide(groups)
@@ -568,6 +575,10 @@ export function MenuItemOptionGroupsPanel({
   }, [menuItemOptions, selectedMenuItemId, copySearch])
 
   const confirmCopyToItems = async () => {
+    if (!canUpdate) {
+      setError('برای کپی گروه‌های آپشن به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (!selectedMenuItemId || !copyModalGroup || copyTargetIds.length === 0) return
     setCopyBusy(true)
     setError('')
@@ -611,6 +622,10 @@ export function MenuItemOptionGroupsPanel({
   }
 
   const confirmSaveAsTemplate = async () => {
+    if (!canCreateTemplate) {
+      setError('برای ذخیره در کتابخانهٔ قالب‌ها به دسترسی ایجاد قالب آپشن نیاز دارید.')
+      return
+    }
     if (!saveTemplateGroup) return
     setSaveTemplateBusy(true)
     setError('')
@@ -696,48 +711,54 @@ export function MenuItemOptionGroupsPanel({
           </select>
         </label>
         <div className="option-groups-actions">
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={!selectedMenuItemId}
-            onClick={openTemplatePicker}
-          >
-            + افزودن از قالب آماده
-          </button>
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={!selectedMenuItemId}
-            onClick={openImportModal}
-          >
-            کپی از آیتم دیگر
-          </button>
-          {groups.length > 0 ? (
-            <button
-              type="button"
-              className="ghost-button"
-              disabled={!selectedMenuItemId || loading}
-              onClick={() => openCopyToItemsModal({ all: true })}
-            >
-              کپی همه به آیتم‌های دیگر
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={!selectedMenuItemId}
-            onClick={addGroup}
-          >
-            + افزودن گروه اختصاصی
-          </button>
-          <button
-            type="button"
-            className="primary-button"
-            disabled={!selectedMenuItemId || loading || !dirty}
-            onClick={handleSave}
-          >
-            ذخیره گروه‌های آپشن
-          </button>
+          {canUpdate ? (
+            <>
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={!selectedMenuItemId}
+                onClick={openTemplatePicker}
+              >
+                + افزودن از قالب آماده
+              </button>
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={!selectedMenuItemId}
+                onClick={openImportModal}
+              >
+                کپی از آیتم دیگر
+              </button>
+              {groups.length > 0 ? (
+                <button
+                  type="button"
+                  className="ghost-button"
+                  disabled={!selectedMenuItemId || loading}
+                  onClick={() => openCopyToItemsModal({ all: true })}
+                >
+                  کپی همه به آیتم‌های دیگر
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={!selectedMenuItemId}
+                onClick={addGroup}
+              >
+                + افزودن گروه اختصاصی
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!selectedMenuItemId || loading || !dirty}
+                onClick={handleSave}
+              >
+                ذخیره گروه‌های آپشن
+              </button>
+            </>
+          ) : (
+            <span className="table-subtext">فقط مشاهده — ویرایش گروه‌های آپشن نیازمند دسترسی ویرایش آیتم‌های منو است.</span>
+          )}
         </div>
       </div>
 
@@ -789,15 +810,17 @@ export function MenuItemOptionGroupsPanel({
                   ) : null}
                 </div>
                 <div className="option-group-controls">
-                  <button
-                    type="button"
-                    className="ghost-button tiny"
-                    onClick={() => openCopyToItemsModal(group)}
-                    title="کپی این گروه به یک یا چند آیتم دیگر منو"
-                  >
-                    کپی به آیتم دیگر
-                  </button>
-                  {!group.sourceTemplateId ? (
+                  {canUpdate ? (
+                    <button
+                      type="button"
+                      className="ghost-button tiny"
+                      onClick={() => openCopyToItemsModal(group)}
+                      title="کپی این گروه به یک یا چند آیتم دیگر منو"
+                    >
+                      کپی به آیتم دیگر
+                    </button>
+                  ) : null}
+                  {canCreateTemplate && !group.sourceTemplateId ? (
                     <button
                       type="button"
                       className="ghost-button tiny"
@@ -807,32 +830,36 @@ export function MenuItemOptionGroupsPanel({
                       ذخیره به عنوان قالب
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="ghost-button tiny"
-                    onClick={() => moveGroup(group.uid, -1)}
-                    disabled={groupIndex === 0}
-                    aria-label="انتقال به بالا"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost-button tiny"
-                    onClick={() => moveGroup(group.uid, 1)}
-                    disabled={groupIndex === groups.length - 1}
-                    aria-label="انتقال به پایین"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost-button tiny danger"
-                    onClick={() => removeGroup(group.uid)}
-                    aria-label="حذف گروه"
-                  >
-                    حذف گروه
-                  </button>
+                  {canUpdate ? (
+                    <>
+                      <button
+                        type="button"
+                        className="ghost-button tiny"
+                        onClick={() => moveGroup(group.uid, -1)}
+                        disabled={groupIndex === 0}
+                        aria-label="انتقال به بالا"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-button tiny"
+                        onClick={() => moveGroup(group.uid, 1)}
+                        disabled={groupIndex === groups.length - 1}
+                        aria-label="انتقال به پایین"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-button tiny danger"
+                        onClick={() => removeGroup(group.uid)}
+                        aria-label="حذف گروه"
+                      >
+                        حذف گروه
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               </header>
 

@@ -1,5 +1,6 @@
 import { formatMoney } from './DataTable'
 import { toPersianNumber as formatFaNumber } from '../utils/adminFormatters'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 function stockStatusBadge(item) {
   if (item.currentQuantity < 0) {
@@ -26,7 +27,9 @@ function movementTypeLabel(type) {
   return type
 }
 
-export function buildCategoryColumns({ toPersianNumber, editCategory, handleDeleteCategory }) {
+export function buildCategoryColumns({ toPersianNumber, editCategory, handleDeleteCategory, session }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.categories.update)
+  const canDelete = hasPermission(session, PERMISSIONS.categories.delete)
   return [
     { accessorKey: 'name', header: 'نام' },
     { accessorKey: 'slug', header: 'اسلاگ', meta: { className: 'ltr-text' } },
@@ -51,16 +54,21 @@ export function buildCategoryColumns({ toPersianNumber, editCategory, handleDele
       enableSorting: false,
       cell: ({ row }) => (
         <div className="table-actions">
-          <button type="button" className="link-button" onClick={() => editCategory(row.original)}>
-            ویرایش
-          </button>
-          <button
-            type="button"
-            className="link-button link-danger"
-            onClick={() => handleDeleteCategory(row.original.id)}
-          >
-            حذف
-          </button>
+          {canUpdate ? (
+            <button type="button" className="link-button" onClick={() => editCategory(row.original)}>
+              ویرایش
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button
+              type="button"
+              className="link-button link-danger"
+              onClick={() => handleDeleteCategory(row.original.id)}
+            >
+              حذف
+            </button>
+          ) : null}
+          {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
         </div>
       ),
     },
@@ -74,7 +82,11 @@ export function buildMenuItemColumns({
   handleDuplicateMenuItem,
   openMenuItemPriceHistory,
   handleDeleteMenuItem,
+  session,
 }) {
+  const canCreate = hasPermission(session, PERMISSIONS['menu-items'].create)
+  const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
+  const canDelete = hasPermission(session, PERMISSIONS['menu-items'].delete)
   return [
     {
       id: 'name',
@@ -166,9 +178,11 @@ export function buildMenuItemColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="table-actions">
-          <button type="button" className="link-button" onClick={() => editMenuItem(row.original)}>
-            ویرایش
-          </button>
+          {canUpdate ? (
+            <button type="button" className="link-button" onClick={() => editMenuItem(row.original)}>
+              ویرایش
+            </button>
+          ) : null}
           {openMenuItemPriceHistory ? (
             <button
               type="button"
@@ -179,7 +193,7 @@ export function buildMenuItemColumns({
               روند قیمت
             </button>
           ) : null}
-          {handleDuplicateMenuItem ? (
+          {handleDuplicateMenuItem && canCreate ? (
             <button
               type="button"
               className="link-button"
@@ -189,13 +203,15 @@ export function buildMenuItemColumns({
               کپی
             </button>
           ) : null}
-          <button
-            type="button"
-            className="link-button link-danger"
-            onClick={() => handleDeleteMenuItem(row.original.id)}
-          >
-            حذف
-          </button>
+          {canDelete ? (
+            <button
+              type="button"
+              className="link-button link-danger"
+              onClick={() => handleDeleteMenuItem(row.original.id)}
+            >
+              حذف
+            </button>
+          ) : null}
         </div>
       ),
     },
@@ -203,6 +219,8 @@ export function buildMenuItemColumns({
 }
 
 export function buildAddonColumns({ joinTags, setAddonForm, emptyAddonForm, bumpTableReload, addonForm, session, apiRequest, setSaving, setError, setMessage, getReadableError }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.addons.update)
+  const canDelete = hasPermission(session, PERMISSIONS.addons.delete)
   return [
     {
       id: 'name',
@@ -256,47 +274,52 @@ export function buildAddonColumns({ joinTags, setAddonForm, emptyAddonForm, bump
         const addon = row.original
         return (
           <div className="table-actions">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() =>
-                setAddonForm({
-                  id: addon.id,
-                  persianName: addon.persianName,
-                  englishName: addon.englishName,
-                  description: addon.description,
-                  price: addon.price,
-                  specialOfferPrice: addon.specialOfferPrice ?? '',
-                  tags: joinTags(addon.tags),
-                  displayOrder: addon.displayOrder,
-                  isActive: addon.isActive,
-                })
-              }
-            >
-              ویرایش
-            </button>
-            <button
-              type="button"
-              className="link-button link-danger"
-              onClick={async () => {
-                if (!window.confirm('از حذف این افزودنی مطمئن هستید؟')) return
-                setSaving(true)
-                setError('')
-                setMessage('')
-                try {
-                  await apiRequest(`/admin/addons/${addon.id}`, { method: 'DELETE', token: session.token })
-                  if (addonForm.id === addon.id) setAddonForm(emptyAddonForm)
-                  bumpTableReload()
-                  setMessage('افزودنی حذف شد.')
-                } catch (requestError) {
-                  setError(getReadableError(requestError))
-                } finally {
-                  setSaving(false)
+            {canUpdate ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() =>
+                  setAddonForm({
+                    id: addon.id,
+                    persianName: addon.persianName,
+                    englishName: addon.englishName,
+                    description: addon.description,
+                    price: addon.price,
+                    specialOfferPrice: addon.specialOfferPrice ?? '',
+                    tags: joinTags(addon.tags),
+                    displayOrder: addon.displayOrder,
+                    isActive: addon.isActive,
+                  })
                 }
-              }}
-            >
-              حذف
-            </button>
+              >
+                ویرایش
+              </button>
+            ) : null}
+            {canDelete ? (
+              <button
+                type="button"
+                className="link-button link-danger"
+                onClick={async () => {
+                  if (!window.confirm('از حذف این افزودنی مطمئن هستید؟')) return
+                  setSaving(true)
+                  setError('')
+                  setMessage('')
+                  try {
+                    await apiRequest(`/admin/addons/${addon.id}`, { method: 'DELETE', token: session.token })
+                    if (addonForm.id === addon.id) setAddonForm(emptyAddonForm)
+                    bumpTableReload()
+                    setMessage('افزودنی حذف شد.')
+                  } catch (requestError) {
+                    setError(getReadableError(requestError))
+                  } finally {
+                    setSaving(false)
+                  }
+                }}
+              >
+                حذف
+              </button>
+            ) : null}
+            {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
           </div>
         )
       },
@@ -324,6 +347,8 @@ function discountStatusLabel(discount) {
 }
 
 export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpTableReload, discountForm, session, apiRequest, setSaving, setError, setMessage, getReadableError }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.discounts.update)
+  const canDelete = hasPermission(session, PERMISSIONS.discounts.delete)
   return [
     {
       accessorKey: 'name',
@@ -374,6 +399,7 @@ export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpT
         const discount = row.original
         return (
           <div className="table-actions">
+            {canUpdate ? (
             <button
               type="button"
               className="link-button"
@@ -417,6 +443,8 @@ export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpT
             >
               ویرایش
             </button>
+            ) : null}
+            {canUpdate ? (
             <button
               type="button"
               className="link-button"
@@ -487,6 +515,8 @@ export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpT
             >
               {discount.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
             </button>
+            ) : null}
+            {canDelete ? (
             <button
               type="button"
               className="link-button link-danger"
@@ -515,6 +545,8 @@ export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpT
             >
               حذف
             </button>
+            ) : null}
+            {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
           </div>
         )
       },
@@ -523,6 +555,8 @@ export function buildDiscountColumns({ setDiscountForm, emptyDiscountForm, bumpT
 }
 
 export function buildModifierColumns({ toPersianNumber, setModifierForm, emptyModifierForm, bumpTableReload, modifierForm, session, apiRequest, setSaving, setError, setMessage, getReadableError }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.modifiers.update)
+  const canDelete = hasPermission(session, PERMISSIONS.modifiers.delete)
   return [
     {
       id: 'name',
@@ -553,43 +587,48 @@ export function buildModifierColumns({ toPersianNumber, setModifierForm, emptyMo
         const modifier = row.original
         return (
           <div className="table-actions">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() =>
-                setModifierForm({
-                  id: modifier.id,
-                  persianName: modifier.persianName,
-                  englishName: modifier.englishName,
-                  displayOrder: modifier.displayOrder,
-                  isActive: modifier.isActive,
-                })
-              }
-            >
-              ویرایش
-            </button>
-            <button
-              type="button"
-              className="link-button link-danger"
-              onClick={async () => {
-                if (!window.confirm('از حذف این گزینه مطمئن هستید؟')) return
-                setSaving(true)
-                setError('')
-                setMessage('')
-                try {
-                  await apiRequest(`/admin/modifiers/${modifier.id}`, { method: 'DELETE', token: session.token })
-                  if (modifierForm.id === modifier.id) setModifierForm(emptyModifierForm)
-                  bumpTableReload()
-                  setMessage('گزینه تغییر سفارش حذف شد.')
-                } catch (requestError) {
-                  setError(getReadableError(requestError))
-                } finally {
-                  setSaving(false)
+            {canUpdate ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() =>
+                  setModifierForm({
+                    id: modifier.id,
+                    persianName: modifier.persianName,
+                    englishName: modifier.englishName,
+                    displayOrder: modifier.displayOrder,
+                    isActive: modifier.isActive,
+                  })
                 }
-              }}
-            >
-              حذف
-            </button>
+              >
+                ویرایش
+              </button>
+            ) : null}
+            {canDelete ? (
+              <button
+                type="button"
+                className="link-button link-danger"
+                onClick={async () => {
+                  if (!window.confirm('از حذف این گزینه مطمئن هستید؟')) return
+                  setSaving(true)
+                  setError('')
+                  setMessage('')
+                  try {
+                    await apiRequest(`/admin/modifiers/${modifier.id}`, { method: 'DELETE', token: session.token })
+                    if (modifierForm.id === modifier.id) setModifierForm(emptyModifierForm)
+                    bumpTableReload()
+                    setMessage('گزینه تغییر سفارش حذف شد.')
+                  } catch (requestError) {
+                    setError(getReadableError(requestError))
+                  } finally {
+                    setSaving(false)
+                  }
+                }}
+              >
+                حذف
+              </button>
+            ) : null}
+            {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
           </div>
         )
       },
@@ -598,6 +637,8 @@ export function buildModifierColumns({ toPersianNumber, setModifierForm, emptyMo
 }
 
 export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm, bumpTableReload, ingredientForm, session, apiRequest, setSaving, setError, setMessage, getReadableError, LOCATION_OPTIONS }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.ingredients.update)
+  const canDelete = hasPermission(session, PERMISSIONS.ingredients.delete)
   return [
     {
       id: 'name',
@@ -661,6 +702,7 @@ export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm,
         const ingredient = row.original
         return (
           <div className="table-actions">
+            {canUpdate ? (
             <button
               type="button"
               className="link-button"
@@ -683,6 +725,8 @@ export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm,
             >
               ویرایش
             </button>
+            ) : null}
+            {canDelete ? (
             <button
               type="button"
               className="link-button link-danger"
@@ -705,6 +749,8 @@ export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm,
             >
               حذف
             </button>
+            ) : null}
+            {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
           </div>
         )
       },
@@ -713,6 +759,8 @@ export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm,
 }
 
 export function buildRecipeColumns({ setRecipeState, session, apiRequest, setSaving, setError, setMessage, getReadableError, recipeState }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.recipes.update)
+  const canDelete = hasPermission(session, PERMISSIONS.recipes.delete)
   return [
     {
       id: 'ingredient',
@@ -751,22 +799,25 @@ export function buildRecipeColumns({ setRecipeState, session, apiRequest, setSav
         const line = row.original
         return (
           <div className="table-actions">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() =>
-                setRecipeState((current) => ({
-                  ...current,
-                  lineForm: {
-                    ingredientId: line.ingredientId,
-                    quantity: String(line.quantity),
-                    showToCustomer: line.showToCustomer !== false,
-                  },
-                }))
-              }
-            >
-              ویرایش مقدار
-            </button>
+            {canUpdate ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() =>
+                  setRecipeState((current) => ({
+                    ...current,
+                    lineForm: {
+                      ingredientId: line.ingredientId,
+                      quantity: String(line.quantity),
+                      showToCustomer: line.showToCustomer !== false,
+                    },
+                  }))
+                }
+              >
+                ویرایش مقدار
+              </button>
+            ) : null}
+            {canUpdate ? (
             <button
               type="button"
               className="link-button"
@@ -806,6 +857,8 @@ export function buildRecipeColumns({ setRecipeState, session, apiRequest, setSav
             >
               {line.showToCustomer !== false ? 'مخفی کردن' : 'نمایش به مشتری'}
             </button>
+            ) : null}
+            {canDelete ? (
             <button
               type="button"
               className="link-button link-danger"
@@ -830,6 +883,8 @@ export function buildRecipeColumns({ setRecipeState, session, apiRequest, setSav
             >
               حذف
             </button>
+            ) : null}
+            {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
           </div>
         )
       },
@@ -850,6 +905,8 @@ export function buildInventoryColumns({
   setError,
   getReadableError,
 }) {
+  const canCreate = hasPermission(session, PERMISSIONS.inventory.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.inventory.update)
   return [
     {
       id: 'name',
@@ -898,36 +955,42 @@ export function buildInventoryColumns({
         const item = row.original
         return (
           <div className="table-actions">
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setInventoryAction({ ingredientId: item.ingredientId, mode: 'restock' })
-                setRestockForm(emptyRestockForm)
-              }}
-            >
-              شارژ
-            </button>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setInventoryAction({ ingredientId: item.ingredientId, mode: 'adjust' })
-                setAdjustForm(emptyAdjustForm)
-              }}
-            >
-              تصحیح
-            </button>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setInventoryAction({ ingredientId: item.ingredientId, mode: 'alert' })
-                setAlertForm({ minAlertQuantity: String(item.minAlertQuantity) })
-              }}
-            >
-              حد هشدار
-            </button>
+            {canCreate ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setInventoryAction({ ingredientId: item.ingredientId, mode: 'restock' })
+                  setRestockForm(emptyRestockForm)
+                }}
+              >
+                شارژ
+              </button>
+            ) : null}
+            {canUpdate ? (
+              <>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setInventoryAction({ ingredientId: item.ingredientId, mode: 'adjust' })
+                    setAdjustForm(emptyAdjustForm)
+                  }}
+                >
+                  تصحیح
+                </button>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setInventoryAction({ ingredientId: item.ingredientId, mode: 'alert' })
+                    setAlertForm({ minAlertQuantity: String(item.minAlertQuantity) })
+                  }}
+                >
+                  حد هشدار
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className="link-button"
@@ -1348,7 +1411,8 @@ function orderKindBadge(order) {
   return null
 }
 
-export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEditor, updateOrderFulfillment, saving, busyAlertOrders = {} }) {
+export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEditor, updateOrderFulfillment, saving, busyAlertOrders = {}, session }) {
+  const canUpdate = hasPermission(session, PERMISSIONS.orders.update)
   return [
     {
       accessorKey: 'trackingCode',
@@ -1435,7 +1499,7 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
       enableSorting: false,
       cell: ({ row }) => (
         <div className="order-fulfillment-actions">
-          {row.original.status === 'Paid' &&
+          {canUpdate && row.original.status === 'Paid' &&
           (row.original.fulfillmentStatus === 'Registered' ||
             row.original.fulfillmentStatus === 'None' ||
             !row.original.fulfillmentStatus) ? (
@@ -1448,7 +1512,7 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
               شروع آماده‌سازی
             </button>
           ) : null}
-          {row.original.status === 'Paid' &&
+          {canUpdate && row.original.status === 'Paid' &&
           (row.original.fulfillmentStatus === 'Registered' ||
             row.original.fulfillmentStatus === 'None' ||
             !row.original.fulfillmentStatus ||
@@ -1484,7 +1548,7 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
               ) : null}
             </>
           ) : null}
-          {row.original.status === 'Paid' &&
+          {canUpdate && row.original.status === 'Paid' &&
           row.original.fulfillmentStatus === 'Ready' &&
           String(row.original.channel || '').toLowerCase() !== 'pos' ? (
             <button

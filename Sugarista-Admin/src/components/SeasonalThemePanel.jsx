@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ShamsiDatePicker } from './ShamsiDatePicker'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './SeasonalThemePanel.css'
 
 function ThemeBadgeEmblem({ themeKey }) {
@@ -147,6 +148,7 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
   const [particlesEnabled, setParticlesEnabled] = useState(true)
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
+  const canUpdate = hasPermission(session, PERMISSIONS['site-settings'].update)
 
   const loadSettings = useCallback(async () => {
     if (!session?.token) return
@@ -195,6 +197,10 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
 
   const handleSave = async (event) => {
     event.preventDefault()
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ تنظیمات تم مناسبتی به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setFeedback('')
@@ -386,9 +392,13 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
           {error ? <p className="feedback error">{error}</p> : null}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="primary-button" disabled={saving}>
-              {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات تم مناسبتی'}
-            </button>
+            {canUpdate ? (
+              <button type="submit" className="primary-button" disabled={saving}>
+                {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات تم مناسبتی'}
+              </button>
+            ) : (
+              <span className="table-subtext">فقط مشاهده — تغییر تم مناسبتی نیازمند دسترسی ویرایش تنظیمات سایت است.</span>
+            )}
           </div>
         </form>
       )}

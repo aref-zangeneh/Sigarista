@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ImageUploader } from './ImageUploader'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { BankCardVisual } from './BankCardVisual.jsx'
 import {
   IRANIAN_BANKS,
@@ -42,6 +43,7 @@ export function AdminBankCardsPanel({ session, apiRequest, getReadableError }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
+  const canUpdate = hasPermission(session, PERMISSIONS['site-settings'].update)
 
   const loadCards = useCallback(async () => {
     if (!session?.token) return
@@ -119,6 +121,10 @@ export function AdminBankCardsPanel({ session, apiRequest, getReadableError }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (!canUpdate) {
+      setError('برای مدیریت کارت‌های بانکی به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     const digits = normalizeCardDigits(form.cardNumber)
     if (digits.length !== 16) {
       setError('شماره کارت باید دقیقاً ۱۶ رقم باشد.')
@@ -173,6 +179,10 @@ export function AdminBankCardsPanel({ session, apiRequest, getReadableError }) {
   }
 
   const handleDelete = async (card) => {
+    if (!canUpdate) {
+      setError('برای حذف کارت بانکی به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     if (!window.confirm(`کارت «${card.title || card.bankName}» حذف شود؟`)) return
     setSaving(true)
     setError('')
@@ -330,9 +340,13 @@ export function AdminBankCardsPanel({ session, apiRequest, getReadableError }) {
           {error ? <p className="feedback error">{error}</p> : null}
 
           <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-            <button type="submit" className="primary-button" disabled={saving}>
-              {saving ? 'در حال ذخیره...' : form.id ? 'ذخیره تغییرات کارت' : '+ ثبت کارت بانکی'}
-            </button>
+            {canUpdate ? (
+              <button type="submit" className="primary-button" disabled={saving}>
+                {saving ? 'در حال ذخیره...' : form.id ? 'ذخیره تغییرات کارت' : '+ ثبت کارت بانکی'}
+              </button>
+            ) : (
+              <span className="table-subtext">فقط مشاهده — مدیریت کارت‌ها نیازمند دسترسی ویرایش تنظیمات سایت است.</span>
+            )}
             {form.id ? (
               <button type="button" className="ghost-button" onClick={resetForm}>
                 انصراف از ویرایش
@@ -365,19 +379,21 @@ export function AdminBankCardsPanel({ session, apiRequest, getReadableError }) {
                 <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
                   {card.isActive ? 'فعال در POS' : 'غیرفعال'}
                 </span>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button type="button" className="ghost-button" onClick={() => handleEdit(card)}>
-                    ویرایش
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost-button"
-                    style={{ color: '#dc2626' }}
-                    onClick={() => handleDelete(card)}
-                  >
-                    حذف
-                  </button>
-                </div>
+                {canUpdate ? (
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button type="button" className="ghost-button" onClick={() => handleEdit(card)}>
+                      ویرایش
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      style={{ color: '#dc2626' }}
+                      onClick={() => handleDelete(card)}
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>
           ))}

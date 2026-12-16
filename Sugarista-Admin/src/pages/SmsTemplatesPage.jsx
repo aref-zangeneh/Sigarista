@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import {
   SMS_KIND_LABELS,
   SMS_PROVIDER_TYPES,
@@ -22,6 +23,7 @@ const EMPTY_FORM = {
 
 export function SmsTemplatesPage() {
   const { session } = useAdmin()
+  const canSendSingle = hasPermission(session, PERMISSIONS['sms-templates'].sendSingle)
   const [templates, setTemplates] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [preview, setPreview] = useState(null)
@@ -42,6 +44,10 @@ export function SmsTemplatesPage() {
   }, [session.token, load])
 
   const runPreview = async () => {
+    if (!canSendSingle) {
+      setError('برای پیش‌نمایش قالب به دسترسی ارسال تکی پیامک نیاز دارید.')
+      return
+    }
     setError('')
     try {
       setPreview(await apiRequest('/admin/sms/templates/preview', {
@@ -206,9 +212,11 @@ export function SmsTemplatesPage() {
             </label>
           </div>
           <div className="sms-actions">
-            <button type="button" className="sms-btn sms-btn--secondary" onClick={runPreview} disabled={!form.body.trim()}>
-              پیش‌نمایش با مقادیر نمونه
-            </button>
+            {canSendSingle ? (
+              <button type="button" className="sms-btn sms-btn--secondary" onClick={runPreview} disabled={!form.body.trim()}>
+                پیش‌نمایش با مقادیر نمونه
+              </button>
+            ) : null}
             <button type="button" className="sms-btn" disabled={busy || !form.name.trim() || !form.body.trim()} onClick={save}>
               {form.id ? 'ذخیره' : 'ایجاد قالب'}
             </button>

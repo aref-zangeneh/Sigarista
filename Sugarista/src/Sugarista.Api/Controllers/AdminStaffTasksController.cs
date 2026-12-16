@@ -109,6 +109,7 @@ public class AdminStaffTasksController : ApiControllerBase
     /// regular staff see only tasks assigned to themselves.
     /// </summary>
     [HttpGet]
+    [RequirePermission(AdminPermissions.StaffTasks.View)]
     public async Task<ActionResult<StaffTaskBoardResponseDto>> GetBoard(
         [FromQuery] Guid? assignedToAdminUserId = null,
         [FromQuery] string? status = null,

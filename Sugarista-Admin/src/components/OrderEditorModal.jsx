@@ -174,6 +174,8 @@ export function OrderEditorModal() {
   const settleAsNonRevenue =
     registerPaymentMethod === 'InternalUse' || registerPaymentMethod === 'Complimentary'
   const canManageManagerNote = hasPermission(admin.session, PERMISSIONS.pos.managerNote)
+  const canUpdate = hasPermission(admin.session, PERMISSIONS.orders.update)
+  const canDelete = hasPermission(admin.session, PERMISSIONS.orders.delete)
   const canChangePaymentMethod =
     hasPermission(admin.session, PERMISSIONS.orders.changePaymentMethod) &&
     selectedOrder.status === 'Paid' &&
@@ -262,7 +264,7 @@ export function OrderEditorModal() {
           {/* ── Zone 2: Scrollable Compact Body ── */}
           <div className="oem-body">
             {/* نوار سریع تغییر وضعیت آماده‌سازی */}
-            {selectedOrder.status === 'Paid' && fulfillmentStatus !== 'Completed' ? (
+            {canUpdate && selectedOrder.status === 'Paid' && fulfillmentStatus !== 'Completed' ? (
               <div className="oem-fulfillment-bar">
                 <div className="oem-fulfillment-info">
                   <strong>مرحله آماده‌سازی:</strong>
@@ -659,6 +661,7 @@ export function OrderEditorModal() {
             </div>
 
             {/* کشوی جمع‌وجور تنظیمات حسابداری و عملیات حساس */}
+            {canUpdate || canDelete ? (
             <div className="oem-advanced">
               <button
                 type="button"
@@ -685,7 +688,7 @@ export function OrderEditorModal() {
                       </span>
                     </div>
 
-                    {selectedOrder.isExcludedFromAccounting ? (
+                    {!canUpdate ? null : selectedOrder.isExcludedFromAccounting ? (
                       <button
                         type="button"
                         className="oem-btn-sm"
@@ -718,51 +721,58 @@ export function OrderEditorModal() {
                   </div>
 
                   <div className="oem-danger-row">
-                    {!isCancelled ? (
-                      <button
-                        type="button"
-                        className="oem-btn-sm oem-btn-sm--danger"
-                        disabled={saving}
-                        onClick={handleCancelOrder}
-                      >
-                        لغو سفارش و بازگردانی موجودی
-                      </button>
-                    ) : (
-                      <span className="oem-section-hint">این سفارش لغو شده است.</span>
-                    )}
-
-                    <div className="oem-danger-group">
-                      {!isCancelled ? (
-                        <label className="oem-checkbox-inline">
-                          <input
-                            type="checkbox"
-                            checked={restoreOnDelete}
-                            onChange={(event) => setRestoreOnDelete(event.target.checked)}
+                    {canDelete ? (
+                      <>
+                        {!isCancelled ? (
+                          <button
+                            type="button"
+                            className="oem-btn-sm oem-btn-sm--danger"
                             disabled={saving}
-                          />
-                          <span>بازگردانی موجودی هنگام حذف</span>
-                        </label>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="oem-btn-sm oem-btn-sm--danger"
-                        disabled={saving}
-                        onClick={() =>
-                          handleDeleteOrder(selectedOrder, { restoreInventory: restoreOnDelete })
-                        }
-                      >
-                        حذف کامل سفارش
-                      </button>
-                    </div>
+                            onClick={handleCancelOrder}
+                          >
+                            لغو سفارش و بازگردانی موجودی
+                          </button>
+                        ) : (
+                          <span className="oem-section-hint">این سفارش لغو شده است.</span>
+                        )}
+
+                        <div className="oem-danger-group">
+                          {!isCancelled ? (
+                            <label className="oem-checkbox-inline">
+                              <input
+                                type="checkbox"
+                                checked={restoreOnDelete}
+                                onChange={(event) => setRestoreOnDelete(event.target.checked)}
+                                disabled={saving}
+                              />
+                              <span>بازگردانی موجودی هنگام حذف</span>
+                            </label>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="oem-btn-sm oem-btn-sm--danger"
+                            disabled={saving}
+                            onClick={() =>
+                              handleDeleteOrder(selectedOrder, { restoreInventory: restoreOnDelete })
+                            }
+                          >
+                            حذف کامل سفارش
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="oem-section-hint">برای لغو یا حذف سفارش دسترسی کافی ندارید.</span>
+                    )}
                   </div>
                 </div>
               ) : null}
             </div>
+            ) : null}
           </div>
 
           {/* ── Zone 3: Sticky Footer ── */}
           <footer className="oem-footer">
-            {canSettleInvoice ? (
+            {canUpdate && canSettleInvoice ? (
               <div className="oem-settle-bar">
                 <select
                   aria-label="روش تسویه فاکتور"
@@ -810,7 +820,7 @@ export function OrderEditorModal() {
               >
                 بستن
               </button>
-              {!isCancelled ? (
+              {!isCancelled && canUpdate ? (
                 <button
                   type="submit"
                   className="oem-footer-btn oem-footer-btn--primary"
@@ -818,6 +828,9 @@ export function OrderEditorModal() {
                 >
                   {saving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
                 </button>
+              ) : null}
+              {!canUpdate ? (
+                <span className="oem-section-hint">فقط مشاهده — ویرایش سفارش نیازمند دسترسی ویرایش سفارش‌ها است.</span>
               ) : null}
             </div>
           </footer>

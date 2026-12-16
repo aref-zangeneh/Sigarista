@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { SmsOtpMonitorCard } from '../components/SmsOtpMonitorCard.jsx'
 import {
   SMS_KIND_LABELS,
@@ -19,6 +20,7 @@ const RANGE_OPTIONS = [
 
 export function SmsDashboardPage() {
   const { session } = useAdmin()
+  const canManageProviders = hasPermission(session, PERMISSIONS['sms-providers'].view)
   const [data, setData] = useState(null)
   const [providers, setProviders] = useState([])
   const [range, setRange] = useState('7d')
@@ -30,10 +32,14 @@ export function SmsDashboardPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    if (!canManageProviders) {
+      setProviders([])
+      return
+    }
     apiRequest('/admin/sms/providers', { token: session.token })
       .then(setProviders)
       .catch(() => {})
-  }, [session.token])
+  }, [session.token, canManageProviders])
 
   const load = async () => {
     setLoading(true)
@@ -139,7 +145,7 @@ export function SmsDashboardPage() {
         </div>
       </section>
 
-      <SmsOtpMonitorCard token={session.token} />
+      <SmsOtpMonitorCard token={session.token} session={session} />
 
       <div className="sms-card">
         <h2>روند ارسال‌ها</h2>

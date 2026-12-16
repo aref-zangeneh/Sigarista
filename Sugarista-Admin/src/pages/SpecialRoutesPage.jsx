@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './SpecialRoutesPage.css'
 
 const STATUS_LABELS = {
@@ -11,6 +12,7 @@ const STATUS_LABELS = {
 
 export function SpecialRoutesPage() {
   const { session } = useAdmin()
+  const canUpdateRoutes = hasPermission(session, PERMISSIONS['special-routes'].update)
   const [routes, setRoutes] = useState([])
   const [pending, setPending] = useState('')
   const [flash, setFlash] = useState('')
@@ -31,6 +33,11 @@ export function SpecialRoutesPage() {
   }, [])
 
   const toggleRoute = async (route, enabled) => {
+    if (!canUpdateRoutes) {
+      setError('برای تغییر وضعیت مسیرها به دسترسی ویرایش مسیرهای متفرقه نیاز دارید.')
+      setConfirmKey(null)
+      return
+    }
     setPending(route.key)
     setError('')
     setFlash('')
@@ -91,7 +98,9 @@ export function SpecialRoutesPage() {
                 </span>
               </td>
               <td>
-                {route.editable ? (
+                {route.editable && !canUpdateRoutes ? (
+                  <span className="fixed-note">فقط مشاهده</span>
+                ) : route.editable ? (
                   confirmKey === route.key ? (
                     <span className="confirm-actions">
                       <button

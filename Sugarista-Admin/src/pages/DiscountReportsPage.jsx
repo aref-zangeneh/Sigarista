@@ -4,6 +4,7 @@ import { apiRequest, API_BASE_URL } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { normalizePayloadDigits, normalizeUrlQueryDigits } from '../utils/persianDigits'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const KIND_OPTIONS = [
   { value: '', label: 'همهٔ انواع' },
@@ -98,6 +99,8 @@ function saveBlob(blob, fileName) {
 export function DiscountReportsPage() {
   const { session, getReadableError } = useAdmin()
   const token = session?.token
+  const canUpdate = hasPermission(session, PERMISSIONS.discounts.update)
+  const canDelete = hasPermission(session, PERMISSIONS.discounts.delete)
 
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -213,6 +216,10 @@ export function DiscountReportsPage() {
   }
 
   const openNewSchedule = () => {
+    if (!canUpdate) {
+      setError('برای ایجاد گزارش دوره‌ای به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     setScheduleForm({
       id: '',
       name: 'گزارش عملکرد تخفیف‌ها',
@@ -229,6 +236,10 @@ export function DiscountReportsPage() {
   }
 
   const openEditSchedule = (schedule) => {
+    if (!canUpdate) {
+      setError('برای ویرایش گزارش دوره‌ای به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     setScheduleForm({
       id: schedule.id,
       name: schedule.name ?? '',
@@ -248,6 +259,10 @@ export function DiscountReportsPage() {
     setScheduleForm((current) => (current ? { ...current, [field]: value } : current))
 
   const saveSchedule = async () => {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ گزارش دوره‌ای به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token || !scheduleForm || savingSchedule) return
     if (!scheduleForm.name.trim()) {
       setError('نام گزارش را وارد کنید.')
@@ -305,6 +320,10 @@ export function DiscountReportsPage() {
   }
 
   const deleteSchedule = async (schedule) => {
+    if (!canDelete) {
+      setError('برای حذف گزارش دوره‌ای به دسترسی حذف تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token) return
     setError('')
     try {
@@ -317,6 +336,10 @@ export function DiscountReportsPage() {
   }
 
   const sendNow = async (schedule) => {
+    if (!canUpdate) {
+      setError('برای ارسال آزمایشی گزارش به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token || sendingId) return
     setSendingId(schedule.id)
     setError('')
@@ -336,6 +359,10 @@ export function DiscountReportsPage() {
   }
 
   const toggleEnabled = async (schedule) => {
+    if (!canUpdate) {
+      setError('برای تغییر وضعیت گزارش دوره‌ای به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token) return
     setError('')
     try {
@@ -607,7 +634,9 @@ export function DiscountReportsPage() {
               ارسال می‌شود. تغییرات بدون ری‌استارت اعمال می‌شوند.
             </p>
           </div>
-          <button type="button" onClick={openNewSchedule}>گزارش دوره‌ای جدید</button>
+          {canUpdate ? (
+            <button type="button" onClick={openNewSchedule}>گزارش دوره‌ای جدید</button>
+          ) : null}
         </div>
 
         {scheduleForm ? (
@@ -733,23 +762,30 @@ export function DiscountReportsPage() {
                 <td>{schedule.lastRunAt ? formatDateTime(schedule.lastRunAt) : '—'}</td>
                 <td>{schedule.isEnabled ? 'فعال' : 'غیرفعال'}</td>
                 <td className="table-actions">
-                  <button type="button" className="secondary" onClick={() => openEditSchedule(schedule)}>
-                    ویرایش
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => sendNow(schedule)}
-                    disabled={sendingId === schedule.id}
-                  >
-                    {sendingId === schedule.id ? 'در حال ارسال...' : 'ارسال آزمایشی'}
-                  </button>
-                  <button type="button" className="secondary" onClick={() => toggleEnabled(schedule)}>
-                    {schedule.isEnabled ? 'غیرفعال' : 'فعال'}
-                  </button>
-                  <button type="button" className="danger" onClick={() => deleteSchedule(schedule)}>
-                    حذف
-                  </button>
+                  {canUpdate ? (
+                    <>
+                      <button type="button" className="secondary" onClick={() => openEditSchedule(schedule)}>
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => sendNow(schedule)}
+                        disabled={sendingId === schedule.id}
+                      >
+                        {sendingId === schedule.id ? 'در حال ارسال...' : 'ارسال آزمایشی'}
+                      </button>
+                      <button type="button" className="secondary" onClick={() => toggleEnabled(schedule)}>
+                        {schedule.isEnabled ? 'غیرفعال' : 'فعال'}
+                      </button>
+                    </>
+                  ) : null}
+                  {canDelete ? (
+                    <button type="button" className="danger" onClick={() => deleteSchedule(schedule)}>
+                      حذف
+                    </button>
+                  ) : null}
+                  {!canUpdate && !canDelete ? <span className="table-subtext">—</span> : null}
                 </td>
               </tr>
             ))}

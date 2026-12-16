@@ -728,6 +728,10 @@ export function AdminProvider({ children }) {
 
   async function handleSaveOrder(event) {
     event.preventDefault()
+    if (!hasPermission(session, PERMISSIONS.orders.update)) {
+      setError('برای ویرایش سفارش به دسترسی ویرایش سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!session?.token || !selectedOrder || !orderEditForm) {
       return
     }
@@ -775,6 +779,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleRegisterPayment({ orderKind = 'Standard', complimentaryReason = '' } = {}) {
+    if (!hasPermission(session, PERMISSIONS.orders.update)) {
+      setError('برای ثبت پرداخت سفارش به دسترسی ویرایش سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!session?.token || !selectedOrder) {
       return
     }
@@ -817,6 +825,10 @@ export function AdminProvider({ children }) {
   }
 
   async function updateOrderFulfillment(orderId, fulfillmentStatus, options = {}) {
+    if (!hasPermission(session, PERMISSIONS.orders.update)) {
+      setError('برای تغییر وضعیت آماده‌سازی به دسترسی ویرایش سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!session?.token) {
       return
     }
@@ -893,6 +905,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleCancelOrder() {
+    if (!hasPermission(session, PERMISSIONS.orders.delete)) {
+      setError('برای لغو سفارش به دسترسی حذف سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!session?.token || !selectedOrder) {
       return
     }
@@ -930,6 +946,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleDeleteOrder(orderOrId, { restoreInventory = true } = {}) {
+    if (!hasPermission(session, PERMISSIONS.orders.delete)) {
+      setError('برای حذف سفارش به دسترسی حذف سفارش‌ها نیاز دارید.')
+      return
+    }
     const orderId = typeof orderOrId === 'string' ? orderOrId : (orderOrId?.id ?? selectedOrder?.id)
     if (!session?.token || !orderId) {
       return
@@ -976,6 +996,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleToggleOrderAccountingExclusion(orderOrId, exclude, reason = '') {
+    if (!hasPermission(session, PERMISSIONS.orders.update)) {
+      setError('برای تغییر وضعیت حسابداری سفارش به دسترسی ویرایش سفارش‌ها نیاز دارید.')
+      return
+    }
     const orderId = typeof orderOrId === 'string' ? orderOrId : (orderOrId?.id ?? selectedOrder?.id)
     if (!session?.token || !orderId) {
       return
@@ -1389,6 +1413,11 @@ export function AdminProvider({ children }) {
 
   async function handleCategorySubmit(event) {
     event.preventDefault()
+    const required = categoryForm.id ? PERMISSIONS.categories.update : PERMISSIONS.categories.create
+    if (!hasPermission(session, required)) {
+      setError('برای ذخیرهٔ دسته‌بندی دسترسی کافی ندارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
@@ -1423,6 +1452,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleDeleteCategory(categoryId) {
+    if (!hasPermission(session, PERMISSIONS.categories.delete)) {
+      setError('برای حذف دسته‌بندی به دسترسی حذف دسته‌بندی نیاز دارید.')
+      return
+    }
     if (!window.confirm('از حذف این دسته‌بندی مطمئن هستید؟')) {
       return
     }
@@ -1486,6 +1519,12 @@ export function AdminProvider({ children }) {
     event.preventDefault()
     setError('')
     setMessage('')
+
+    const required = menuItemForm.id ? PERMISSIONS['menu-items'].update : PERMISSIONS['menu-items'].create
+    if (!hasPermission(session, required)) {
+      setError(menuItemForm.id ? 'برای ویرایش آیتم منو به دسترسی ویرایش آیتم‌های منو نیاز دارید.' : 'برای ایجاد آیتم منو به دسترسی ایجاد آیتم منو نیاز دارید.')
+      return
+    }
 
     if (!menuItemForm.persianName?.trim()) {
       setError('نام فارسی آیتم را وارد کنید.')
@@ -1573,6 +1612,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleDuplicateMenuItem(item) {
+    if (!hasPermission(session, PERMISSIONS['menu-items'].create)) {
+      setError('برای کپی آیتم منو به دسترسی ایجاد آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (!item?.id) return
     setSaving(true)
     setError('')
@@ -1613,6 +1656,10 @@ export function AdminProvider({ children }) {
   }
 
   async function handleDeleteMenuItem(itemId) {
+    if (!hasPermission(session, PERMISSIONS['menu-items'].delete)) {
+      setError('برای حذف آیتم منو به دسترسی حذف آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (!window.confirm('از حذف این آیتم منو مطمئن هستید؟')) {
       return
     }
@@ -1921,8 +1968,8 @@ export function AdminProvider({ children }) {
   }
 
   const categoryColumns = useMemo(
-    () => buildCategoryColumns({ toPersianNumber, editCategory, handleDeleteCategory }),
-    [categoryOptions.length, tableReloadToken],
+    () => buildCategoryColumns({ toPersianNumber, editCategory, handleDeleteCategory, session }),
+    [categoryOptions.length, tableReloadToken, session],
   )
 
   const openMenuItemPriceHistory = (item) => {
@@ -1945,8 +1992,9 @@ export function AdminProvider({ children }) {
         handleDuplicateMenuItem,
         openMenuItemPriceHistory,
         handleDeleteMenuItem,
+        session,
       }),
-    [categoryOptions.length, tableReloadToken],
+    [categoryOptions.length, tableReloadToken, session],
   )
 
   const addonColumns = useMemo(
@@ -2087,8 +2135,9 @@ export function AdminProvider({ children }) {
         updateOrderFulfillment,
         saving,
         busyAlertOrders,
+        session,
       }),
-    [tableReloadToken, saving, busyAlertOrders],
+    [tableReloadToken, saving, busyAlertOrders, session],
   )
 
   const value = {

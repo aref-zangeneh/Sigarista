@@ -2645,6 +2645,7 @@ export function PosPage() {
                     onSummaryChange={setSmartPackagingSummary}
                     isOpen={packagingOpen}
                     onToggleOpen={() => setPackagingOpen((v) => !v)}
+                    canEdit={canSubmit}
                   />
 
                   {/* کشوی جمع‌شوندهٔ یادداشت کلی و گزینه‌های ویژه (فضای اقلام سفارش را آزاد نگه می‌دارد) */}

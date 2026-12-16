@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
-import { hasPermission } from '../utils/adminPermissions'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { Tip } from '../components/Tip'
 import './SystemLogsPage.css'
 
@@ -112,6 +112,7 @@ export function SystemLogsPage() {
   }, [loadStatus])
 
   const canDeleteLogs = hasPermission(session, 'admin.system-logs.delete')
+  const canUpdateLogLevel = hasPermission(session, PERMISSIONS['site-settings'].update)
 
   const loadFiles = useCallback(async (token) => {
     try {
@@ -269,6 +270,10 @@ export function SystemLogsPage() {
 
   const applyLevel = async () => {
     if (!selectedLevel) return
+    if (!canUpdateLogLevel) {
+      setError('برای تغییر سطح لاگ به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     setPending(true)
     setError('')
     setFlash('')
@@ -365,6 +370,7 @@ export function SystemLogsPage() {
             <button
               key={level.value}
               type="button"
+              disabled={!canUpdateLogLevel}
               className={`system-logs-level ${selectedLevel === level.value ? 'selected' : ''}`}
               onClick={() => setSelectedLevel(level.value)}
             >
@@ -373,14 +379,18 @@ export function SystemLogsPage() {
           ))}
         </div>
         <div className="system-logs-actions">
-          <button
-            type="button"
-            className="system-logs-apply"
-            disabled={pending || selectedLevel === status.minimumLevel}
-            onClick={applyLevel}
-          >
-            {pending ? 'در حال اعمال…' : 'اعمال سطح جدید'}
-          </button>
+          {canUpdateLogLevel ? (
+            <button
+              type="button"
+              className="system-logs-apply"
+              disabled={pending || selectedLevel === status.minimumLevel}
+              onClick={applyLevel}
+            >
+              {pending ? 'در حال اعمال…' : 'اعمال سطح جدید'}
+            </button>
+          ) : (
+            <span className="system-logs-meta">فقط مشاهده — تغییر سطح نیازمند دسترسی ویرایش تنظیمات سایت است.</span>
+          )}
           <span className="system-logs-meta">
             سطح فعلی: {status.minimumLevel} • آخرین به‌روزرسانی: همین حالا (هر ۵ ثانیه خودکار)
           </span>

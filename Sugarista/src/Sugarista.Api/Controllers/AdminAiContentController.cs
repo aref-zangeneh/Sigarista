@@ -81,7 +81,10 @@ public class AdminAiContentController : ApiControllerBase
 
     private bool HasSectionPermission(string section)
     {
-        if (User.HasClaim(AdminPermissions.SuperAdminClaimType, "true"))
+        if (string.Equals(
+                User.FindFirst(AdminPermissions.SuperAdminClaimType)?.Value,
+                bool.TrueString,
+                StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

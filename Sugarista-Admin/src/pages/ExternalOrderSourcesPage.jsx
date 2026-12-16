@@ -4,6 +4,7 @@ import { apiRequest, getReadableError } from '../utils/adminApi'
 import { formatDateTime, formatPhoneNumber, toPersianNumber } from '../utils/adminFormatters'
 import { toEnglishDigits } from '../utils/persianDigits'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
+import { hasAnyPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './ExternalOrderSourcesPage.css'
 
 const BRAND_PRESETS = [
@@ -198,6 +199,9 @@ function getDateRangeParams(fromIso, toIso) {
 export function ExternalOrderSourcesPage() {
   const { session } = useAdmin()
   const token = session?.token
+  const canCreate = hasAnyPermission(session, [PERMISSIONS.pos.create, PERMISSIONS.orders.update])
+  const canUpdate = hasAnyPermission(session, [PERMISSIONS.pos.update, PERMISSIONS.orders.update])
+  const canDelete = hasAnyPermission(session, [PERMISSIONS.pos.delete, PERMISSIONS.orders.delete])
 
   const [activeTab, setActiveTab] = useState('pos') // 'pos' | 'report' | 'items' | 'settings'
   const [sources, setSources] = useState([])
@@ -559,6 +563,10 @@ export function ExternalOrderSourcesPage() {
   }
 
   async function handleSubmitPosOrder({ openInvoice = false } = {}) {
+    if (!canCreate) {
+      showNotice('error', 'برای ثبت سفارش منبع خارجی دسترسی ایجاد صندوق یا ویرایش سفارش‌ها لازم است.')
+      return
+    }
     if (!activeSource || cart.length === 0 || submittingOrder) return
     setSubmittingOrder(true)
     setBanner(null)
@@ -697,6 +705,10 @@ export function ExternalOrderSourcesPage() {
   }
 
   async function handleSaveSourceItems() {
+    if (!canUpdate) {
+      showNotice('error', 'برای ذخیرهٔ آیتم‌های منبع به دسترسی ویرایش صندوق یا سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!activeSource || savingItems) return
     setSavingItems(true)
     setBanner(null)
@@ -725,12 +737,20 @@ export function ExternalOrderSourcesPage() {
 
   // ── Source CRUD Logic ───────────────────────────────────────────────────
   function openCreateSource() {
+    if (!canCreate) {
+      showNotice('error', 'برای ایجاد منبع سفارش دسترسی کافی ندارید.')
+      return
+    }
     setSourceForm({ ...EMPTY_SOURCE_FORM, displayOrder: String(sources.length) })
     setEditorOpen(true)
     setActiveTab('settings')
   }
 
   function openEditSource(src) {
+    if (!canUpdate) {
+      showNotice('error', 'برای ویرایش منبع سفارش دسترسی کافی ندارید.')
+      return
+    }
     setSourceForm({
       id: src.id,
       name: src.name,
@@ -753,6 +773,10 @@ export function ExternalOrderSourcesPage() {
 
   async function handleSaveSource(e) {
     e.preventDefault()
+    if (sourceForm.id ? !canUpdate : !canCreate) {
+      showNotice('error', 'برای ذخیرهٔ منبع سفارش دسترسی کافی ندارید.')
+      return
+    }
     if (!sourceForm.name.trim() || savingSource) return
     setSavingSource(true)
     setBanner(null)
@@ -799,6 +823,10 @@ export function ExternalOrderSourcesPage() {
   }
 
   async function handleDeleteSource(src) {
+    if (!canDelete) {
+      showNotice('error', 'برای حذف منبع سفارش به دسترسی حذف صندوق یا سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!window.confirm(`آیا از حذف منبع «${src.name}» مطمئن هستید؟`)) return
     setBanner(null)
     try {
@@ -827,6 +855,10 @@ export function ExternalOrderSourcesPage() {
 
   // ── Ledger & Settlements Actions ────────────────────────────────────────
   async function handleDeleteExternalOrder(orderId) {
+    if (!canDelete) {
+      showNotice('error', 'برای حذف سفارش منبع به دسترسی حذف صندوق یا سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!activeSource || !window.confirm('این سفارش از دفتر منبع حذف شود؟')) return
     try {
       await apiRequest(`/admin/external-sources/${activeSource.id}/orders/${orderId}`, {
@@ -842,6 +874,10 @@ export function ExternalOrderSourcesPage() {
 
   async function handleCreateSettlement(e) {
     e.preventDefault()
+    if (!canUpdate) {
+      showNotice('error', 'برای ثبت واریزی تسویه به دسترسی ویرایش صندوق یا سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!activeSource || savingSettlement) return
     const amount = parseNum(settlementAmount, 0)
     if (amount <= 0) {
@@ -872,6 +908,10 @@ export function ExternalOrderSourcesPage() {
   }
 
   async function handleDeleteSettlement(settlementId) {
+    if (!canDelete) {
+      showNotice('error', 'برای حذف واریزی تسویه به دسترسی حذف صندوق یا سفارش‌ها نیاز دارید.')
+      return
+    }
     if (!activeSource || !window.confirm('این رکورد تسویه حذف شود؟')) return
     try {
       await apiRequest(`/admin/external-sources/${activeSource.id}/settlements/${settlementId}`, {
@@ -910,9 +950,11 @@ export function ExternalOrderSourcesPage() {
           </div>
 
           <div className="ext-hero-actions">
-            <button type="button" className="ext-btn ext-btn-brand" onClick={openCreateSource}>
-              + افزودن منبع جدید
-            </button>
+            {canCreate ? (
+              <button type="button" className="ext-btn ext-btn-brand" onClick={openCreateSource}>
+                + افزودن منبع جدید
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -991,9 +1033,11 @@ export function ExternalOrderSourcesPage() {
           <p style={{ margin: 0, maxWidth: 460 }}>
             ابتدا یک منبع مثل «اسنپ‌فود» یا «تپسی‌فود» بسازید، رنگ تم صندوق و درصد کارمزد آن را مشخص کنید و آیتم‌های منو را به آن اضافه کنید.
           </p>
-          <button type="button" className="ext-btn ext-btn-brand" onClick={openCreateSource}>
-            + ساخت اولین منبع سفارش
-          </button>
+          {canCreate ? (
+            <button type="button" className="ext-btn ext-btn-brand" onClick={openCreateSource}>
+              + ساخت اولین منبع سفارش
+            </button>
+          ) : null}
         </div>
       )}
 
@@ -1250,24 +1294,32 @@ export function ExternalOrderSourcesPage() {
               </div>
 
               <div className="ext-pos-submit-row">
-                <button
-                  type="button"
-                  className="ext-btn ext-btn-brand"
-                  style={{ flex: '1 1 180px', padding: '12px 14px', fontSize: '0.9rem' }}
-                  disabled={cart.length === 0 || submittingOrder}
-                  onClick={() => handleSubmitPosOrder({ openInvoice: true })}
-                >
-                  {submittingOrder ? 'در حال ثبت...' : 'ثبت + صدور فاکتور فروش'}
-                </button>
-                <button
-                  type="button"
-                  className="ext-btn"
-                  style={{ padding: '12px 14px', fontSize: '0.86rem' }}
-                  disabled={cart.length === 0 || submittingOrder}
-                  onClick={() => handleSubmitPosOrder({ openInvoice: false })}
-                >
-                  ثبت بدون چاپ
-                </button>
+                {canCreate ? (
+                  <>
+                    <button
+                      type="button"
+                      className="ext-btn ext-btn-brand"
+                      style={{ flex: '1 1 180px', padding: '12px 14px', fontSize: '0.9rem' }}
+                      disabled={cart.length === 0 || submittingOrder}
+                      onClick={() => handleSubmitPosOrder({ openInvoice: true })}
+                    >
+                      {submittingOrder ? 'در حال ثبت...' : 'ثبت + صدور فاکتور فروش'}
+                    </button>
+                    <button
+                      type="button"
+                      className="ext-btn"
+                      style={{ padding: '12px 14px', fontSize: '0.86rem' }}
+                      disabled={cart.length === 0 || submittingOrder}
+                      onClick={() => handleSubmitPosOrder({ openInvoice: false })}
+                    >
+                      ثبت بدون چاپ
+                    </button>
+                  </>
+                ) : (
+                  <span style={{ fontSize: 12, opacity: 0.8 }}>
+                    فقط مشاهده — ثبت سفارش نیازمند دسترسی ایجاد صندوق یا ویرایش سفارش‌ها است.
+                  </span>
+                )}
               </div>
               {lastSubmittedInvoice && (
                 <button
@@ -1564,13 +1616,15 @@ export function ExternalOrderSourcesPage() {
                                       >
                                         فاکتور فروش
                                       </button>
-                                      <button
-                                        type="button"
-                                        className="ext-btn ext-btn-sm ext-btn-danger"
-                                        onClick={() => handleDeleteExternalOrder(ord.id)}
-                                      >
-                                        حذف
-                                      </button>
+                                      {canDelete ? (
+                                        <button
+                                          type="button"
+                                          className="ext-btn ext-btn-sm ext-btn-danger"
+                                          onClick={() => handleDeleteExternalOrder(ord.id)}
+                                        >
+                                          حذف
+                                        </button>
+                                      ) : null}
                                     </div>
                                   </td>
                                 </tr>
@@ -1646,9 +1700,11 @@ export function ExternalOrderSourcesPage() {
                         onChange={(e) => setSettlementNote(e.target.value)}
                       />
                     </div>
-                    <button type="submit" className="ext-btn ext-btn-brand" disabled={savingSettlement}>
-                      {savingSettlement ? 'در حال ثبت...' : '+ ثبت واریزی پلتفرم'}
-                    </button>
+                    {canUpdate ? (
+                      <button type="submit" className="ext-btn ext-btn-brand" disabled={savingSettlement}>
+                        {savingSettlement ? 'در حال ثبت...' : '+ ثبت واریزی پلتفرم'}
+                      </button>
+                    ) : null}
                   </form>
 
                   {!settlementsData || settlementsData.items.length === 0 ? (
@@ -1673,13 +1729,15 @@ export function ExternalOrderSourcesPage() {
                               <td>{st.referenceCode || '—'}</td>
                               <td>{st.note || '—'}</td>
                               <td>
-                                <button
-                                  type="button"
-                                  className="ext-btn ext-btn-sm ext-btn-danger"
-                                  onClick={() => handleDeleteSettlement(st.id)}
-                                >
-                                  حذف
-                                </button>
+                                {canDelete ? (
+                                  <button
+                                    type="button"
+                                    className="ext-btn ext-btn-sm ext-btn-danger"
+                                    onClick={() => handleDeleteSettlement(st.id)}
+                                  >
+                                    حذف
+                                  </button>
+                                ) : null}
                               </td>
                             </tr>
                           ))}
@@ -1702,7 +1760,7 @@ export function ExternalOrderSourcesPage() {
           <div className="ext-card-title">
             <span>آیتم‌های منو و قیمت‌گذاری در «{activeSource.name}»</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {!activeSource.syncPricesWithStore && draftItems.length > 0 && (
+              {canUpdate && !activeSource.syncPricesWithStore && draftItems.length > 0 && (
                 <button
                   type="button"
                   className="ext-btn"
@@ -1711,14 +1769,16 @@ export function ExternalOrderSourcesPage() {
                   همسان‌سازی همه با قیمت فروشگاه
                 </button>
               )}
-              <button
-                type="button"
-                className="ext-btn ext-btn-brand"
-                disabled={savingItems}
-                onClick={handleSaveSourceItems}
-              >
-                {savingItems ? 'در حال ذخیره...' : `ذخیره آیتم‌های ${activeSource.name} (${toPersianNumber(draftItems.length)})`}
-              </button>
+              {canUpdate ? (
+                <button
+                  type="button"
+                  className="ext-btn ext-btn-brand"
+                  disabled={savingItems}
+                  onClick={handleSaveSourceItems}
+                >
+                  {savingItems ? 'در حال ذخیره...' : `ذخیره آیتم‌های ${activeSource.name} (${toPersianNumber(draftItems.length)})`}
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -1727,9 +1787,11 @@ export function ExternalOrderSourcesPage() {
               <span>
                 حالت <strong>«همسان‌سازی خودکار با قیمت فروشگاه»</strong> برای «{activeSource.name}» فعال است. قیمت همه آیتم‌ها دقیقاً برابر منوی کافه است و با هر تغییر قیمت در منو، خودکار بروزرسانی می‌شود (کارمزد پلتفرم و سهم پیک از کل سفارش کسر می‌گردد).
               </span>
-              <button type="button" className="ext-btn ext-btn-sm" onClick={() => openEditSource(activeSource)}>
-                تغییر تنظیمات
-              </button>
+              {canUpdate ? (
+                <button type="button" className="ext-btn ext-btn-sm" onClick={() => openEditSource(activeSource)}>
+                  تغییر تنظیمات
+                </button>
+              ) : null}
             </div>
           )}
 
@@ -1761,9 +1823,11 @@ export function ExternalOrderSourcesPage() {
                 />
               </div>
             )}
-            <button type="button" className="ext-btn ext-btn-brand" onClick={handleBulkAddCategory}>
-              + افزودن دسته
-            </button>
+            {canUpdate ? (
+              <button type="button" className="ext-btn ext-btn-brand" onClick={handleBulkAddCategory}>
+                + افزودن دسته
+              </button>
+            ) : null}
 
             <div style={{ flex: '1 1 210px' }}>
               <label className="ext-field-label">یا افزودن تکی آیتم</label>
@@ -1780,9 +1844,11 @@ export function ExternalOrderSourcesPage() {
                 ))}
               </select>
             </div>
-            <button type="button" className="ext-btn" onClick={handleAddSingleItem} disabled={!addSingleMenuId}>
-              + افزودن تکی
-            </button>
+            {canUpdate ? (
+              <button type="button" className="ext-btn" onClick={handleAddSingleItem} disabled={!addSingleMenuId}>
+                + افزودن تکی
+              </button>
+            ) : null}
           </div>
 
           {draftItems.length === 0 ? (
@@ -2035,9 +2101,11 @@ export function ExternalOrderSourcesPage() {
                 <button type="button" className="ext-btn" onClick={() => setEditorOpen(false)}>
                   بستن
                 </button>
-                <button type="submit" className="ext-btn ext-btn-brand" disabled={savingSource}>
-                  {savingSource ? 'در حال ذخیره...' : sourceForm.id ? 'ذخیره تغییرات منبع' : 'ایجاد منبع سفارش'}
-                </button>
+                {(sourceForm.id ? canUpdate : canCreate) ? (
+                  <button type="submit" className="ext-btn ext-btn-brand" disabled={savingSource}>
+                    {savingSource ? 'در حال ذخیره...' : sourceForm.id ? 'ذخیره تغییرات منبع' : 'ایجاد منبع سفارش'}
+                  </button>
+                ) : null}
               </div>
             </form>
           )}
@@ -2080,20 +2148,24 @@ export function ExternalOrderSourcesPage() {
                   >
                     آیتم‌ها
                   </button>
-                  <button
-                    type="button"
-                    className="ext-btn ext-btn-sm"
-                    onClick={() => openEditSource(src)}
-                  >
-                    ویرایش
-                  </button>
-                  <button
-                    type="button"
-                    className="ext-btn ext-btn-sm ext-btn-danger"
-                    onClick={() => handleDeleteSource(src)}
-                  >
-                    حذف
-                  </button>
+                  {canUpdate ? (
+                    <button
+                      type="button"
+                      className="ext-btn ext-btn-sm"
+                      onClick={() => openEditSource(src)}
+                    >
+                      ویرایش
+                    </button>
+                  ) : null}
+                  {canDelete ? (
+                    <button
+                      type="button"
+                      className="ext-btn ext-btn-sm ext-btn-danger"
+                      onClick={() => handleDeleteSource(src)}
+                    >
+                      حذف
+                    </button>
+                  ) : null}
                 </div>
               </div>
             ))}

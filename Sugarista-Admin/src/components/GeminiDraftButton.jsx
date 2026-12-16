@@ -1,6 +1,24 @@
 import { useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
+import { hasAnyPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './GeminiDraftButton.css'
+
+function permissionsForSection(section) {
+  switch (section) {
+    case 'blog':
+      return [PERMISSIONS.blog.create, PERMISSIONS.blog.update]
+    case 'menu-item':
+      return [PERMISSIONS['menu-items'].create, PERMISSIONS['menu-items'].update]
+    case 'category':
+      return [PERMISSIONS.categories.create, PERMISSIONS.categories.update]
+    case 'product-wiki':
+      return [PERMISSIONS['product-wiki'].update]
+    case 'recipe':
+      return [PERMISSIONS.recipes.create, PERMISSIONS.recipes.update]
+    default:
+      return []
+  }
+}
 
 /**
  * Draft-only Gemini content generator trigger.
@@ -18,8 +36,13 @@ export function GeminiDraftButton({
 }) {
   const { session, apiRequest, getReadableError, setMessage, setError } = useAdmin()
   const [generating, setGenerating] = useState(false)
+  const canGenerate = hasAnyPermission(session, permissionsForSection(section))
 
   const handleClick = async () => {
+    if (!canGenerate) {
+      setError('برای تولید پیش‌نویس محتوا دسترسی کافی ندارید.')
+      return
+    }
     if (generating || disabled || !session?.token) return
 
     const payload = typeof getPayload === 'function' ? getPayload() : getPayload
@@ -56,6 +79,8 @@ export function GeminiDraftButton({
       setGenerating(false)
     }
   }
+
+  if (!canGenerate) return null
 
   return (
     <button

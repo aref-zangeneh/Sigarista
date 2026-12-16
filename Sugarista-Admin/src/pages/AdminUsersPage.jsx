@@ -16,7 +16,7 @@ const emptyUserForm = {
   username: '',
   displayName: '',
   password: '',
-  role: 'Admin',
+  role: '',
   isActive: true,
   isSuperAdmin: false,
   permissions: [],
@@ -333,26 +333,47 @@ export function AdminUsersPage() {
     setMessage(`دسترسی‌های قالب «${matched.displayName}» بارگذاری شد؛ برای اعمال نهایی ذخیره کنید.`)
   }
 
+  const isProtectedSuperAdminAccount = Boolean(form.id) && form.isSuperAdmin && !session?.isSuperAdmin
+  const canChangeRole = !form.id || (canUpdate && (Boolean(session?.isSuperAdmin) || canManagePermissions))
+  const canSaveProfile = form.id ? canUpdate : canCreate
+  const canSavePermissions = form.id
+    ? canManagePermissions && !isEditingSelf && !form.isSuperAdmin && !isProtectedSuperAdminAccount
+    : canCreate && canManagePermissions
+
   async function handleSubmit(event) {
     event.preventDefault()
+    if (!form.id && !canCreate) {
+      setError('برای ایجاد کاربر به دسترسی ایجاد کاربر نیاز دارید.')
+      return
+    }
+    if (form.id && isProtectedSuperAdminAccount) {
+      setError('فقط مدیر ارشد می‌تواند حساب مدیر ارشد را ویرایش کند.')
+      return
+    }
+    if (form.id && !canSaveProfile && !canSavePermissions) {
+      setError('برای ذخیرهٔ تغییرات این کاربر دسترسی کافی ندارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
 
     try {
       if (form.id) {
-        await apiRequest(`/admin/users/${form.id}`, {
-          method: 'PUT',
-          token: session.token,
-          body: {
-            displayName: form.displayName,
-            role: form.role,
-            isActive: form.isActive,
-            isSuperAdmin: form.isSuperAdmin,
-          },
-        })
+        if (canSaveProfile) {
+          await apiRequest(`/admin/users/${form.id}`, {
+            method: 'PUT',
+            token: session.token,
+            body: {
+              displayName: form.displayName,
+              role: form.role,
+              isActive: form.isActive,
+              isSuperAdmin: form.isSuperAdmin,
+            },
+          })
+        }
 
-        if (!form.isSuperAdmin && canManagePermissions && !isEditingSelf) {
+        if (canSavePermissions) {
           await apiRequest(`/admin/users/${form.id}/permissions`, {
             method: 'PUT',
             token: session.token,
@@ -372,7 +393,7 @@ export function AdminUsersPage() {
             role: form.role,
             isActive: form.isActive,
             isSuperAdmin: form.isSuperAdmin,
-            permissions: form.isSuperAdmin ? [] : form.permissions,
+            permissions: form.isSuperAdmin ? [] : (canSavePermissions ? form.permissions : []),
           },
         })
         setMessage('کاربر جدید ایجاد شد.')
@@ -409,6 +430,10 @@ export function AdminUsersPage() {
   }
 
   async function handleDeactivate(userId) {
+    if (isProtectedSuperAdminAccount) {
+      setError('فقط مدیر ارشد می‌تواند حساب مدیر ارشد را غیرفعال کند.')
+      return
+    }
     if (!window.confirm('این کاربر غیرفعال شود؟')) return
     setSaving(true)
     setError('')
@@ -425,8 +450,8 @@ export function AdminUsersPage() {
     }
   }
 
-  const canSaveForm = form.id ? canUpdate || canManagePermissions : canCreate
-  const permissionsDisabled = !canManagePermissions || isEditingSelf
+  const canSaveForm = !isProtectedSuperAdminAccount && (canSaveProfile || canSavePermissions)
+  const permissionsDisabled = !canManagePermissions || isEditingSelf || form.isSuperAdmin
 
   return (
     <div className="au-page" dir="rtl">
@@ -547,7 +572,7 @@ export function AdminUsersPage() {
                   </p>
                 </div>
                 <div className="au-card-head-actions">
-                  {form.id && canDelete && !isEditingSelf && form.isActive ? (
+                  {form.id && canDelete && !isEditingSelf && form.isActive && !isProtectedSuperAdminAccount ? (
                     <button
                       type="button"
                       className="au-danger-ghost-btn"
@@ -564,6 +589,22 @@ export function AdminUsersPage() {
                   ) : null}
                 </div>
               </div>
+
+              {form.id && !canChangeRole ? (
+                <div className="au-info-banner">
+                  تغییر نقش کاربر نیازمند دسترسی «تخصیص دسترسی‌ها و نقش‌ها» است؛ نقش فعلی حفظ می‌شود.
+                </div>
+              ) : null}
+              {!form.id && !canManagePermissions ? (
+                <div className="au-info-banner">
+                  برای تخصیص دسترسی یا نقش دارای دسترسی باید مجوز «تخصیص دسترسی‌ها و نقش‌ها» را داشته باشید؛ کاربر بدون دسترسی ساخته می‌شود.
+                </div>
+              ) : null}
+              {isProtectedSuperAdminAccount ? (
+                <div className="au-info-banner">
+                  این حساب مدیر ارشد است و فقط مدیر ارشد می‌تواند آن را ویرایش کند.
+                </div>
+              ) : null}
 
               <div className="au-form-grid">
                 <label className="au-field">
@@ -607,7 +648,9 @@ export function AdminUsersPage() {
                   <span>نقش / عنوان</span>
                   <div className="au-role-input-row">
                     <input
+                      required
                       value={form.role}
+                      disabled={!canChangeRole}
                       onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
                       placeholder="Cashier / Barista / Viewer"
                     />
@@ -679,7 +722,7 @@ export function AdminUsersPage() {
               )}
             </form>
 
-            {form.id && canUpdate ? (
+            {form.id && canUpdate && !isProtectedSuperAdminAccount ? (
               <form className="au-card au-password-card" onSubmit={handleResetPassword}>
                 <div className="au-password-row">
                   <div>

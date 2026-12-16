@@ -14,13 +14,16 @@ public class ResetAdminUserPasswordCommandHandler : IRequestHandler<ResetAdminUs
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IAdminPasswordService _adminPasswordService;
+    private readonly ICurrentUserService _currentUserService;
 
     public ResetAdminUserPasswordCommandHandler(
         IApplicationDbContext dbContext,
-        IAdminPasswordService adminPasswordService)
+        IAdminPasswordService adminPasswordService,
+        ICurrentUserService currentUserService)
     {
         _dbContext = dbContext;
         _adminPasswordService = adminPasswordService;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Guid> Handle(ResetAdminUserPasswordCommand request, CancellationToken cancellationToken)
@@ -28,6 +31,11 @@ public class ResetAdminUserPasswordCommandHandler : IRequestHandler<ResetAdminUs
         var user = await _dbContext.AdminUsers
             .FirstOrDefaultAsync(adminUser => adminUser.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException("Admin user was not found.");
+
+        if (user.IsSuperAdmin && !_currentUserService.IsSuperAdmin)
+        {
+            throw new UnauthorizedAccessException("Only super admins can reset a super admin password.");
+        }
 
         user.SetPasswordHash(_adminPasswordService.HashPassword(user, request.NewPassword));
         await _dbContext.SaveChangesAsync(cancellationToken);

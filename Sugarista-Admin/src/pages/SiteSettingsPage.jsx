@@ -15,6 +15,7 @@ import {
   playOrderAlertSound,
 } from '../utils/orderAlertSound'
 import { toPersianDigits } from '../utils/persianDigits'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 function SectionIcon({ name }) {
   const paths = {
@@ -108,6 +109,14 @@ export function SiteSettingsPage() {
     updateOrderAlertSoundSettings,
   } = useAdmin()
 
+  const { session, apiRequest, getReadableError, setMessage, setError } = useAdmin()
+  const canViewSettings = hasPermission(session, PERMISSIONS['site-settings'].view)
+  const canUpdateSettings = hasPermission(session, PERMISSIONS['site-settings'].update)
+  const canViewCustomers = hasPermission(session, PERMISSIONS.customers.view)
+  const canCreateCustomer = hasPermission(session, PERMISSIONS.customers.create)
+  const canUpdateCustomer = hasPermission(session, PERMISSIONS.customers.update)
+  const canDeleteCustomer = hasPermission(session, PERMISSIONS.customers.delete)
+
   const updateField = (fieldName, value) =>
     setSiteSettings((currentSettings) => ({
       ...currentSettings,
@@ -124,6 +133,11 @@ export function SiteSettingsPage() {
   const eventBannerEnabled = siteSettings.eventBannerEnabled === true
 
   const handleEventBannerUpload = async (event) => {
+    if (!canUpdateSettings) {
+      setBannerError('برای تغییر بنر به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      event.target.value = ''
+      return
+    }
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -168,7 +182,7 @@ export function SiteSettingsPage() {
   const [cupCategoryOptions, setCupCategoryOptions] = useState([])
 
   const loadPackages = async () => {
-    if (!session?.token) return
+    if (!session?.token || !canViewSettings) return
     try {
       const data = await apiRequest('/admin/wallet-packages', { token: session.token })
       setWalletPackages((Array.isArray(data) ? data : []).map((row) => ({
@@ -203,6 +217,10 @@ export function SiteSettingsPage() {
   const savePackages = async () => {
     setPackagesError('')
     setPackagesMessage('')
+    if (!canUpdateSettings) {
+      setPackagesError('برای ذخیرهٔ بسته‌های شارژ به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     if (walletPackages.some((row) => !(Number(row.amount) > 0))) {
       setPackagesError('مبلغ همهٔ بسته‌ها را مثبت وارد کنید.')
       return
@@ -237,12 +255,11 @@ export function SiteSettingsPage() {
 
   // ── سطح‌بندی عضویت ──────────────────────────────────────
   const [tierRows, setTierRows] = useState([])
+  const [tierSnapshots, setTierSnapshots] = useState({})
   const [originalTierIds, setOriginalTierIds] = useState([])
   const [tierMessage, setTierMessage] = useState('')
   const [tierError, setTierError] = useState('')
   const [tiersSaving, setTiersSaving] = useState(false)
-
-  const { session, apiRequest, getReadableError, setMessage, setError } = useAdmin()
 
   // ── ذخیره مستقل هر بخش (فقط فیلدهای همان بخش ارسال می‌شود) ───────────
   const [savingSectionId, setSavingSectionId] = useState('')
@@ -334,6 +351,12 @@ export function SiteSettingsPage() {
 
   const handleSaveSection = async (sectionId, fieldKeys, sectionTitle) => {
     if (!session?.token || savingSectionId) return
+    if (!canUpdateSettings) {
+      const readable = 'برای ذخیرهٔ تنظیمات به دسترسی ویرایش تنظیمات سایت نیاز دارید.'
+      setSectionErrorById((prev) => ({ ...prev, [sectionId]: readable }))
+      setError(readable)
+      return
+    }
     const payload = {}
     for (const key of fieldKeys) {
       if (Object.prototype.hasOwnProperty.call(siteSettings, key)) {
@@ -393,24 +416,35 @@ export function SiteSettingsPage() {
             <span style={{ color: 'var(--muted)' }}>فقط فیلدهای همین بخش به سرور ارسال و ذخیره می‌شود.</span>
           )}
         </div>
-        <button
-          type="button"
-          className="primary-button"
-          disabled={Boolean(savingSectionId) || saving}
-          onClick={() => handleSaveSection(sectionId, fieldKeys, sectionTitle)}
-        >
-          {isThisSaving ? 'در حال ذخیره...' : `ذخیره بخش ${sectionTitle}`}
-        </button>
+        {canUpdateSettings ? (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={Boolean(savingSectionId) || saving}
+            onClick={() => handleSaveSection(sectionId, fieldKeys, sectionTitle)}
+          >
+            {isThisSaving ? 'در حال ذخیره...' : `ذخیره بخش ${sectionTitle}`}
+          </button>
+        ) : (
+          <span style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+            فقط مشاهده — بدون دسترسی ویرایش
+          </span>
+        )}
       </div>
     )
   }
 
   const loadTiers = async () => {
-    if (!session?.token) return
+    if (!session?.token || !canViewCustomers) {
+      setTierRows([])
+      setTierSnapshots({})
+      setOriginalTierIds([])
+      return
+    }
     try {
       const data = await apiRequest('/admin/membership-tiers', { token: session.token })
       const rows = Array.isArray(data) ? data : []
-      setTierRows(rows.map((row) => ({
+      const mapped = rows.map((row) => ({
         id: row.id,
         name: row.name ?? '',
         description: row.description ?? '',
@@ -420,7 +454,9 @@ export function SiteSettingsPage() {
         cashbackPercent: row.cashbackPercent ?? '',
         displayOrder: row.displayOrder ?? 0,
         isEnabled: row.isEnabled !== false,
-      })))
+      }))
+      setTierRows(mapped)
+      setTierSnapshots(Object.fromEntries(mapped.map((row) => [row.id, JSON.stringify(row)])))
       setOriginalTierIds(rows.map((row) => row.id))
     } catch (requestError) {
       setTierError(getReadableError(requestError))
@@ -442,54 +478,84 @@ export function SiteSettingsPage() {
     }
     loadCupCategories()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.token])
+  }, [session?.token, canViewCustomers, canViewSettings])
 
   const updateTierRow = (index, field, value) =>
     setTierRows((current) => current.map((row, position) => (position === index ? { ...row, [field]: value } : row)))
 
-  const addTierRow = () =>
+  const addTierRow = () => {
+    if (!canCreateCustomer) return
     setTierRows((current) => [
       ...current,
       { id: '', name: '', description: '', minTotalPaidSpent: 0, minPaidOrders: 0, discountPercent: 0, cashbackPercent: '', displayOrder: current.length, isEnabled: true },
     ])
+  }
 
   const removeTierRow = (index) =>
     setTierRows((current) => current.filter((_, position) => position !== index))
 
+  const buildTierPayload = (row) => ({
+    id: row.id || '00000000-0000-0000-0000-000000000000',
+    name: (row.name ?? '').trim(),
+    description: row.description?.trim() || null,
+    minTotalPaidSpent: Number(row.minTotalPaidSpent) || 0,
+    minPaidOrders: Number(row.minPaidOrders) || 0,
+    discountPercent: Number(row.discountPercent) || 0,
+    cashbackPercent:
+      row.cashbackPercent === '' || row.cashbackPercent === null || row.cashbackPercent === undefined
+        ? null
+        : Number(row.cashbackPercent),
+    displayOrder: Number(row.displayOrder) || 0,
+    isEnabled: row.isEnabled,
+  })
+
+  const tierRowDirty = (row) => {
+    if (!row.id) return true
+    const snapshot = tierSnapshots[row.id]
+    if (!snapshot) return true
+    return snapshot !== JSON.stringify(row)
+  }
+
   const saveTiers = async () => {
     setTierError('')
     setTierMessage('')
+    if (!canViewCustomers) {
+      setTierError('برای مدیریت سطح‌های عضویت به دسترسی باشگاه مشتریان نیاز دارید.')
+      return
+    }
     if (tierRows.some((row) => !row.name.trim())) {
       setTierError('نام همهٔ سطح‌ها را وارد کنید.')
+      return
+    }
+    const newRows = tierRows.filter((row) => !row.id)
+    const changedExistingRows = tierRows.filter((row) => row.id && tierRowDirty(row))
+    const removedIds = originalTierIds.filter((id) => !tierRows.some((row) => row.id === id))
+    if (newRows.length > 0 && !canCreateCustomer) {
+      setTierError('برای افزودن سطح جدید به دسترسی ایجاد باشگاه مشتریان نیاز دارید.')
+      return
+    }
+    if (changedExistingRows.length > 0 && !canUpdateCustomer) {
+      setTierError('برای ویرایش سطح‌ها به دسترسی ویرایش باشگاه مشتریان نیاز دارید.')
+      return
+    }
+    if (removedIds.length > 0 && !canDeleteCustomer) {
+      setTierError('برای حذف سطح‌ها به دسترسی حذف باشگاه مشتریان نیاز دارید.')
       return
     }
     setTiersSaving(true)
     try {
       for (const row of tierRows) {
-        const payload = {
-          id: row.id || '00000000-0000-0000-0000-000000000000',
-          name: row.name.trim(),
-          description: row.description?.trim() || null,
-          minTotalPaidSpent: Number(row.minTotalPaidSpent) || 0,
-          minPaidOrders: Number(row.minPaidOrders) || 0,
-          discountPercent: Number(row.discountPercent) || 0,
-          cashbackPercent:
-            row.cashbackPercent === '' || row.cashbackPercent === null || row.cashbackPercent === undefined
-              ? null
-              : Number(row.cashbackPercent),
-          displayOrder: Number(row.displayOrder) || 0,
-          isEnabled: row.isEnabled,
-        }
-        if (row.id) {
-          await apiRequest(`/admin/membership-tiers/${row.id}`, { method: 'PUT', body: payload, token: session.token })
-        } else {
+        const isNew = !row.id
+        if (!isNew && !tierRowDirty(row)) continue
+        const payload = buildTierPayload(row)
+        if (isNew) {
           await apiRequest('/admin/membership-tiers', { method: 'POST', body: payload, token: session.token })
+        } else {
+          await apiRequest(`/admin/membership-tiers/${row.id}`, { method: 'PUT', body: payload, token: session.token })
         }
       }
-      for (const originalId of originalTierIds) {
-        if (!tierRows.some((row) => row.id === originalId)) {
-          await apiRequest(`/admin/membership-tiers/${originalId}`, { method: 'DELETE', token: session.token })
-        }
+      for (const originalId of removedIds) {
+        await apiRequest(`/admin/membership-tiers/${originalId}`, { method: 'DELETE', token: session.token })
       }
       await loadTiers()
       setTierMessage('سطح‌های عضویت ذخیره شد.')
@@ -546,7 +612,17 @@ export function SiteSettingsPage() {
         ))}
       </nav>
 
-      <form className="settings-form" onSubmit={handleSettingsSubmit}>
+      <form
+        className="settings-form"
+        onSubmit={(event) => {
+          if (!canUpdateSettings) {
+            event.preventDefault()
+            setError('برای ذخیرهٔ کل تنظیمات به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+            return
+          }
+          handleSettingsSubmit(event)
+        }}
+      >
         {/* ---------- صدای اعلان سفارش ---------- */}
         <section id="settings-blog-visibility" className="panel settings-section">
           <div className="panel-head">
@@ -844,25 +920,29 @@ export function SiteSettingsPage() {
                   </div>
 
                   <div className="event-banner-actions">
-                    <label className="event-banner-btn">
-                      <input
-                        type="file"
-                        accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp"
-                        hidden
-                        disabled={bannerUploading}
-                        onChange={handleEventBannerUpload}
-                      />
-                      انتخاب تصویر بنر
-                    </label>
-                    {eventBannerImage ? (
-                      <button
-                        type="button"
-                        className="event-banner-btn danger"
-                        onClick={() => updateField('eventBannerImageUrl', '')}
-                        disabled={bannerUploading}
-                      >
-                        حذف تصویر
-                      </button>
+                    {canUpdateSettings ? (
+                      <>
+                        <label className="event-banner-btn">
+                          <input
+                            type="file"
+                            accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp"
+                            hidden
+                            disabled={bannerUploading}
+                            onChange={handleEventBannerUpload}
+                          />
+                          انتخاب تصویر بنر
+                        </label>
+                        {eventBannerImage ? (
+                          <button
+                            type="button"
+                            className="event-banner-btn danger"
+                            onClick={() => updateField('eventBannerImageUrl', '')}
+                            disabled={bannerUploading}
+                          >
+                            حذف تصویر
+                          </button>
+                        ) : null}
+                      </>
                     ) : null}
                     {bannerError ? <p className="event-banner-error">{bannerError}</p> : null}
                     <p className="event-banner-hint">JPEG/PNG/WebP تا ۱۰MB — عرض عریض (مثلاً ۱۶:۵ تا ۳:۱) بهتر جواب می‌دهد.</p>
@@ -1597,6 +1677,11 @@ export function SiteSettingsPage() {
               </span>
             </label>
 
+            {!canViewCustomers ? (
+              <p className="table-subtext full-width">
+                برای مشاهده و مدیریت سطح‌های عضویت به دسترسی مشاهده باشگاه مشتریان نیاز دارید.
+              </p>
+            ) : (
             <div className="full-width tiers-editor">
               {tierRows.map((row, index) => (
                 <div key={row.id || `new-${index}`} className="tier-row">
@@ -1606,6 +1691,7 @@ export function SiteSettingsPage() {
                       maxLength={100}
                       placeholder="مثلاً: نقره‌ای"
                       value={row.name}
+                      disabled={row.id ? !canUpdateCustomer : !canCreateCustomer}
                       onChange={(event) => updateTierRow(index, 'name', event.target.value)}
                     />
                   </label>
@@ -1662,18 +1748,24 @@ export function SiteSettingsPage() {
                     />
                     <span>فعال</span>
                   </label>
-                  <button type="button" className="link-button link-danger" onClick={() => removeTierRow(index)}>
-                    حذف
-                  </button>
+                  {(!row.id || canDeleteCustomer) ? (
+                    <button type="button" className="link-button link-danger" onClick={() => removeTierRow(index)}>
+                      حذف
+                    </button>
+                  ) : null}
                 </div>
               ))}
               <div className="tier-editor-actions">
-                <button type="button" className="ghost-button" onClick={addTierRow}>
-                  افزودن سطح
-                </button>
-                <button type="button" disabled={tiersSaving} onClick={saveTiers}>
-                  {tiersSaving ? 'در حال ذخیره...' : 'ذخیره سطح‌ها'}
-                </button>
+                {canCreateCustomer ? (
+                  <button type="button" className="ghost-button" onClick={addTierRow}>
+                    افزودن سطح
+                  </button>
+                ) : null}
+                {(canCreateCustomer || canUpdateCustomer || canDeleteCustomer) ? (
+                  <button type="button" disabled={tiersSaving} onClick={saveTiers}>
+                    {tiersSaving ? 'در حال ذخیره...' : 'ذخیره سطح‌ها'}
+                  </button>
+                ) : null}
               </div>
               {tierError ? <p className="feedback feedback-error">{tierError}</p> : null}
               {tierMessage ? <p className="feedback feedback-success">{tierMessage}</p> : null}
@@ -1681,6 +1773,7 @@ export function SiteSettingsPage() {
                 بالاترین سطحی که مشتری شرط ارتقای آن (مبلغ خرید یا تعداد سفارش در بازهٔ ارزیابی) را رد کرده باشد، خودکار به او اختصاص می‌یابد. کش‌بک اختصاصی سطح، درصد کلی را جایگزین می‌کند. سطح پایه = مشتری بدون سطح.
               </p>
             </div>
+            )}
             <h3 className="settings-subheading full-width">کیف پول و کش‌بک</h3>
             <label className="settings-switch-row full-width">
               <div className="settings-switch-text">
@@ -1793,12 +1886,18 @@ export function SiteSettingsPage() {
                 </div>
               ))}
               <div className="tier-editor-actions">
-                <button type="button" className="ghost-button" onClick={addPackageRow}>
-                  افزودن بسته
-                </button>
-                <button type="button" disabled={packagesSaving} onClick={savePackages}>
-                  {packagesSaving ? 'در حال ذخیره...' : 'ذخیره بسته‌ها'}
-                </button>
+                {canUpdateSettings ? (
+                  <>
+                    <button type="button" className="ghost-button" onClick={addPackageRow}>
+                      افزودن بسته
+                    </button>
+                    <button type="button" disabled={packagesSaving} onClick={savePackages}>
+                      {packagesSaving ? 'در حال ذخیره...' : 'ذخیره بسته‌ها'}
+                    </button>
+                  </>
+                ) : (
+                  <span className="table-subtext">فقط مشاهده — بدون دسترسی ویرایش</span>
+                )}
               </div>
               {packagesError ? <p className="feedback feedback-error">{packagesError}</p> : null}
               {packagesMessage ? <p className="feedback feedback-success">{packagesMessage}</p> : null}
@@ -2181,9 +2280,15 @@ export function SiteSettingsPage() {
           <p>
             می‌توانید هر بخش را جداگانه ذخیره کنید یا کل صفحه را یکجا ثبت کنید.
           </p>
-          <button type="submit" disabled={saving || Boolean(savingSectionId)}>
-            {saving ? 'در حال ذخیره…' : 'ذخیره کل تنظیمات'}
-          </button>
+          {canUpdateSettings ? (
+            <button type="submit" disabled={saving || Boolean(savingSectionId)}>
+              {saving ? 'در حال ذخیره…' : 'ذخیره کل تنظیمات'}
+            </button>
+          ) : (
+            <span style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>
+              حالت مشاهده — ویرایش تنظیمات نیازمند دسترسی «ویرایش تنظیمات سایت» است.
+            </span>
+          )}
         </div>
       </form>
 

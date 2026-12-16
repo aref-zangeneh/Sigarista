@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
   const [status, setStatus] = useState(null)
@@ -9,6 +10,7 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
   const [testing, setTesting] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
+  const canUpdate = hasPermission(session, PERMISSIONS['site-settings'].update)
 
   const loadStatus = useCallback(async () => {
     if (!session?.token) return
@@ -30,6 +32,10 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
 
   const handleSave = async (event) => {
     event.preventDefault()
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ تنظیمات Gemini به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setFeedback('')
@@ -54,6 +60,10 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
   }
 
   const handleClearKey = async () => {
+    if (!canUpdate) {
+      setError('برای حذف کلید Gemini به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setFeedback('')
@@ -74,6 +84,10 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
   }
 
   const handleTest = async () => {
+    if (!canUpdate) {
+      setError('برای تست اتصال Gemini به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     setTesting(true)
     setError('')
     setFeedback('')
@@ -142,14 +156,16 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
                 {sourceLabel}
               </strong>
             </span>
-            <button
-              type="button"
-              className="ghost-button"
-              disabled={testing || !status?.isConfigured}
-              onClick={handleTest}
-            >
-              {testing ? 'در حال تست...' : 'تست اتصال به Gemini'}
-            </button>
+            {canUpdate ? (
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={testing || !status?.isConfigured}
+                onClick={handleTest}
+              >
+                {testing ? 'در حال تست...' : 'تست اتصال به Gemini'}
+              </button>
+            ) : null}
           </div>
 
           <div className="settings-fields-grid">
@@ -194,7 +210,7 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
           {error ? <p className="feedback error">{error}</p> : null}
 
           <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            {status?.source === 'site_settings' ? (
+            {canUpdate && status?.source === 'site_settings' ? (
               <button
                 type="button"
                 className="ghost-button"
@@ -204,9 +220,13 @@ export function GeminiSettingsPanel({ session, apiRequest, getReadableError }) {
                 حذف کلید ذخیره‌شده
               </button>
             ) : null}
-            <button type="submit" className="primary-button" disabled={saving}>
-              {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات Gemini'}
-            </button>
+            {canUpdate ? (
+              <button type="submit" className="primary-button" disabled={saving}>
+                {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات Gemini'}
+              </button>
+            ) : (
+              <span className="table-subtext">فقط مشاهده — تغییر تنظیمات Gemini نیازمند دسترسی ویرایش تنظیمات سایت است.</span>
+            )}
           </div>
         </form>
       )}

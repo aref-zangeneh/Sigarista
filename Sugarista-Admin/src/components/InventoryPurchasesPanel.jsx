@@ -4,6 +4,7 @@ import { gregorianIsoToShamsiLabel } from '../utils/shamsiDate'
 import { formatMoney } from './DataTable'
 import { PaginatedAdminTable } from './PaginatedAdminTable'
 import { buildInventoryPurchaseColumns } from './adminTableColumns'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './InventoryPurchasesPanel.css'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
@@ -86,6 +87,7 @@ export function InventoryPurchasesPanel({
   const setShowExpiringOnly = onShowExpiringOnlyChange ?? setShowExpiringOnlyInternal
   const [allSuppliers, setAllSuppliers] = useState([])
   const [ingredientSuppliers, setIngredientSuppliers] = useState([])
+  const canCreate = hasPermission(session, PERMISSIONS['inventory-purchases'].create)
 
   const selectedIngredient = useMemo(
     () => (ingredientOptions ?? []).find((item) => item.id === purchaseForm.ingredientId) ?? null,
@@ -175,6 +177,10 @@ export function InventoryPurchasesPanel({
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (!canCreate) {
+      setError('برای ثبت خرید انبار به دسترسی ایجاد خرید انبار نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
@@ -520,12 +526,16 @@ export function InventoryPurchasesPanel({
             </div>
           ) : null}
 
-          <button
-            type="submit"
-            disabled={saving || !purchaseForm.ingredientId || !purchaseForm.expirationDate || computedTotal <= 0}
-          >
-            {saving ? 'در حال ثبت...' : 'ثبت خرید و افزودن به انبار'}
-          </button>
+          {canCreate ? (
+            <button
+              type="submit"
+              disabled={saving || !purchaseForm.ingredientId || !purchaseForm.expirationDate || computedTotal <= 0}
+            >
+              {saving ? 'در حال ثبت...' : 'ثبت خرید و افزودن به انبار'}
+            </button>
+          ) : (
+            <p className="table-subtext">فقط مشاهده — ثبت خرید انبار نیازمند دسترسی ایجاد خرید انبار است.</p>
+          )}
         </form>
 
         <section className="panel list-panel">

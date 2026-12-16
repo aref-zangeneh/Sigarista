@@ -21,6 +21,7 @@ public class DeleteAdminRoleCommandHandler : IRequestHandler<DeleteAdminRoleComm
         CancellationToken cancellationToken)
     {
         var role = await _dbContext.AdminRoles
+            .Include(entity => entity.Permissions)
             .FirstOrDefaultAsync(entity => entity.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException("Role was not found.");
 
@@ -38,8 +39,13 @@ public class DeleteAdminRoleCommandHandler : IRequestHandler<DeleteAdminRoleComm
             throw new DomainException($"این نقش به {assignedUsers} کاربر تخصیص یافته است؛ ابتدا نقش کاربران را تغییر دهید.");
         }
 
-        await _dbContext.AdminRoles
-            .Where(entity => entity.Id == role.Id)
-            .ExecuteDeleteAsync(cancellationToken);
+        if (role.Permissions.Count > 0)
+        {
+            _dbContext.AdminRolePermissions.RemoveRange(role.Permissions.ToList());
+            role.Permissions.Clear();
+        }
+
+        _dbContext.AdminRoles.Remove(role);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

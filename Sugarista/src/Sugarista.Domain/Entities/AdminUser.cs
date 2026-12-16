@@ -63,10 +63,7 @@ public class AdminUser : BaseAuditableEntity
 
     public void ReplacePermissions(IEnumerable<string> permissionKeys)
     {
-        var normalizedKeys = permissionKeys
-            .Where(AdminPermissions.IsValid)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        var normalizedKeys = AdminPermissions.NormalizePermissionKeys(permissionKeys);
 
         Permissions.Clear();
 

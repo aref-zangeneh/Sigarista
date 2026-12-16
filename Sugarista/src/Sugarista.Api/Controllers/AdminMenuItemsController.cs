@@ -93,7 +93,7 @@ public class AdminMenuItemsController : ApiControllerBase
         return Ok(await Mediator.Send(command with { MenuItemId = menuItemId }, cancellationToken));
     }
     [HttpGet("pricing")]
-    [RequireAnyPermission(AdminPermissions.MenuItems.View, AdminPermissions.Dashboard.Update)]
+    [RequirePermission(AdminPermissions.MenuItems.View)]
     public async Task<ActionResult<IReadOnlyCollection<MenuItemPricingDto>>> GetPricing(CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(new GetMenuItemPricingQuery(), cancellationToken));

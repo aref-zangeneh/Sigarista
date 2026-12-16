@@ -31,7 +31,7 @@ public class AdminRouteFlagsController(
     public sealed record ToggleRequest(string Key, bool Enabled);
 
     [HttpGet]
-    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    [RequirePermission(AdminPermissions.SpecialRoutes.View)]
     public ActionResult<IReadOnlyList<RouteFlagDto>> Get()
     {
         var secrets = appSetupStore.Load();
@@ -110,7 +110,7 @@ public class AdminRouteFlagsController(
     }
 
     [HttpPut]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.SpecialRoutes.Update)]
     public IActionResult Toggle([FromBody] ToggleRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Key))

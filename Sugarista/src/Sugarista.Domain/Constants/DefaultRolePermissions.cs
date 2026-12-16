@@ -14,7 +14,6 @@ public static class DefaultRolePermissions
     public static readonly string[] Admin =
     [
         AdminPermissions.Dashboard.View,
-        AdminPermissions.Dashboard.Update,
         AdminPermissions.Salon.View,
         AdminPermissions.Salon.Create,
         AdminPermissions.Salon.Update,

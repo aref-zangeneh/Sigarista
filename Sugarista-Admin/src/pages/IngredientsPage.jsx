@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { KIND_OPTIONS, LOCATION_OPTIONS, UNIT_OPTIONS } from '../constants/adminForms'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 
 const KIND_FILTERS = [
@@ -28,6 +29,9 @@ export function IngredientsPage() {
   } = useAdmin()
 
   const [kindFilter, setKindFilter] = useState('')
+  const canCreate = hasPermission(session, PERMISSIONS.ingredients.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.ingredients.update)
+  const canSave = ingredientForm.id ? canUpdate : canCreate
   const [supplierOptions, setSupplierOptions] = useState([])
 
   useEffect(() => {
@@ -75,6 +79,10 @@ export function IngredientsPage() {
           className="panel form-panel"
           onSubmit={async (event) => {
             event.preventDefault()
+            if (!canSave) {
+              setError(ingredientForm.id ? 'برای ویرایش قلم مصرفی به دسترسی ویرایش مواد اولیه نیاز دارید.' : 'برای ایجاد قلم مصرفی به دسترسی ایجاد مواد اولیه نیاز دارید.')
+              return
+            }
             setSaving(true)
             setError('')
             setMessage('')
@@ -281,9 +289,13 @@ export function IngredientsPage() {
             )}
           </fieldset>
 
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره...' : selectedKind === 'packaging' ? 'ذخیره بسته‌بندی' : 'ذخیره ماده اولیه'}
-          </button>
+          {canSave ? (
+            <button type="submit" disabled={saving}>
+              {saving ? 'در حال ذخیره...' : selectedKind === 'packaging' ? 'ذخیره بسته‌بندی' : 'ذخیره ماده اولیه'}
+            </button>
+          ) : (
+            <p className="table-subtext">فقط مشاهده — ذخیرهٔ قلم مصرفی نیازمند دسترسی مربوطه است.</p>
+          )}
         </form>
 
         <section className="panel list-panel">

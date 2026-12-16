@@ -5,6 +5,7 @@ import './MenuSectionMinimal.css'
 import { formatMoney } from '../components/DataTable'
 import { NumberStepperInput } from '../components/NumberStepperInput.jsx'
 import { applyOptionGroupRuleChange } from '../utils/optionGroupRules'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 let uidCounter = 0
 const nextUid = () => `tpl-${Date.now()}-${uidCounter++}`
@@ -79,6 +80,9 @@ export function OptionTemplatesPage() {
     ingredientOptions,
     menuItemOptions,
   } = useAdmin()
+  const canCreate = hasPermission(session, PERMISSIONS['option-templates'].create)
+  const canUpdate = hasPermission(session, PERMISSIONS['option-templates'].update)
+  const canDelete = hasPermission(session, PERMISSIONS['option-templates'].delete)
 
   const [templates, setTemplates] = useState([])
   const [categories, setCategories] = useState([])
@@ -156,6 +160,10 @@ export function OptionTemplatesPage() {
   }
 
   const moveTemplate = async (templateId, direction, listScope = templates) => {
+    if (!canUpdate) {
+      setError('برای جابه‌جایی ترتیب قالب‌ها به دسترسی ویرایش قالب‌های آپشن نیاز دارید.')
+      return
+    }
     if (reordering || !session?.token) return
     const sortedAll = [...templates].sort(
       (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || (a.persianName ?? '').localeCompare(b.persianName ?? '', 'fa'),
@@ -241,6 +249,10 @@ export function OptionTemplatesPage() {
     event.preventDefault()
     setError('')
     setMessage('')
+    if (form.id ? !canUpdate : !canCreate) {
+      setError('برای ذخیرهٔ قالب گروه آپشن دسترسی کافی ندارید.')
+      return
+    }
 
     if (!form.persianName.trim()) {
       setError('نام فارسی قالب گروه آپشن الزامی است.')
@@ -324,6 +336,10 @@ export function OptionTemplatesPage() {
   }
 
   const handleEdit = (template) => {
+    if (!canUpdate) {
+      setError('برای ویرایش قالب گروه آپشن به دسترسی ویرایش نیاز دارید.')
+      return
+    }
     setError('')
     setMessage('')
     setForm(templateToForm(template))
@@ -331,6 +347,10 @@ export function OptionTemplatesPage() {
   }
 
   const handleDuplicate = async (template) => {
+    if (!canCreate) {
+      setError('برای کپی قالب گروه آپشن به دسترسی ایجاد نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
@@ -349,6 +369,10 @@ export function OptionTemplatesPage() {
   }
 
   const handleDelete = async (template) => {
+    if (!canDelete) {
+      setError('برای حذف قالب گروه آپشن به دسترسی حذف نیاز دارید.')
+      return
+    }
     if (
       !window.confirm(
         `از حذف قالب «${template.persianName}» مطمئن هستید؟ گروه‌هایی که قبلاً به آیتم‌های منو اضافه شده‌اند بدون تغییر باقی می‌مانند.`,
@@ -377,6 +401,10 @@ export function OptionTemplatesPage() {
   }
 
   const openApplyModal = (template) => {
+    if (!canUpdate) {
+      setError('برای اعمال قالب روی آیتم‌های منو به دسترسی ویرایش قالب‌های آپشن نیاز دارید.')
+      return
+    }
     setApplyTargetTemplate(template)
     setApplySelectedIds([])
     setApplySearch('')
@@ -401,6 +429,10 @@ export function OptionTemplatesPage() {
   }, [menuItemOptions, applySearch])
 
   const handleApplyConfirm = async () => {
+    if (!canUpdate) {
+      setError('برای اعمال قالب روی آیتم‌های منو به دسترسی ویرایش قالب‌های آپشن نیاز دارید.')
+      return
+    }
     if (!applyTargetTemplate || applySelectedIds.length === 0) return
     setApplying(true)
     setError('')
@@ -757,9 +789,13 @@ export function OptionTemplatesPage() {
               <button type="button" className="ghost-button tiny" onClick={addOption}>
                 + افزودن گزینه
               </button>
-              <button type="submit" disabled={saving}>
-                {form.id ? 'ذخیره تغییرات قالب' : 'ثبت قالب در کتابخانه'}
-              </button>
+              {(form.id ? canUpdate : canCreate) ? (
+                <button type="submit" disabled={saving}>
+                  {form.id ? 'ذخیره تغییرات قالب' : 'ثبت قالب در کتابخانه'}
+                </button>
+              ) : (
+                <span className="table-subtext">فقط مشاهده — ذخیرهٔ قالب نیازمند دسترسی مربوطه است.</span>
+              )}
             </div>
           </div>
         </form>
@@ -840,7 +876,7 @@ export function OptionTemplatesPage() {
                           <button
                             type="button"
                             className="ghost-button tiny"
-                            disabled={reordering || tplIndex === 0}
+                            disabled={reordering || tplIndex === 0 || !canUpdate}
                             onClick={() => moveTemplate(template.id, -1, items)}
                             title="جلو آوردن در ترتیب نمایش"
                             aria-label="انتقال قالب به جلو"
@@ -850,7 +886,7 @@ export function OptionTemplatesPage() {
                           <button
                             type="button"
                             className="ghost-button tiny"
-                            disabled={reordering || tplIndex === items.length - 1}
+                            disabled={reordering || tplIndex === items.length - 1 || !canUpdate}
                             onClick={() => moveTemplate(template.id, 1, items)}
                             title="عقب بردن در ترتیب نمایش"
                             aria-label="انتقال قالب به عقب"
@@ -887,6 +923,7 @@ export function OptionTemplatesPage() {
                       </div>
 
                       <div className="option-template-card-foot">
+                        {canUpdate ? (
                         <button
                           type="button"
                           className="link-button"
@@ -894,28 +931,35 @@ export function OptionTemplatesPage() {
                         >
                           اعمال به آیتم‌ها
                         </button>
+                        ) : null}
                         <div className="table-actions">
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => handleEdit(template)}
-                          >
-                            ویرایش
-                          </button>
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => handleDuplicate(template)}
-                          >
-                            کپی
-                          </button>
-                          <button
-                            type="button"
-                            className="link-button link-danger"
-                            onClick={() => handleDelete(template)}
-                          >
-                            حذف
-                          </button>
+                          {canUpdate ? (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => handleEdit(template)}
+                            >
+                              ویرایش
+                            </button>
+                          ) : null}
+                          {canCreate ? (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => handleDuplicate(template)}
+                            >
+                              کپی
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className="link-button link-danger"
+                              onClick={() => handleDelete(template)}
+                            >
+                              حذف
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                     </article>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const emptyGroupForm = {
   id: '',
@@ -20,6 +21,10 @@ const APPROVAL_LABELS = {
 
 export function CustomerGroupsPage() {
   const { session, apiRequest, getReadableError, saving, setSaving, message, error, setMessage, setError } = useAdmin()
+  const canCreateGroup = hasPermission(session, PERMISSIONS['customer-groups'].create)
+  const canUpdateGroup = hasPermission(session, PERMISSIONS['customer-groups'].update)
+  const canDeleteGroup = hasPermission(session, PERMISSIONS['customer-groups'].delete)
+  const canSaveGroup = groupForm => groupForm.id ? canUpdateGroup : canCreateGroup
 
   const [groupForm, setGroupForm] = useState(emptyGroupForm)
   const [groups, setGroups] = useState([])
@@ -44,6 +49,7 @@ export function CustomerGroupsPage() {
   }, [loadGroups])
 
   const startEdit = (group) => {
+    if (!canUpdateGroup) return
     setGroupForm({
       id: group.id,
       name: group.name ?? '',
@@ -62,6 +68,10 @@ export function CustomerGroupsPage() {
   const resetForm = () => setGroupForm(emptyGroupForm)
 
   const handleDelete = async (group) => {
+    if (!canDeleteGroup) {
+      setError('برای حذف گروه به دسترسی حذف باشگاه مشتریان نیاز دارید.')
+      return
+    }
     if (!window.confirm(`حذف گروه «${group.name}»؟\nعضویت مشتریان این گروه نیز حذف می‌شود.`)) {
       return
     }
@@ -89,6 +99,12 @@ export function CustomerGroupsPage() {
         className="panel form-panel"
         onSubmit={async (event) => {
           event.preventDefault()
+          if (!canSaveGroup(groupForm)) {
+            setError(groupForm.id
+              ? 'برای ویرایش گروه به دسترسی ویرایش باشگاه مشتریان نیاز دارید.'
+              : 'برای ساخت گروه به دسترسی ایجاد باشگاه مشتریان نیاز دارید.')
+            return
+          }
           setSaving(true)
           setError('')
           setMessage('')
@@ -223,9 +239,13 @@ export function CustomerGroupsPage() {
         </label>
 
         <div className="form-actions">
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره...' : groupForm.id ? 'ذخیره تغییرات' : 'ساخت گروه'}
-          </button>
+          {canSaveGroup(groupForm) ? (
+            <button type="submit" disabled={saving}>
+              {saving ? 'در حال ذخیره...' : groupForm.id ? 'ذخیره تغییرات' : 'ساخت گروه'}
+            </button>
+          ) : (
+            <span className="settings-hint">فقط مشاهده — بدون دسترسی ایجاد یا ویرایش</span>
+          )}
           {groupForm.id ? (
             <button type="button" className="ghost-button" onClick={resetForm}>
               انصراف
@@ -284,12 +304,16 @@ export function CustomerGroupsPage() {
                   <td>{group.activeMemberCount}</td>
                   <td>{group.isEnabled ? 'فعال' : 'غیرفعال'}</td>
                   <td className="table-actions">
-                    <button type="button" className="link-button" onClick={() => startEdit(group)}>
-                      ویرایش
-                    </button>
-                    <button type="button" className="link-button link-danger" onClick={() => handleDelete(group)}>
-                      حذف
-                    </button>
+                    {canUpdateGroup ? (
+                      <button type="button" className="link-button" onClick={() => startEdit(group)}>
+                        ویرایش
+                      </button>
+                    ) : null}
+                    {canDeleteGroup ? (
+                      <button type="button" className="link-button link-danger" onClick={() => handleDelete(group)}>
+                        حذف
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))}

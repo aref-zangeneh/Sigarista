@@ -22,6 +22,7 @@ function getEffectiveSalePrice(item, draft) {
 }
 
 export function MenuItemInlinePricingPanel({
+  canUpdate = false,
   items = [],
   loading = false,
   saving = false,
@@ -122,6 +123,10 @@ export function MenuItemInlinePricingPanel({
   }
 
   async function saveSingleRow(item) {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ قیمت به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     const d = drafts[item.id]
     if (!d || savingRowIds[item.id]) return
     const hasSizes = item.smallPrice != null || item.mediumPrice != null || item.largePrice != null
@@ -168,6 +173,10 @@ export function MenuItemInlinePricingPanel({
   }
 
   async function saveAllDirtyRows() {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ قیمت به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (dirtyItems.length === 0 || batchSaving) return
     setBatchSaving(true)
     setError('')
@@ -220,6 +229,11 @@ export function MenuItemInlinePricingPanel({
   return (
     <section className="mip-panel">
       {/* ── Top Compact Toolbar ─────────────────────────────────────────── */}
+      {!canUpdate ? (
+        <div style={{ padding: '0.6rem 0.9rem', fontSize: '0.78rem', opacity: 0.8 }}>
+          فقط مشاهده — ویرایش قیمت نیازمند دسترسی «ویرایش آیتم‌های منو» است.
+        </div>
+      ) : null}
       <div className="mip-top-bar">
         <div className="mip-title-group">
           <h3 className="mip-title">💰 قیمت‌گذاری سریع و اینلاین منو</h3>
@@ -230,7 +244,7 @@ export function MenuItemInlinePricingPanel({
             <button
               type="button"
               className="mip-btn mip-btn-save"
-              disabled={batchSaving}
+              disabled={batchSaving || !canUpdate}
               onClick={saveAllDirtyRows}
             >
               {batchSaving ? 'در حال ذخیره...' : `✓ ذخیره همه تغییرات (${toPersianNumber(dirtyItems.length)})`}
@@ -252,7 +266,7 @@ export function MenuItemInlinePricingPanel({
           <button
             type="button"
             className="mip-btn"
-            disabled={saving || loading || filteredItems.length === 0}
+            disabled={saving || loading || filteredItems.length === 0 || !canUpdate}
             onClick={() =>
               onApplyBulkMarkup({
                 itemIds: filteredItems.map((i) => i.id),
@@ -483,7 +497,7 @@ export function MenuItemInlinePricingPanel({
                             <button
                               type="button"
                               className="mip-btn"
-                              disabled={!item.hasRecipe || saving || markupVal === ''}
+                              disabled={!item.hasRecipe || saving || markupVal === '' || !canUpdate}
                               title={item.hasRecipe ? 'محاسبه خودکار قیمت با این درصد سود' : 'این آیتم رسپی ندارد'}
                               onClick={() =>
                                 onApplyBulkMarkup({
@@ -502,7 +516,7 @@ export function MenuItemInlinePricingPanel({
                             <button
                               type="button"
                               className={`mip-btn ${isSavedRow ? 'mip-btn-ok' : dirty ? 'mip-btn-save' : ''}`}
-                              disabled={!dirty || isSavingRow}
+                              disabled={!dirty || isSavingRow || !canUpdate}
                               onClick={() => saveSingleRow(item)}
                               title="ذخیره تغییر قیمت (Enter)"
                             >

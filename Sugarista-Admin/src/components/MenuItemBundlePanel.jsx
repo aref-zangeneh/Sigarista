@@ -5,6 +5,7 @@ import {
   getAvailableSizesForOption,
   resolveComponentRealPrice,
 } from '../utils/bundlePricing'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './MenuItemBundlePanel.css'
 
 let bundleUid = 0
@@ -30,6 +31,7 @@ export function MenuItemBundlePanel({
   const [pickerSearch, setPickerSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
 
   useEffect(() => {
     if (focusMenuItemId) {
@@ -179,6 +181,10 @@ export function MenuItemBundlePanel({
   }
 
   const handleSaveBundle = async () => {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ تنظیمات باندل به دسترسی ویرایش آیتم‌های منو نیاز دارید.')
+      return
+    }
     if (!selectedMenuItemId || !session?.token) return
     if (isBundle && components.length === 0) {
       setError('برای ذخیره محصول باندل حداقل یک آیتم زیرمجموعه انتخاب کنید.')
@@ -260,14 +266,18 @@ export function MenuItemBundlePanel({
           </select>
         </label>
         {selectedMenuItemId ? (
-          <button
-            type="button"
-            className="primary-button"
-            disabled={saving || loading}
-            onClick={handleSaveBundle}
-          >
-            {saving ? 'در حال ذخیره باندل...' : 'ذخیره تنظیمات باندل'}
-          </button>
+          canUpdate ? (
+            <button
+              type="button"
+              className="primary-button"
+              disabled={saving || loading}
+              onClick={handleSaveBundle}
+            >
+              {saving ? 'در حال ذخیره باندل...' : 'ذخیره تنظیمات باندل'}
+            </button>
+          ) : (
+            <span className="table-subtext">فقط مشاهده — ذخیرهٔ باندل نیازمند دسترسی ویرایش آیتم‌های منو است.</span>
+          )
         ) : null}
       </div>
 

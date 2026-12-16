@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { toPersian } from '../utils/smsHelpers'
 import './sms.css'
 
@@ -18,6 +19,7 @@ const DEFAULTS = {
 
 export function SmsSettingsPage() {
   const { session } = useAdmin()
+  const canManageSettings = hasPermission(session, PERMISSIONS['sms-settings'].view)
   const [settings, setSettings] = useState(DEFAULTS)
   const [providers, setProviders] = useState([])
   const [flash, setFlash] = useState('')
@@ -39,6 +41,10 @@ export function SmsSettingsPage() {
   }, [session.token, load])
 
   const save = async () => {
+    if (!canManageSettings) {
+      setError('برای ذخیرهٔ تنظیمات پیامک دسترسی کافی ندارید.')
+      return
+    }
     setBusy(true)
     setError('')
     setFlash('')
@@ -67,6 +73,10 @@ export function SmsSettingsPage() {
   }
 
   const prune = async () => {
+    if (!canManageSettings) {
+      setError('برای پاک‌سازی تاریخچهٔ پیامک دسترسی کافی ندارید.')
+      return
+    }
     setBusy(true)
     setError('')
     setFlash('')
@@ -145,8 +155,8 @@ export function SmsSettingsPage() {
             نکتهٔ امنیتی: Timeout مبهم هرگز باعث ارسال تکراری نمی‌شود — حتی با Retry و Failover فعال.
           </p>
           <div className="sms-actions">
-            <button type="button" className="sms-btn" disabled={busy} onClick={save}>ذخیرهٔ تنظیمات</button>
-            <button type="button" className="sms-btn sms-btn--secondary" disabled={busy} onClick={prune}>
+            <button type="button" className="sms-btn" disabled={busy || !canManageSettings} onClick={save}>ذخیرهٔ تنظیمات</button>
+            <button type="button" className="sms-btn sms-btn--secondary" disabled={busy || !canManageSettings} onClick={prune}>
               پاک‌سازی تاریخچهٔ قدیمی
             </button>
           </div>

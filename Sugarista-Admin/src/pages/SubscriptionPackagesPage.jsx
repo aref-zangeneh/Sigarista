@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { formatPrice } from '../utils/posCart'
 
 const emptyPackageForm = {
@@ -17,6 +18,10 @@ const emptyPackageForm = {
 
 export function SubscriptionPackagesPage() {
   const { session, apiRequest, getReadableError, saving, setSaving, message, error, setMessage, setError } = useAdmin()
+  const canCreatePackage = hasPermission(session, PERMISSIONS['subscription-packages'].create)
+  const canUpdatePackage = hasPermission(session, PERMISSIONS['subscription-packages'].update)
+  const canDeletePackage = hasPermission(session, PERMISSIONS['subscription-packages'].delete)
+  const canSavePackage = (form) => (form.id ? canUpdatePackage : canCreatePackage)
 
   const [packageForm, setPackageForm] = useState(emptyPackageForm)
   const [packages, setPackages] = useState([])
@@ -62,6 +67,7 @@ export function SubscriptionPackagesPage() {
       .filter(Boolean)
 
   const startEdit = (pack) => {
+    if (!canUpdatePackage) return
     setPackageForm({
       id: pack.id,
       name: pack.name ?? '',
@@ -90,6 +96,10 @@ export function SubscriptionPackagesPage() {
   }
 
   const handleDelete = async (pack) => {
+    if (!canDeletePackage) {
+      setError('برای حذف بسته به دسترسی حذف باشگاه مشتریان نیاز دارید.')
+      return
+    }
     if (!window.confirm(`حذف بستهٔ «${pack.name}»؟\nبسته‌هایی که فروخته شده‌اند قابل حذف نیستند.`)) {
       return
     }
@@ -128,6 +138,12 @@ export function SubscriptionPackagesPage() {
         className="panel form-panel"
         onSubmit={async (event) => {
           event.preventDefault()
+          if (!canSavePackage(packageForm)) {
+            setError(packageForm.id
+              ? 'برای ویرایش بسته به دسترسی ویرایش باشگاه مشتریان نیاز دارید.'
+              : 'برای ساخت بسته به دسترسی ایجاد باشگاه مشتریان نیاز دارید.')
+            return
+          }
           setSaving(true)
           setError('')
           setMessage('')
@@ -275,9 +291,13 @@ export function SubscriptionPackagesPage() {
         </label>
 
         <div className="form-actions">
-          <button type="submit" disabled={saving}>
-            {saving ? 'در حال ذخیره...' : packageForm.id ? 'ذخیره تغییرات' : 'ساخت بسته'}
-          </button>
+          {canSavePackage(packageForm) ? (
+            <button type="submit" disabled={saving}>
+              {saving ? 'در حال ذخیره...' : packageForm.id ? 'ذخیره تغییرات' : 'ساخت بسته'}
+            </button>
+          ) : (
+            <span className="settings-hint">فقط مشاهده — بدون دسترسی ایجاد یا ویرایش</span>
+          )}
           {packageForm.id ? (
             <button type="button" className="ghost-button" onClick={resetForm}>
               انصراف
@@ -368,12 +388,16 @@ export function SubscriptionPackagesPage() {
                       </div>
                     </td>
                     <td className="table-actions">
-                      <button type="button" className="link-button" onClick={() => startEdit(pack)}>
-                        ویرایش
-                      </button>
-                      <button type="button" className="link-button link-danger" onClick={() => handleDelete(pack)}>
-                        حذف
-                      </button>
+                      {canUpdatePackage ? (
+                        <button type="button" className="link-button" onClick={() => startEdit(pack)}>
+                          ویرایش
+                        </button>
+                      ) : null}
+                      {canDeletePackage ? (
+                        <button type="button" className="link-button link-danger" onClick={() => handleDelete(pack)}>
+                          حذف
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 )

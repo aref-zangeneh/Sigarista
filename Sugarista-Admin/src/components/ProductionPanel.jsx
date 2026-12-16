@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from './DataTable'
 import { PaginatedAdminTable } from './PaginatedAdminTable'
 import { buildProductionBatchColumns, buildProductionPreviewColumns } from './adminTableColumns'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './ProductionPanel.css'
 
 const emptyProductionForm = {
@@ -31,6 +32,7 @@ export function ProductionPanel({
   const [productionStock, setProductionStock] = useState([])
   const [recipePreview, setRecipePreview] = useState([])
   const [previewLoading, setPreviewLoading] = useState(false)
+  const canCreate = hasPermission(session, PERMISSIONS.production.create)
 
   const selectedMenuItem = useMemo(
     () => (menuItemOptions ?? []).find((item) => item.id === productionForm.menuItemId) ?? null,
@@ -119,6 +121,10 @@ export function ProductionPanel({
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (!canCreate) {
+      setError('برای ثبت تولید به دسترسی ایجاد تولید نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
@@ -260,17 +266,21 @@ export function ProductionPanel({
                 </div>
               ) : null}
 
-              <button
-                type="submit"
-                disabled={
-                  saving ||
-                  !productionForm.menuItemId ||
-                  quantityProduced <= 0 ||
-                  recipePreview.length === 0
-                }
-              >
-                {saving ? 'در حال ثبت...' : 'ثبت تولید و کسر مواد اولیه'}
-              </button>
+              {canCreate ? (
+                <button
+                  type="submit"
+                  disabled={
+                    saving ||
+                    !productionForm.menuItemId ||
+                    quantityProduced <= 0 ||
+                    recipePreview.length === 0
+                  }
+                >
+                  {saving ? 'در حال ثبت...' : 'ثبت تولید و کسر مواد اولیه'}
+                </button>
+              ) : (
+                <p className="table-subtext">فقط مشاهده — ثبت تولید نیازمند دسترسی ایجاد تولید است.</p>
+              )}
             </>
           ) : (
             <div className="production-result">

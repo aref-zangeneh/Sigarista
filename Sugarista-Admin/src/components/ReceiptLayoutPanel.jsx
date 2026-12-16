@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { buildQrSvg } from '../utils/qrSvg.js'
 import { NumericInput } from './NumericInput.jsx'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 // ── Key catalogs (must mirror the backend whitelists) ────────────────────────
 
@@ -1157,6 +1158,7 @@ export function ReceiptLayoutPanel({ session, siteSettings, onLayoutSaved, apiRe
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [tab, setTab] = useState('customer')
+  const canUpdate = hasPermission(session, PERMISSIONS['site-settings'].update)
 
   const load = useCallback(async () => {
     if (!session?.token) return
@@ -1214,6 +1216,10 @@ export function ReceiptLayoutPanel({ session, siteSettings, onLayoutSaved, apiRe
   }, [])
 
   const handleSave = async () => {
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ طرح فیش به دسترسی ویرایش تنظیمات سایت نیاز دارید.')
+      return
+    }
     if (!session?.token || !layout) return
     setSaving(true)
     setError('')
@@ -1295,12 +1301,18 @@ export function ReceiptLayoutPanel({ session, siteSettings, onLayoutSaved, apiRe
               <BaristaEditor layout={layout?.barista ?? DEFAULT_LAYOUT.barista} update={update} />
             )}
             <div className="receipt-layout-actions">
-              <button type="button" className="receipt-layout-save" onClick={handleSave} disabled={saving}>
-                {saving ? 'در حال ذخیره…' : 'ذخیرهٔ طرح فیش'}
-              </button>
-              <button type="button" className="receipt-layout-reset" onClick={handleReset} disabled={saving}>
-                بازگشت به پیش‌فرض
-              </button>
+              {canUpdate ? (
+                <>
+                  <button type="button" className="receipt-layout-save" onClick={handleSave} disabled={saving}>
+                    {saving ? 'در حال ذخیره…' : 'ذخیرهٔ طرح فیش'}
+                  </button>
+                  <button type="button" className="receipt-layout-reset" onClick={handleReset} disabled={saving}>
+                    بازگشت به پیش‌فرض
+                  </button>
+                </>
+              ) : (
+                <span className="table-subtext">فقط مشاهده — تغییر طرح فیش نیازمند دسترسی ویرایش تنظیمات سایت است.</span>
+              )}
             </div>
             {message ? <p className="feedback ok">{message}</p> : null}
             {error ? <p className="feedback err">{error}</p> : null}

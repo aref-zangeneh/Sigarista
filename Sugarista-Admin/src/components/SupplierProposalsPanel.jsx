@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const PROPOSAL_STATUSES = [
   { key: '', label: 'همه' },
@@ -31,6 +32,9 @@ export function SupplierProposalsPanel({
   const [editRating, setEditRating] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [busy, setBusy] = useState(false)
+  const canCreate = hasPermission(session, PERMISSIONS.suppliers.create)
+  const canUpdate = hasPermission(session, PERMISSIONS.suppliers.update)
+  const canDelete = hasPermission(session, PERMISSIONS.suppliers.delete)
 
   const load = useCallback(async () => {
     if (!session?.token) return
@@ -65,6 +69,10 @@ export function SupplierProposalsPanel({
 
   const handleSaveDetail = async (e) => {
     e.preventDefault()
+    if (!canUpdate) {
+      setError('برای ذخیرهٔ بررسی پیشنهاد به دسترسی ویرایش تأمین‌کنندگان نیاز دارید.')
+      return
+    }
     if (!selected) return
     setBusy(true)
     setError('')
@@ -90,6 +98,10 @@ export function SupplierProposalsPanel({
   }
 
   const handleConvert = async (row) => {
+    if (!canCreate) {
+      setError('برای تبدیل پیشنهاد به تأمین‌کننده به دسترسی ایجاد تأمین‌کننده نیاز دارید.')
+      return
+    }
     if (!window.confirm(`آیا «${row.companyOrBrandName}» به فهرست تأمین‌کنندگان فعال اضافه شود؟`)) return
     setBusy(true)
     setError('')
@@ -111,6 +123,10 @@ export function SupplierProposalsPanel({
   }
 
   const handleDelete = async (row) => {
+    if (!canDelete) {
+      setError('برای حذف پیشنهاد به دسترسی حذف تأمین‌کننده نیاز دارید.')
+      return
+    }
     if (!window.confirm(`حذف پیشنهاد «${row.companyOrBrandName}»؟`)) return
     setBusy(true)
     setError('')
@@ -259,14 +275,16 @@ export function SupplierProposalsPanel({
                         <button type="button" className="link-button" onClick={() => openDetail(p)}>
                           جزئیات و پرزنت
                         </button>
-                        {p.status !== 'Converted' ? (
+                        {canCreate && p.status !== 'Converted' ? (
                           <button type="button" className="link-button" style={{ color: '#16a34a' }} disabled={busy} onClick={() => handleConvert(p)}>
                             فعال‌سازی
                           </button>
                         ) : null}
-                        <button type="button" className="link-button link-danger" disabled={busy} onClick={() => handleDelete(p)}>
-                          حذف
-                        </button>
+                        {canDelete ? (
+                          <button type="button" className="link-button link-danger" disabled={busy} onClick={() => handleDelete(p)}>
+                            حذف
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -368,14 +386,18 @@ export function SupplierProposalsPanel({
             </div>
 
             <div style={{ padding: '0.85rem 1.2rem', borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-              {selected.status !== 'Converted' ? (
+              {canCreate && selected.status !== 'Converted' ? (
                 <button type="button" className="ghost-button" style={{ color: '#16a34a' }} disabled={busy} onClick={() => handleConvert(selected)}>
                   تبدیل به تأمین‌کننده فعال
                 </button>
               ) : <span />}
-              <button type="submit" className="primary-button" disabled={busy}>
-                {busy ? 'در حال ذخیره...' : 'ذخیره بررسی'}
-              </button>
+              {canUpdate ? (
+                <button type="submit" className="primary-button" disabled={busy}>
+                  {busy ? 'در حال ذخیره...' : 'ذخیره بررسی'}
+                </button>
+              ) : (
+                <span className="table-subtext">فقط مشاهده — ویرایش بررسی نیازمند دسترسی ویرایش تأمین‌کنندگان است.</span>
+              )}
             </div>
           </form>
         </div>

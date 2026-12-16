@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { toPersian } from '../utils/smsHelpers'
 import './sms.css'
 
 export function SmsContactGroupsPage() {
   const { session } = useAdmin()
+  const canManageContacts = hasPermission(session, PERMISSIONS['sms-contacts'].view)
   const [groups, setGroups] = useState([])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -107,6 +109,10 @@ export function SmsContactGroupsPage() {
   }
 
   const removeMember = async (groupId, contactId) => {
+    if (!canManageContacts) {
+      setError('برای حذف عضو از گروه به دسترسی مدیریت مخاطبین نیاز دارید.')
+      return
+    }
     const group = groups.find((entry) => entry.id === groupId)
     if (!group || group.isSmart) return // smart-group membership is filter-based, not editable
     setBusy(true)
@@ -258,7 +264,7 @@ export function SmsContactGroupsPage() {
                               <li key={member.contactId} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                                 {[member.firstName, member.lastName].filter(Boolean).join(' ') || '—'}
                                 <span dir="ltr">{member.displayMobile}</span>
-                                {!group.isSmart ? (
+                                {!group.isSmart && canManageContacts ? (
                                   <button
                                     type="button"
                                     className="sms-inline-btn sms-inline-btn--danger"

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Users.Roles.GetAdminRoles;
+using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
 
@@ -13,10 +15,14 @@ public record CreateAdminRoleCommand(
 public class CreateAdminRoleCommandHandler : IRequestHandler<CreateAdminRoleCommand, AdminRoleDto>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly ICurrentUserService _currentUserService;
 
-    public CreateAdminRoleCommandHandler(IApplicationDbContext dbContext)
+    public CreateAdminRoleCommandHandler(
+        IApplicationDbContext dbContext,
+        ICurrentUserService currentUserService)
     {
         _dbContext = dbContext;
+        _currentUserService = currentUserService;
     }
 
     public async Task<AdminRoleDto> Handle(
@@ -36,8 +42,11 @@ public class CreateAdminRoleCommandHandler : IRequestHandler<CreateAdminRoleComm
             throw new DomainException("نقشی با این نام وجود دارد.");
         }
 
+        var normalizedPermissions = AdminPermissions.NormalizePermissionKeys(request.Permissions);
+        EnforcePermissionScope(normalizedPermissions);
+
         var role = new AdminRole(name, request.DisplayName, isSystem: false);
-        role.ReplacePermissions(request.Permissions);
+        role.ReplacePermissions(normalizedPermissions);
 
         _dbContext.AdminRoles.Add(role);
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -48,9 +57,25 @@ public class CreateAdminRoleCommandHandler : IRequestHandler<CreateAdminRoleComm
             role.DisplayName,
             role.IsSystem,
             0,
-            role.Permissions
-                .Select(permission => permission.PermissionKey)
+            normalizedPermissions
                 .OrderBy(key => key, StringComparer.Ordinal)
                 .ToList());
+    }
+
+    private void EnforcePermissionScope(IReadOnlyCollection<string> permissionKeys)
+    {
+        if (_currentUserService.IsSuperAdmin)
+        {
+            return;
+        }
+
+        var callerPermissions = _currentUserService.Permissions.ToHashSet(StringComparer.Ordinal);
+        var beyondCallerPermissions = permissionKeys
+            .FirstOrDefault(permission => !callerPermissions.Contains(permission));
+        if (beyondCallerPermissions is not null)
+        {
+            throw new UnauthorizedAccessException(
+                $"You cannot grant permissions you do not have: {beyondCallerPermissions}");
+        }
     }
 }

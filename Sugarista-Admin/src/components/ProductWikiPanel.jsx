@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GeminiDraftButton } from './GeminiDraftButton.jsx'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './ProductWikiPanel.css'
 
 const emptyGuideForm = {
@@ -55,6 +56,9 @@ export function ProductWikiPanel({
   const [recipeLines, setRecipeLines] = useState([])
   const [recipeLineForm, setRecipeLineForm] = useState(emptyRecipeLineForm)
   const [loading, setLoading] = useState(false)
+  const canUpdateWiki = hasPermission(session, PERMISSIONS['product-wiki'].update)
+  const canCreateRecipe = hasPermission(session, PERMISSIONS.recipes.create)
+  const canDeleteRecipe = hasPermission(session, PERMISSIONS.recipes.delete)
 
   const selectedMenuItem = useMemo(
     () => menuItemOptions.find((item) => item.id === selectedMenuItemId) ?? null,
@@ -160,6 +164,10 @@ export function ProductWikiPanel({
 
   async function handleSaveGuide(event) {
     event.preventDefault()
+    if (!canUpdateWiki) {
+      setError('برای ذخیرهٔ ویکی محصول به دسترسی ویرایش ویکی محصول نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     setMessage('')
@@ -200,6 +208,10 @@ export function ProductWikiPanel({
 
   async function handleAddRecipeLine(event) {
     event.preventDefault()
+    if (!canCreateRecipe) {
+      setError('برای افزودن ماده اولیه به رسپی به دسترسی ایجاد دستور پخت نیاز دارید.')
+      return
+    }
     if (!recipeLineForm.ingredientId || !recipeLineForm.quantity) {
       setError('ماده اولیه و مقدار الزامی است.')
       return
@@ -232,6 +244,10 @@ export function ProductWikiPanel({
   }
 
   async function handleDeleteRecipeLine(lineId) {
+    if (!canDeleteRecipe) {
+      setError('برای حذف ماده اولیه از رسپی به دسترسی حذف دستور پخت نیاز دارید.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -294,34 +310,36 @@ export function ProductWikiPanel({
                   <p className="table-subtext ltr-text">{selectedMenuItem?.englishName}</p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                  <GeminiDraftButton
-                    section="product-wiki"
-                    label="تولید راهنما و مراحل با Gemini"
-                    getPayload={() => ({
-                      title: selectedMenuItem?.persianName || selectedMenuItem?.englishName || '',
-                      context: selectedMenuItem?.englishName ? `نام انگلیسی: ${selectedMenuItem.englishName}` : '',
-                    })}
-                    onDraft={(draft) => {
-                      setGuideForm((cur) => ({
-                        ...cur,
-                        overview: draft.overview ?? cur.overview,
-                        qualityStandards: draft.qualityStandards ?? cur.qualityStandards,
-                        equipmentNotes: draft.equipmentNotes ?? cur.equipmentNotes,
-                        servingNotes: draft.servingNotes ?? cur.servingNotes,
-                      }))
-                      if (Array.isArray(draft.steps) && draft.steps.length > 0) {
-                        setSteps(
-                          draft.steps.map((s, idx) => ({
-                            stepOrder: idx + 1,
-                            title: s.title ?? '',
-                            instructions: s.instructions ?? '',
-                            durationMinutes: s.durationMinutes != null ? String(s.durationMinutes) : '',
-                            isQualityCheckpoint: Boolean(s.isQualityCheckpoint),
-                          })),
-                        )
-                      }
-                    }}
-                  />
+                  {canUpdateWiki ? (
+                    <GeminiDraftButton
+                      section="product-wiki"
+                      label="تولید راهنما و مراحل با Gemini"
+                      getPayload={() => ({
+                        title: selectedMenuItem?.persianName || selectedMenuItem?.englishName || '',
+                        context: selectedMenuItem?.englishName ? `نام انگلیسی: ${selectedMenuItem.englishName}` : '',
+                      })}
+                      onDraft={(draft) => {
+                        setGuideForm((cur) => ({
+                          ...cur,
+                          overview: draft.overview ?? cur.overview,
+                          qualityStandards: draft.qualityStandards ?? cur.qualityStandards,
+                          equipmentNotes: draft.equipmentNotes ?? cur.equipmentNotes,
+                          servingNotes: draft.servingNotes ?? cur.servingNotes,
+                        }))
+                        if (Array.isArray(draft.steps) && draft.steps.length > 0) {
+                          setSteps(
+                            draft.steps.map((s, idx) => ({
+                              stepOrder: idx + 1,
+                              title: s.title ?? '',
+                              instructions: s.instructions ?? '',
+                              durationMinutes: s.durationMinutes != null ? String(s.durationMinutes) : '',
+                              isQualityCheckpoint: Boolean(s.isQualityCheckpoint),
+                            })),
+                          )
+                        }
+                      }}
+                    />
+                  ) : null}
                   <label className="checkbox-row">
                     <input
                       type="checkbox"
@@ -439,9 +457,13 @@ export function ProductWikiPanel({
                 ))}
               </div>
 
-              <button type="submit" disabled={saving}>
-                {saving ? 'در حال ذخیره...' : 'ذخیره ویکی و مراحل'}
-              </button>
+              {canUpdateWiki ? (
+                <button type="submit" disabled={saving}>
+                  {saving ? 'در حال ذخیره...' : 'ذخیره ویکی و مراحل'}
+                </button>
+              ) : (
+                <p className="table-subtext">فقط مشاهده — ذخیرهٔ ویکی نیازمند دسترسی ویرایش ویکی محصول است.</p>
+              )}
             </form>
 
             <form className="panel form-panel" onSubmit={handleAddRecipeLine}>
@@ -491,9 +513,13 @@ export function ProductWikiPanel({
                   placeholder="مثلاً: شیر ۳.۵٪، دمای ۴ درجه"
                 />
               </label>
-              <button type="submit" disabled={saving}>
-                {saving ? 'در حال افزودن...' : 'افزودن / بروزرسانی ماده'}
-              </button>
+              {canCreateRecipe ? (
+                <button type="submit" disabled={saving}>
+                  {saving ? 'در حال افزودن...' : 'افزودن / بروزرسانی ماده'}
+                </button>
+              ) : (
+                <p className="table-subtext">فقط مشاهده — افزودن ماده نیازمند دسترسی ایجاد دستور پخت است.</p>
+              )}
             </form>
           </div>
 
@@ -534,9 +560,11 @@ export function ProductWikiPanel({
                             — {toPersianNumber(line.quantity)} {line.unit}
                           </span>
                         </strong>
-                        <button type="button" className="link-button" onClick={() => handleDeleteRecipeLine(line.id)}>
-                          حذف
-                        </button>
+                        {canDeleteRecipe ? (
+                          <button type="button" className="link-button" onClick={() => handleDeleteRecipeLine(line.id)}>
+                            حذف
+                          </button>
+                        ) : null}
                       </div>
                       {line.preparationNote ? <p>{line.preparationNote}</p> : null}
                     </article>

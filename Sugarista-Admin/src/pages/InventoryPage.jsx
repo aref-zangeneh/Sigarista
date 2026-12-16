@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { DataTable } from '../components/DataTable'
 import { useEscapeKey } from '../hooks/useEscapeKey'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const CONSUMPTION_WINDOWS = [
   { value: 7, label: '۷ روز اخیر' },
@@ -37,6 +38,8 @@ export function InventoryPage() {
     toPersianNumber,
   } = useAdmin()
 
+  const canRestock = hasPermission(session, PERMISSIONS.inventory.create)
+  const canUpdateStock = hasPermission(session, PERMISSIONS.inventory.update)
   const [runRate, setRunRate] = useState(emptyRunRateState)
 
   const loadConsumption = useCallback(async (days) => {
@@ -168,6 +171,10 @@ export function InventoryPage() {
               <form
                 onSubmit={async (event) => {
                   event.preventDefault()
+                  if (!canRestock) {
+                    setError('برای شارژ موجودی به دسترسی ایجاد موجودی نیاز دارید.')
+                    return
+                  }
                   setSaving(true)
                   setError('')
                   try {
@@ -197,7 +204,7 @@ export function InventoryPage() {
                   <input value={restockForm.note} onChange={(e) => setRestockForm((f) => ({ ...f, note: e.target.value }))} />
                 </label>
                 <div className="modal-actions">
-                  <button type="submit" disabled={saving}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
+                  <button type="submit" disabled={saving || !canRestock}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
                   <button type="button" className="ghost-button" onClick={() => setInventoryAction({ ingredientId: null, mode: null })}>لغو</button>
                 </div>
               </form>
@@ -219,6 +226,10 @@ export function InventoryPage() {
               <form
                 onSubmit={async (event) => {
                   event.preventDefault()
+                  if (!canUpdateStock) {
+                    setError('برای تصحیح موجودی به دسترسی ویرایش موجودی نیاز دارید.')
+                    return
+                  }
                   setSaving(true)
                   setError('')
                   try {
@@ -248,7 +259,7 @@ export function InventoryPage() {
                   <input required value={adjustForm.note} onChange={(e) => setAdjustForm((f) => ({ ...f, note: e.target.value }))} />
                 </label>
                 <div className="modal-actions">
-                  <button type="submit" disabled={saving}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
+                  <button type="submit" disabled={saving || !canUpdateStock}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
                   <button type="button" className="ghost-button" onClick={() => setInventoryAction({ ingredientId: null, mode: null })}>لغو</button>
                 </div>
               </form>
@@ -269,6 +280,10 @@ export function InventoryPage() {
               <form
                 onSubmit={async (event) => {
                   event.preventDefault()
+                  if (!canUpdateStock) {
+                    setError('برای تنظیم حد هشدار به دسترسی ویرایش موجودی نیاز دارید.')
+                    return
+                  }
                   setSaving(true)
                   setError('')
                   try {
@@ -294,7 +309,7 @@ export function InventoryPage() {
                     onChange={(e) => setAlertForm((f) => ({ ...f, minAlertQuantity: e.target.value }))} />
                 </label>
                 <div className="modal-actions">
-                  <button type="submit" disabled={saving}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
+                  <button type="submit" disabled={saving || !canUpdateStock}>{saving ? 'در حال ذخیره...' : 'ذخیره'}</button>
                   <button type="button" className="ghost-button" onClick={() => setInventoryAction({ ingredientId: null, mode: null })}>لغو</button>
                 </div>
               </form>

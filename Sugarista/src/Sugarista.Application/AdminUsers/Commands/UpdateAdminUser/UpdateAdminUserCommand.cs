@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Sugarista.Domain.Constants;
+
 namespace Sugarista.Application.AdminUsers.Commands.UpdateAdminUser;
 
 public record UpdateAdminUserCommand(
@@ -36,6 +39,12 @@ public class UpdateAdminUserCommandHandler : IRequestHandler<UpdateAdminUserComm
             .FirstOrDefaultAsync(adminUser => adminUser.Id == request.Id, cancellationToken)
             ?? throw new KeyNotFoundException("Admin user was not found.");
 
+        var isSuperAdmin = _currentUserService.IsSuperAdmin;
+        if (!isSuperAdmin && user.IsSuperAdmin)
+        {
+            throw new UnauthorizedAccessException("Only super admins can modify super admin accounts.");
+        }
+
         if (Guid.TryParse(_currentUserService.UserId, out var currentUserId)
             && currentUserId == user.Id
             && !request.IsActive)
@@ -43,17 +52,43 @@ public class UpdateAdminUserCommandHandler : IRequestHandler<UpdateAdminUserComm
             throw new InvalidOperationException("You cannot deactivate your own account.");
         }
 
-        if (request.IsSuperAdmin && !_currentUserService.IsSuperAdmin)
+        if (request.IsSuperAdmin && !isSuperAdmin)
         {
             throw new UnauthorizedAccessException("Only super admins can grant super admin access.");
         }
 
-        if (user.IsSuperAdmin && !request.IsSuperAdmin && !_currentUserService.IsSuperAdmin)
+        if (user.IsSuperAdmin && !request.IsSuperAdmin && !isSuperAdmin)
         {
             throw new UnauthorizedAccessException("Only super admins can remove super admin access.");
         }
 
-        user.UpdateProfile(user.Username, request.DisplayName, request.Role, request.IsActive, request.IsSuperAdmin);
+        var requestedRole = request.Role.Trim();
+        if (!isSuperAdmin && !string.Equals(requestedRole, user.Role, StringComparison.Ordinal))
+        {
+            if (!_currentUserService.HasPermission(AdminPermissions.Users.ManagePermissions))
+            {
+                throw new UnauthorizedAccessException(
+                    "Changing a user's role requires the manage-permissions permission.");
+            }
+
+            var rolePermissions = await _dbContext.AdminRoles
+                .AsNoTracking()
+                .Where(role => role.Name == requestedRole)
+                .SelectMany(role => role.Permissions)
+                .Select(permission => permission.PermissionKey)
+                .ToListAsync(cancellationToken);
+
+            var callerPermissions = _currentUserService.Permissions.ToHashSet(StringComparer.Ordinal);
+            var beyondCallerPermissions = rolePermissions
+                .FirstOrDefault(permission => !callerPermissions.Contains(permission));
+            if (beyondCallerPermissions is not null)
+            {
+                throw new UnauthorizedAccessException(
+                    $"You cannot assign a role that grants permissions you do not have: {beyondCallerPermissions}");
+            }
+        }
+
+        user.UpdateProfile(user.Username, request.DisplayName, requestedRole, request.IsActive, request.IsSuperAdmin);
 
         if (request.IsSuperAdmin)
         {

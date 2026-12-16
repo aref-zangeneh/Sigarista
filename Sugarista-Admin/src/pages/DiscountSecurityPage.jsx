@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { apiRequest } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
+import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 const KIND_OPTIONS = [
   { value: 'Phone', label: 'شمارهٔ تلفن' },
@@ -11,6 +12,7 @@ const KIND_OPTIONS = [
 export function DiscountSecurityPage() {
   const { session, siteSettings, getReadableError } = useAdmin()
   const token = session?.token
+  const canUpdate = hasPermission(session, PERMISSIONS.discounts.update)
 
   const [entries, setEntries] = useState([])
   const [attempts, setAttempts] = useState([])
@@ -52,6 +54,10 @@ export function DiscountSecurityPage() {
   }, [loadAttempts])
 
   const addEntry = async () => {
+    if (!canUpdate) {
+      setError('برای مدیریت لیست سیاه به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token || busy) return
     if (!value.trim()) {
       setError('مقدار ورودی لیست سیاه را وارد کنید.')
@@ -78,6 +84,10 @@ export function DiscountSecurityPage() {
   }
 
   const toggleEntry = async (entry) => {
+    if (!canUpdate) {
+      setError('برای تغییر وضعیت لیست سیاه به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token) return
     setError('')
     try {
@@ -93,6 +103,10 @@ export function DiscountSecurityPage() {
   }
 
   const deleteEntry = async (entry) => {
+    if (!canUpdate) {
+      setError('برای حذف از لیست سیاه به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token) return
     setError('')
     try {
@@ -105,6 +119,10 @@ export function DiscountSecurityPage() {
   }
 
   const clearAttempts = async () => {
+    if (!canUpdate) {
+      setError('برای پاک کردن تلاش‌ها به دسترسی ویرایش تخفیف‌ها نیاز دارید.')
+      return
+    }
     if (!token) return
     setError('')
     setMessage('')
@@ -190,9 +208,13 @@ export function DiscountSecurityPage() {
             <input value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
           <div className="table-actions">
-            <button type="button" onClick={addEntry} disabled={busy}>
-              {busy ? 'در حال ذخیره...' : 'افزودن به لیست سیاه'}
-            </button>
+            {canUpdate ? (
+              <button type="button" onClick={addEntry} disabled={busy}>
+                {busy ? 'در حال ذخیره...' : 'افزودن به لیست سیاه'}
+              </button>
+            ) : (
+              <span className="table-subtext">فقط مشاهده — مدیریت لیست سیاه نیازمند دسترسی ویرایش تخفیف‌ها است.</span>
+            )}
           </div>
         </div>
 
@@ -216,12 +238,18 @@ export function DiscountSecurityPage() {
                 <td>{entry.isActive ? 'فعال' : 'غیرفعال'}</td>
                 <td>{formatDateTime(entry.createdAt)}</td>
                 <td className="table-actions">
-                  <button type="button" className="secondary" onClick={() => toggleEntry(entry)}>
-                    {entry.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
-                  </button>
-                  <button type="button" className="danger" onClick={() => deleteEntry(entry)}>
-                    حذف
-                  </button>
+                  {canUpdate ? (
+                    <>
+                      <button type="button" className="secondary" onClick={() => toggleEntry(entry)}>
+                        {entry.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
+                      </button>
+                      <button type="button" className="danger" onClick={() => deleteEntry(entry)}>
+                        حذف
+                      </button>
+                    </>
+                  ) : (
+                    <span className="table-subtext">—</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -255,7 +283,9 @@ export function DiscountSecurityPage() {
           </label>
           <div className="table-actions">
             <button type="button" className="secondary" onClick={loadAttempts}>اعمال فیلتر</button>
-            <button type="button" className="danger" onClick={clearAttempts}>پاک کردن تلاش‌ها</button>
+            {canUpdate ? (
+              <button type="button" className="danger" onClick={clearAttempts}>پاک کردن تلاش‌ها</button>
+            ) : null}
           </div>
         </div>
 

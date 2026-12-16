@@ -55,19 +55,7 @@ public class AdminRole : BaseAuditableEntity
     /// <summary>Replaces the permission bundle — invalid keys are rejected.</summary>
     public void ReplacePermissions(IEnumerable<string> keys)
     {
-        var normalized = keys
-            .Select(key => key.Trim())
-            .Where(key => key.Length > 0)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        var invalid = normalized
-            .FirstOrDefault(key => !AdminPermissions.IsValid(key));
-
-        if (invalid is not null)
-        {
-            throw new DomainException($"مجوز نامعتبر: {invalid}");
-        }
+        var normalized = AdminPermissions.NormalizePermissionKeys(keys);
 
         Permissions.Clear();
         foreach (var key in normalized)

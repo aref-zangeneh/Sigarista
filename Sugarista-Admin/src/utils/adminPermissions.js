@@ -80,7 +80,6 @@ export const PERMISSIONS = {
   },
   dashboard: {
     view: 'admin.dashboard.view',
-    update: 'admin.dashboard.update',
   },
   'cost-dashboard': {
     view: 'admin.cost-dashboard.view',
@@ -244,7 +243,6 @@ export const PERMISSIONS = {
     view: 'admin.accounting.view',
     create: 'admin.accounting.create',
     update: 'admin.accounting.update',
-    delete: 'admin.accounting.delete',
   },
   'site-settings': {
     view: 'admin.site-settings.view',
@@ -276,30 +274,42 @@ export const PERMISSIONS = {
   },
   'sms-dashboard': {
     view: 'admin.sms.view-dashboard',
+    sendSingle: 'admin.sms.send-single',
+    viewHistory: 'admin.sms.view-history',
   },
   'sms-send': {
     view: 'admin.sms.send-single',
   },
   'sms-bulk': {
     view: 'admin.sms.send-bulk',
+    cancelCampaign: 'admin.sms.cancel-campaign',
+    exportReports: 'admin.sms.export-reports',
   },
   'sms-contacts': {
     view: 'admin.sms.manage-contacts',
+    exportReports: 'admin.sms.export-reports',
   },
   'sms-groups': {
     view: 'admin.sms.manage-groups',
   },
   'sms-templates': {
     view: 'admin.sms.manage-templates',
+    sendSingle: 'admin.sms.send-single',
   },
   'sms-history': {
     view: 'admin.sms.view-history',
+    exportReports: 'admin.sms.export-reports',
+    cancelCampaign: 'admin.sms.cancel-campaign',
+    sendSingle: 'admin.sms.send-single',
   },
   'sms-providers': {
     view: 'admin.sms.manage-providers',
   },
   'sms-settings': {
     view: 'admin.sms.manage-settings',
+  },
+  uploads: {
+    create: 'admin.uploads.create',
   },
   'admin-users': {
     view: 'admin.users.view',

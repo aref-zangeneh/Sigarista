@@ -4,7 +4,7 @@ using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Menu.Queries.GetPublicMenu;
 
-public record GetPublicMenuQuery : IRequest<PublicMenuDto>;
+public record GetPublicMenuQuery(bool IncludeHiddenFromPublicMenu = false) : IRequest<PublicMenuDto>;
 
 public record PublicMenuDto(
     IReadOnlyCollection<PublicMenuCategoryDto> Categories,
@@ -182,7 +182,10 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
 
         var menuRows = await _dbContext.MenuItems
             .AsNoTracking()
-            .Where(item => item.IsActive && item.ShowInPublicMenu && item.Category.IsActive)
+            .Where(item =>
+                item.IsActive &&
+                (request.IncludeHiddenFromPublicMenu || item.ShowInPublicMenu) &&
+                item.Category.IsActive)
             .OrderBy(item => item.Category.DisplayOrder)
             .ThenBy(item => item.DisplayOrder)
             .ThenBy(item => item.Name)

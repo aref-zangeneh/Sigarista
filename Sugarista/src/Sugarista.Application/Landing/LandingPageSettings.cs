@@ -197,29 +197,29 @@ public static partial class LandingSettingsResolver
 
         return new LandingPageSettings
         {
-            MetaTitle = CleanText(raw.MetaTitle, 160) ?? def.MetaTitle,
-            MetaDescription = CleanText(raw.MetaDescription, 320) ?? def.MetaDescription,
+            MetaTitle = CleanText(raw.MetaTitle, 160) ?? string.Empty,
+            MetaDescription = CleanText(raw.MetaDescription, 320) ?? string.Empty,
             ThemeColor = NormalizeHex(raw.ThemeColor, def.ThemeColor),
 
             LogoImageUrl = SanitizeUrl(raw.LogoImageUrl) ?? def.LogoImageUrl,
-            LogoAlt = CleanText(raw.LogoAlt, 120) ?? def.LogoAlt,
-            BrandTitleEn = CleanText(raw.BrandTitleEn, 60, localizeDigits: false) ?? def.BrandTitleEn,
+            LogoAlt = CleanText(raw.LogoAlt, 120) ?? string.Empty,
+            BrandTitleEn = CleanText(raw.BrandTitleEn, 60, localizeDigits: false) ?? string.Empty,
             BrandSubtitle = CleanText(raw.BrandSubtitle, 120) ?? string.Empty,
             ShowHeaderNav = raw.ShowHeaderNav,
-            HeaderCtaLabel = CleanText(raw.HeaderCtaLabel, 40) ?? def.HeaderCtaLabel,
+            HeaderCtaLabel = CleanText(raw.HeaderCtaLabel, 40) ?? string.Empty,
             HeaderCtaUrl = SanitizeUrl(raw.HeaderCtaUrl) ?? def.HeaderCtaUrl,
             NavLinks = navLinks,
 
             EyebrowText = CleanText(raw.EyebrowText, 160) ?? string.Empty,
-            Wordmark = CleanText(raw.Wordmark, 50, localizeDigits: false) ?? def.Wordmark,
+            Wordmark = CleanText(raw.Wordmark, 50, localizeDigits: false) ?? string.Empty,
             SubtitleEn = CleanText(raw.SubtitleEn, 60, localizeDigits: false) ?? string.Empty,
-            TitleFa = CleanText(raw.TitleFa, 120) ?? def.TitleFa,
+            TitleFa = CleanText(raw.TitleFa, 120) ?? string.Empty,
             ShowRibbon = raw.ShowRibbon,
             RibbonText = CleanText(raw.RibbonText, 80) ?? string.Empty,
 
             ShowEtymology = raw.ShowEtymology,
             EtymologyKicker = CleanText(raw.EtymologyKicker, 60) ?? string.Empty,
-            EtymologyTitle = CleanText(raw.EtymologyTitle, 120) ?? def.EtymologyTitle,
+            EtymologyTitle = CleanText(raw.EtymologyTitle, 120) ?? string.Empty,
             EtymologyWordOne = CleanText(raw.EtymologyWordOne, 40) ?? string.Empty,
             EtymologyWordTwo = CleanText(raw.EtymologyWordTwo, 40) ?? string.Empty,
             EtymologyWordThree = CleanText(raw.EtymologyWordThree, 40) ?? string.Empty,
@@ -228,17 +228,17 @@ public static partial class LandingSettingsResolver
 
             ShowMenuSection = raw.ShowMenuSection,
             MenuKicker = CleanText(raw.MenuKicker, 60) ?? string.Empty,
-            MenuTitle = CleanText(raw.MenuTitle, 120) ?? def.MenuTitle,
+            MenuTitle = CleanText(raw.MenuTitle, 120) ?? string.Empty,
             MenuDescription = CleanText(raw.MenuDescription, 400) ?? string.Empty,
             MenuItems = menuItems,
 
             ShowCta = raw.ShowCta,
-            CtaLabel = CleanText(raw.CtaLabel, 60) ?? def.CtaLabel,
+            CtaLabel = CleanText(raw.CtaLabel, 60) ?? string.Empty,
             CtaUrl = SanitizeUrl(raw.CtaUrl) ?? def.CtaUrl,
             CtaNote = CleanText(raw.CtaNote, 120) ?? string.Empty,
 
             ShowFooter = raw.ShowFooter,
-            FooterBrand = CleanText(raw.FooterBrand, 80) ?? def.FooterBrand,
+            FooterBrand = CleanText(raw.FooterBrand, 80) ?? string.Empty,
             FooterTagline = CleanText(raw.FooterTagline, 120) ?? string.Empty,
 
             PrimaryColor = NormalizeHex(raw.PrimaryColor, def.PrimaryColor),

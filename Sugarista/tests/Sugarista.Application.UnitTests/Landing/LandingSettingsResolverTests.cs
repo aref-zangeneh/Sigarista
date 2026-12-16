@@ -273,6 +273,32 @@ public class LandingSettingsResolverTests
     }
 
     [Fact]
+    public void Sanitize_PreservesExplicitlyClearedTextFields()
+    {
+        var raw = LandingSettingsResolver.CreateDefaults() with
+        {
+            BrandTitleEn = "",
+            Wordmark = "   ",
+            TitleFa = "",
+            MenuTitle = ""
+        };
+
+        var sanitized = LandingSettingsResolver.Sanitize(raw);
+        var resolved = LandingSettingsResolver.Resolve(LandingSettingsResolver.Serialize(raw));
+
+        // Clearing the Latin brand name in the admin must stay empty instead of
+        // silently snapping back to the default copy.
+        Assert.Equal(string.Empty, sanitized.BrandTitleEn);
+        Assert.Equal(string.Empty, sanitized.Wordmark);
+        Assert.Equal(string.Empty, sanitized.TitleFa);
+        Assert.Equal(string.Empty, sanitized.MenuTitle);
+        Assert.Equal(string.Empty, resolved.BrandTitleEn);
+        Assert.Equal(string.Empty, resolved.Wordmark);
+        Assert.Equal(string.Empty, resolved.TitleFa);
+        Assert.Equal(string.Empty, resolved.MenuTitle);
+    }
+
+    [Fact]
     public void Sanitize_KeepsInvisibleItemsSoTheAdminToggleSurvivesRoundTrip()
     {
         var raw = LandingSettingsResolver.CreateDefaults() with

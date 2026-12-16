@@ -30,7 +30,10 @@ public class GetPosBootstrapQueryHandler : IRequestHandler<GetPosBootstrapQuery,
 
     public async Task<PosBootstrapDto> Handle(GetPosBootstrapQuery request, CancellationToken cancellationToken)
     {
-        var menu = await _sender.Send(new GetPublicMenuQuery(), cancellationToken);
+        // POS must keep selling items that were only hidden from the customer-facing
+        // digital menu (ShowInPublicMenu = false). Only IsActive removes an item
+        // from POS, matching the semantics of the two admin toggles.
+        var menu = await _sender.Send(new GetPublicMenuQuery(IncludeHiddenFromPublicMenu: true), cancellationToken);
         var salon = await _sender.Send(new GetSalonStatusQuery(), cancellationToken);
         var now = _dateTime.UtcNow;
         var includeManagerNote = _currentUserService.HasPermission(AdminPermissions.Pos.ManagerNote);

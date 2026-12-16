@@ -61,6 +61,51 @@ test('sms and uploads permission keys are exposed on PERMISSIONS', () => {
   assert.equal(PERMISSIONS['sms-settings'].view, 'admin.sms.manage-settings')
 })
 
+test('dashboard view permission is wired to the overview route and no stale PERMISSIONS keys are referenced', async () => {
+  const { readFileSync, readdirSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+
+  assert.equal(viewPermissionForRoute('overview'), PERMISSIONS.dashboard.view)
+  assert.equal(hasPermission({ token: 'jwt', permissions: ['admin.dashboard.view'] }, PERMISSIONS.dashboard.view), true)
+
+  const srcRoot = new URL('../', import.meta.url).pathname
+  const files = []
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) walk(full)
+      else if (/\.(js|jsx)$/.test(name)) files.push(full)
+    }
+  }
+  walk(srcRoot)
+
+  const staleReferences = []
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    for (const match of source.matchAll(/PERMISSIONS\.([A-Za-z0-9_]+)/g)) {
+      if (!(match[1] in PERMISSIONS)) staleReferences.push(`${file}: PERMISSIONS.${match[1]}`)
+    }
+    for (const match of source.matchAll(/PERMISSIONS\[['"]([^'"]+)['"]\]/g)) {
+      if (!(match[1] in PERMISSIONS)) staleReferences.push(`${file}: PERMISSIONS[${match[1]}]`)
+    }
+  }
+
+  assert.deepEqual(staleReferences, [])
+})
+
+test('viewer role permissions can open orders and POS without admin dashboard data leaking to others', () => {
+  const viewer = {
+    token: 'jwt',
+    permissions: ['admin.dashboard.view', 'admin.orders.view', 'admin.pos.view'],
+  }
+
+  assert.equal(canViewRoute(viewer, 'overview'), true)
+  assert.equal(canViewRoute(viewer, 'orders'), true)
+  assert.equal(canViewRoute(viewer, 'pos'), true)
+  assert.equal(canViewRoute(viewer, 'admin-users'), false)
+  assert.equal(canManageSection(viewer, 'pos'), false)
+})
+
 test('viewPermissionForRoute resolves special route mappings', () => {
   assert.equal(viewPermissionForRoute('overview'), 'admin.dashboard.view')
   assert.equal(viewPermissionForRoute('discount-reports'), 'admin.discounts.view')

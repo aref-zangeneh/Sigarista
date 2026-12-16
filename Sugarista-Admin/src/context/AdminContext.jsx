@@ -627,7 +627,7 @@ export function AdminProvider({ children }) {
   }
 
   async function loadDashboard(token = session?.token, currentSession = session) {
-    if (!token || (currentSession && !hasPermission(currentSession, PERMISSIONS.overview?.view))) {
+    if (!token || (currentSession && !hasPermission(currentSession, PERMISSIONS.dashboard.view))) {
       setDashboard(null)
       setDashboardError('')
       setDashboardLoading(false)

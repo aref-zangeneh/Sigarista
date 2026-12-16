@@ -28,8 +28,9 @@ from the admin panel assets.
 
 ## Illustrations
 
-`illustrations/ornament.svg` and `sugarista-logo.svg` are original artwork made
-for Sugarista.
+`illustrations/ornament.svg` is original artwork made for Sugarista.
+`sugarista-logo.svg` is the café's official badge sticker artwork, extracted
+as vector paths from the branded print sheet so it stays crisp at every size.
 
 ## Icons / JS / CSS
 

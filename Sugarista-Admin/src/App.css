@@ -67,15 +67,10 @@
 }
 
 .sidebar-logo {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--brand-grad);
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 800;
+  height: 34px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
 }
 
 .sidebar-brand-text {

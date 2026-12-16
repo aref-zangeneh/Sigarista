@@ -12,6 +12,7 @@ import { toPersianNumber } from '../utils/adminFormatters'
 import { getAccessibleRoutes, hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
 import { useAdmin } from '../context/AdminContext'
+import brandLogo from '../assets/brand-logo.svg'
 
 /* ── Minimal stroke icons (Tabler-style) ───────────────── */
 const icon = (paths) => (
@@ -486,7 +487,7 @@ export function AdminLayout() {
         aria-label="ناوبری مدیریت"
       >
         <div className="sidebar-head">
-          <span className="sidebar-logo">S</span>
+          <img className="sidebar-logo" src={brandLogo} alt="" width="34" height="43" />
           <span className="sidebar-brand-text">Sugarista</span>
           <button
             ref={sidebarCloseRef}

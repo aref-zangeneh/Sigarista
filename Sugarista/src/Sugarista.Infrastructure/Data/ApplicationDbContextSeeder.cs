@@ -49,6 +49,11 @@ public class ApplicationDbContextSeeder
         var seedDemoContent = _environment.IsDevelopment();
 
         await SeedSiteSettingsAsync(cancellationToken);
+
+        // The proxy decides "/" by reading a marker file, not the database.
+        // Keep that marker aligned with the persisted admin toggle on every
+        // boot (fresh volume, restored backup, or first deploy of this flag).
+        await SyncLandingRouteFlagAsync(cancellationToken);
         if (seedDemoContent)
         {
             await SeedMenuAsync(cancellationToken);
@@ -791,6 +796,21 @@ public class ApplicationDbContextSeeder
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
         }
+    }
+
+    /// <summary>
+    /// Mirrors <see cref="SiteSettings.IsLandingEnabled"/> into the proxy marker
+    /// file so "/" can be routed without a database call even after a restore
+    /// or on a brand-new app-config volume.
+    /// </summary>
+    private async Task SyncLandingRouteFlagAsync(CancellationToken cancellationToken)
+    {
+        var isLandingEnabled = await _dbContext.SiteSettings
+            .OrderBy(settings => settings.Id)
+            .Select(settings => (bool?)settings.IsLandingEnabled)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        _appSetupStore.SetLandingEnabled(isLandingEnabled ?? true);
     }
 
     private async Task SeedSiteSettingsAsync(CancellationToken cancellationToken)

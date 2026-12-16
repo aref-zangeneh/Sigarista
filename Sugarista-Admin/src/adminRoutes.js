@@ -49,6 +49,7 @@ export const adminRoutes = [
   { id: 'hr', path: 'hr', label: 'منابع انسانی' },
   { id: 'staff-tasks', path: 'staff-tasks', label: 'تسک‌های پرسنل' },
   { id: 'site-settings', path: 'site-settings', label: 'تنظیمات سایت' },
+  { id: 'landing', path: 'landing', label: 'صفحهٔ فرود (لندینگ)' },
   { id: 'monitoring', path: 'monitoring', label: 'مانیتورینگ هوشمند' },
   { id: 'backups', path: 'backups', label: 'مدیریت و مانیتورینگ بکاپ' },
   { id: 'tooltips', path: 'tooltips', label: 'راهنماهای صفحه‌ها' },

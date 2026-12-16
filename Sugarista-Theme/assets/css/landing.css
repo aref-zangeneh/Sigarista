@@ -66,6 +66,12 @@
   padding: 0;
 }
 
+/* Visibility toggles driven by the admin panel. `hidden` is too weak against
+   the section display rules below, so use an explicit class. */
+.lp-hidden {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
 }

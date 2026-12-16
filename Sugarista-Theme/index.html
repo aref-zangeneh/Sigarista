@@ -10,7 +10,7 @@
   />
   <title>کافه شوگریستا | منوی جدید صبحانه از ۸ صبح</title>
 
-  <link rel="icon" href="assets/sugarista-logo.svg" type="image/svg+xml" />
+  <link id="lp-favicon" rel="icon" href="assets/sugarista-logo.svg" type="image/svg+xml" />
   <link rel="preload" href="assets/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/css/landing.css" />
@@ -18,21 +18,21 @@
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a href="#top" class="brand-logo" aria-label="کافه شوگریستا">
-        <img src="assets/sugarista-logo.svg" width="44" height="44" alt="لوگوی کافه شوگریستا" />
+      <a href="#top" id="lp-brand-link" class="brand-logo" aria-label="کافه شوگریستا">
+        <img id="lp-logo" src="assets/sugarista-logo.svg" width="44" height="44" alt="لوگوی کافه شوگریستا" />
         <span class="brand-meta">
-          <span class="brand-title-en" lang="en">SUGARISTA CAFÉ</span>
-          <span class="brand-sub-fa">از ۸ صبح • منوی صبحانه</span>
+          <span id="lp-brand-title" class="brand-title-en" lang="en">SUGARISTA CAFÉ</span>
+          <span id="lp-brand-sub" class="brand-sub-fa">از ۸ صبح • منوی صبحانه</span>
         </span>
       </a>
 
-      <nav class="nav-links" aria-label="ناوبری اصلی">
+      <nav id="lp-nav" class="nav-links" aria-label="ناوبری اصلی">
         <a href="#etymology">ریشه نام</a>
         <a href="#menu">منوی صبحانه</a>
         <a href="/menu#visit">شعبه‌ها</a>
       </nav>
 
-      <a href="/menu" class="header-cta">مشاهده منو</a>
+      <a id="lp-header-cta" href="/menu" class="header-cta">مشاهده منو</a>
     </div>
   </header>
 
@@ -42,48 +42,52 @@
 
       <p class="hero-eyebrow">
         <span class="dot" aria-hidden="true"></span>
-        منوی جدید صبحانه • هر روز از ساعت ۸ صبح
+        <span id="lp-eyebrow-text">منوی جدید صبحانه • هر روز از ساعت ۸ صبح</span>
       </p>
 
       <h1 id="hero-title" class="hero-title">
-        <span class="hero-wordmark" lang="en">SUGARISTA</span>
-        <span class="hero-subtitle" lang="en">BREAKFAST ITEMS</span>
-        <span class="hero-title-fa">صبحانه در کافه شوگریستا</span>
+        <span id="lp-wordmark" class="hero-wordmark" lang="en">SUGARISTA</span>
+        <span id="lp-subtitle" class="hero-subtitle" lang="en">BREAKFAST ITEMS</span>
+        <span id="lp-title-fa" class="hero-title-fa">صبحانه در کافه شوگریستا</span>
       </h1>
 
-      <div class="ribbon">
-        <span>از شوگریستا با عشق</span>
+      <div id="lp-ribbon" class="ribbon">
+        <span id="lp-ribbon-text">از شوگریستا با عشق</span>
       </div>
 
-      <section id="etymology" class="etymology" aria-labelledby="etymology-title">
-        <p class="section-kicker">ریشهٔ نام</p>
-        <h2 id="etymology-title">شوگریستا یعنی چه؟</h2>
+      <section id="lp-etymology" class="etymology" aria-labelledby="lp-etymology-title">
+        <p id="lp-etymology-kicker" class="section-kicker">ریشهٔ نام</p>
+        <h2 id="lp-etymology-title">شوگریستا یعنی چه؟</h2>
 
-        <p class="etymology-formula" aria-label="شو به‌علاوه گر به‌علاوه ایستا، به معنای محلی برای گذراندن شب">
-          <span class="word">شو</span>
+        <p
+          id="lp-etymology-formula"
+          class="etymology-formula"
+          aria-label="شو به‌علاوه گر به‌علاوه ایستا، به معنای محلی برای گذراندن شب"
+        >
+          <span id="lp-word-one" class="word">شو</span>
           <span class="plus" aria-hidden="true">+</span>
-          <span class="word">گر</span>
+          <span id="lp-word-two" class="word">گر</span>
           <span class="plus" aria-hidden="true">+</span>
-          <span class="word">ایستا</span>
+          <span id="lp-word-three" class="word">ایستا</span>
           <span class="equals" aria-hidden="true">=</span>
-          <span class="meaning">محلی برای گذراندن شب</span>
+          <span id="lp-etymology-meaning" class="meaning">محلی برای گذراندن شب</span>
         </p>
 
-        <p class="etymology-desc">
+        <p id="lp-etymology-desc" class="etymology-desc">
           شوگریستا واژه‌ای بختیاری است؛ ریشه‌ای گرم و صمیمی که حالا صبح‌های تازه‌ای را هم در کافه شوگریستا می‌سازد.
         </p>
       </section>
 
-      <section id="menu" class="menu-section" aria-labelledby="menu-title">
+      <section id="lp-menu-section" class="menu-section" aria-labelledby="lp-menu-title">
         <div class="section-head">
-          <p class="section-kicker">تازه‌های صبحانه</p>
-          <h2 id="menu-title">منوی جدید صبحانه</h2>
-          <p class="section-copy">
+          <p id="lp-menu-kicker" class="section-kicker">تازه‌های صبحانه</p>
+          <h2 id="lp-menu-title">منوی جدید صبحانه</h2>
+          <p id="lp-menu-desc" class="section-copy">
             ترکیب‌های تازه و دست‌ساز، با عطر نان گرم و طعم‌های اصیل؛ صبح شما را از ساعت ۸ شروع می‌کنیم.
           </p>
         </div>
 
-        <div class="menu-grid">
+        <div id="lp-menu-grid" class="menu-grid">
           <article class="menu-card">
             <div class="menu-card-art" aria-hidden="true">
               <img src="assets/photos/breakfast-croissant.jpg" width="560" height="360" alt="" loading="lazy" decoding="async" />
@@ -130,24 +134,27 @@
         </div>
       </section>
 
-      <section class="hero-cta" aria-label="ورود به منو">
-        <a href="/menu" class="btn-primary">
-          <span>ورود و مشاهده منو</span>
+      <section id="lp-cta" class="hero-cta" aria-label="ورود به منو">
+        <a id="lp-cta-link" href="/menu" class="btn-primary">
+          <span id="lp-cta-label">ورود و مشاهده منو</span>
           <span class="btn-arrow" aria-hidden="true">←</span>
         </a>
         <p class="cta-note">
           <span class="cta-dot" aria-hidden="true"></span>
-          سرو صبحانه هر روز از ساعت ۸:۰۰ صبح
+          <span id="lp-cta-note-text">سرو صبحانه هر روز از ساعت ۸:۰۰ صبح</span>
         </p>
       </section>
     </section>
   </main>
 
-  <footer class="site-footer">
+  <footer id="lp-footer" class="site-footer">
     <img class="footer-ornament" src="assets/illustrations/ornament.svg" width="600" height="60" alt="" aria-hidden="true" />
-    <img class="footer-logo" src="assets/sugarista-logo.svg" width="36" height="36" alt="لوگوی کافه شوگریستا" loading="lazy" />
-    <p class="footer-brand">کافه شوگریستا</p>
-    <p class="footer-tagline">از شوگریستا با عشق</p>
+    <img id="lp-footer-logo" class="footer-logo" src="assets/sugarista-logo.svg" width="36" height="36" alt="لوگوی کافه شوگریستا" loading="lazy" />
+    <p id="lp-footer-brand" class="footer-brand">کافه شوگریستا</p>
+    <p id="lp-footer-tagline" class="footer-tagline">از شوگریستا با عشق</p>
   </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script type="module" src="assets/js/landing.js"></script>
 </body>
 </html>

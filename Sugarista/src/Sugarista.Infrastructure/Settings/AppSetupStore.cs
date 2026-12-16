@@ -116,6 +116,33 @@ public sealed class AppSetupStore
 
     public bool IsAffiliatePortalOpen => !File.Exists(AffiliateClosedMarkerPath);
 
+    /// <summary>
+    /// Marker file for the landing page route. Absent file = landing ON at "/";
+    /// writing the file makes nginx serve the digital menu at "/" instead.
+    /// </summary>
+    private string LandingDisabledMarkerPath =>
+        Path.Combine(Path.GetDirectoryName(_filePath) ?? ".", "route-flag-landing-disabled");
+
+    public bool IsLandingEnabled => !File.Exists(LandingDisabledMarkerPath);
+
+    public void SetLandingEnabled(bool enabled)
+    {
+        var directory = Path.GetDirectoryName(LandingDisabledMarkerPath);
+        if (!enabled)
+        {
+            Directory.CreateDirectory(directory!);
+            File.WriteAllText(LandingDisabledMarkerPath, DateTimeOffset.UtcNow.ToString("O"));
+            _logger.LogInformation("The landing page is now OFF — / serves the digital menu (marker {Marker}).", LandingDisabledMarkerPath);
+            return;
+        }
+
+        if (File.Exists(LandingDisabledMarkerPath))
+        {
+            File.Delete(LandingDisabledMarkerPath);
+            _logger.LogInformation("The landing page is now ON at / (marker {Marker} removed).", LandingDisabledMarkerPath);
+        }
+    }
+
     public void SetAffiliatePortalOpen(bool open)
     {
         var directory = Path.GetDirectoryName(AffiliateClosedMarkerPath);

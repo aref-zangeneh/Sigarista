@@ -21,7 +21,12 @@ public sealed class DigitNormalizationMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var path = context.Request.Path;
-        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/api/files"))
+        // Landing copy is prose, not numbers: "از ساعت ۸ صبح" must stay Persian.
+        // The landing editor writes human-readable content only, so normalizing
+        // its digits to ASCII would visibly corrupt the public page.
+        if (path.StartsWithSegments("/health") ||
+            path.StartsWithSegments("/api/files") ||
+            path.StartsWithSegments("/api/admin/landing"))
         {
             await _next(context);
             return;

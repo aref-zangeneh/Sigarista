@@ -421,6 +421,22 @@ public class SiteSettings : BaseAuditableEntity
     public bool IsBlogEnabled { get; set; } = true;
 
     /// <summary>
+    /// Master switch for the public landing page (sugarista.ir). When true, "/"
+    /// serves the admin-designed landing page and the digital menu stays at
+    /// /menu. When false, "/" serves the digital menu directly and the landing
+    /// page is fully gone. The API mirrors this flag into the proxy marker file
+    /// <c>route-flag-landing-disabled</c> so nginx can route without a DB call.
+    /// </summary>
+    public bool IsLandingEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Serialized JSON document with every text, image, colour and visibility
+    /// toggle of the landing page (see LandingPageSettings in the application
+    /// layer). Null uses the built-in Sugarista defaults.
+    /// </summary>
+    public string? LandingSettingsJson { get; set; }
+
+    /// <summary>
     /// Serialized JSON document containing dynamic visual theme colors, section labels,
     /// visibility toggles, and custom navigation/footer links for the public magazine (/mag).
     /// Null uses the built-in Sugarista brand defaults (#0C344F, #E5AA2F, #AA3171).

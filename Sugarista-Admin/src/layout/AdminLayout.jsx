@@ -187,6 +187,14 @@ const ROUTE_ICONS = {
       <path d="M19 12a7 7 0 0 0-.14-1.4l2-1.56-2-3.46-2.36 1a7 7 0 0 0-2.42-1.4L13.6 2h-3.2l-.08 2.68a7 7 0 0 0-2.42 1.4l-2.36-1-2 3.46 2 1.56A7 7 0 0 0 5 12c0 .48.05.94.14 1.4l-2 1.56 2 3.46 2.36-1a7 7 0 0 0 2.42 1.4l.08 2.68h3.2l.08-2.68a7 7 0 0 0 2.42-1.4l2.36 1 2-3.46-2-1.56c.09-.46.14-.92.14-1.4z" />
     </>,
   ),
+  landing: icon(
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18" />
+      <path d="M7 6.5h.01M10 6.5h.01" />
+      <path d="M7 13h6M7 16.5h4M16 13h1M16 16.5h1" />
+    </>,
+  ),
   hr: icon(
 
     <>
@@ -317,7 +325,7 @@ const NAV_GROUPS = [
   { title: 'فروش و مالی', routes: ['record-sale', 'accounting', 'exports', 'affiliates'] },
   { title: 'منابع انسانی', routes: ['hr', 'staff-tasks'] },
   { title: 'مدیریت پیامک', routes: ['sms-dashboard', 'sms-send', 'sms-bulk', 'sms-contacts', 'sms-groups', 'sms-templates', 'sms-history', 'sms-providers', 'sms-settings'] },
-  { title: 'سیستم', routes: ['monitoring', 'backups', 'site-settings', 'special-routes', 'admin-users', 'activity-log'] },
+  { title: 'سیستم', routes: ['monitoring', 'backups', 'site-settings', 'landing', 'special-routes', 'admin-users', 'activity-log'] },
 ]
 
 export function AdminLayout() {

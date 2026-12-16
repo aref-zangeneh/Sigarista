@@ -128,6 +128,37 @@ public sealed class AppSetupStoreTests : IDisposable
     }
 
     [Fact]
+    public void LandingMarker_DefaultsToOn_AndFlipsBothWays()
+    {
+        Assert.True(_store.IsLandingEnabled);
+
+        _store.SetLandingEnabled(false);
+        Assert.False(_store.IsLandingEnabled);
+        Assert.False(MakeStore().IsLandingEnabled);
+
+        // Turning it off twice is a no-op and must keep the marker.
+        _store.SetLandingEnabled(false);
+        Assert.False(_store.IsLandingEnabled);
+
+        _store.SetLandingEnabled(true);
+        Assert.True(_store.IsLandingEnabled);
+
+        // Turning it on twice is a no-op.
+        _store.SetLandingEnabled(true);
+        Assert.True(_store.IsLandingEnabled);
+    }
+
+    [Fact]
+    public void LandingMarker_LivesNextToAppSetupJson()
+    {
+        _store.SetLandingEnabled(false);
+
+        Assert.True(
+            File.Exists(Path.Combine(_tempDir, "route-flag-landing-disabled")),
+            "the nginx proxy must find the marker in the shared app-config volume");
+    }
+
+    [Fact]
     public void IsSigningKeyUsable_RejectsPlaceholders()
     {
         Assert.False(AppSetupStore.IsSigningKeyUsable(null));

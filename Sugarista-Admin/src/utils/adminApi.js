@@ -24,9 +24,11 @@ export function getReadableError(error) {
   return message
 }
 
-export async function apiRequest(path, { method = 'GET', body, token, credentials = 'same-origin' } = {}) {
+export async function apiRequest(path, { method = 'GET', body, token, credentials = 'same-origin', normalizeDigits = true } = {}) {
   const normalizedPath = normalizeUrlQueryDigits(path)
-  const normalizedBody = body !== undefined ? normalizePayloadDigits(body) : undefined
+  const normalizedBody = body !== undefined
+    ? (normalizeDigits ? normalizePayloadDigits(body) : body)
+    : undefined
 
   const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
     method,

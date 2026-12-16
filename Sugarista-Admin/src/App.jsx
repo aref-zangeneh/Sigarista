@@ -49,6 +49,7 @@ import { AssetsPage } from './pages/AssetsPage'
 import { EquipmentMaintenancePage } from './pages/EquipmentMaintenancePage'
 import { ActivityLogPage } from './pages/ActivityLogPage'
 import { SiteSettingsPage } from './pages/SiteSettingsPage'
+import { LandingPage } from './pages/LandingPage.jsx'
 import { TooltipsPage } from './pages/TooltipsPage'
 import { SpecialRoutesPage } from './pages/SpecialRoutesPage'
 import { SystemLogsPage } from './pages/SystemLogsPage'
@@ -121,6 +122,7 @@ const pageComponents = {
   hr: HrPage,
   'staff-tasks': StaffTasksPage,
   'site-settings': SiteSettingsPage,
+  landing: LandingPage,
   monitoring: SystemMonitoringPage,
   backups: BackupsPage,
   tooltips: TooltipsPage,

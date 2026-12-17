@@ -80,39 +80,29 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         return $"/api/files/inventory-documents/{fileName}";
     }
 
-    /// <summary>Saves a photo of a café asset into uploads/asset-photos.</summary>
-    public async Task<string> SaveAssetPhotoAsync(StoredFileUpload file, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Saves an already validated/processed asset photo into uploads/asset-photos.
+    /// Callers must run the image through IImageProcessingService first; this
+    /// method only checks the output extension so the stored bytes are always a
+    /// raster image format produced by the pipeline.
+    /// </summary>
+    public async Task<string> SaveAssetPhotoAsync(UploadedImageFile image, CancellationToken cancellationToken = default)
     {
-        if (file.Length <= 0)
+        if (image.Data is not { Length: > 0 })
         {
-            throw new InvalidOperationException("Uploaded file is empty.");
+            throw new InvalidOperationException("فایل تصویر خالی است.");
         }
 
-        if (file.Length > _maxInventoryDocumentBytes)
+        var extension = Path.GetExtension(image.FileExtension ?? string.Empty).ToLowerInvariant();
+        if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"))
         {
-            throw new InvalidOperationException("حجم تصویر بیشتر از حد مجاز (۵ مگابایت) است.");
-        }
-
-        if (!AllowedContentTypes.Contains(file.ContentType))
-        {
-            throw new InvalidOperationException("فقط تصاویر JPEG، PNG، WebP و GIF پذیرفته می‌شوند.");
-        }
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".jpg", ".jpeg", ".png", ".webp", ".gif",
-        };
-
-        if (!allowedExtensions.Contains(extension))
-        {
-            extension = file.ContentType switch
+            extension = image.ContentType switch
             {
                 "image/jpeg" => ".jpg",
                 "image/png" => ".png",
                 "image/webp" => ".webp",
                 "image/gif" => ".gif",
-                _ => ".jpg",
+                _ => throw new InvalidOperationException("فقط تصاویر JPEG، PNG، WebP و GIF پذیرفته می‌شوند."),
             };
         }
 
@@ -122,8 +112,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         var fileName = $"{Guid.NewGuid():N}{extension}";
         var fullPath = Path.Combine(directory, fileName);
 
-        await using var output = File.Create(fullPath);
-        await file.Content.CopyToAsync(output, cancellationToken);
+        await File.WriteAllBytesAsync(fullPath, image.Data, cancellationToken);
 
         return $"/api/files/asset-photos/{fileName}";
     }

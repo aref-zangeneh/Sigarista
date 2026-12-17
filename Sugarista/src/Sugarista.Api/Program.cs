@@ -365,7 +365,8 @@ app.UseStaticFiles(new StaticFileOptions
     {
         // Image filenames are generated GUIDs and are never rewritten in place,
         // so the served content is immutable — cache aggressively.
-        if (context.Context.Request.Path.Value?.Contains("/images/", StringComparison.OrdinalIgnoreCase) == true)
+        if (context.Context.Request.Path.Value?.Contains("/images/", StringComparison.OrdinalIgnoreCase) == true
+            || context.Context.Request.Path.Value?.Contains("/asset-photos/", StringComparison.OrdinalIgnoreCase) == true)
         {
             context.Context.Response.Headers.CacheControl =
                 $"public, max-age={TimeSpan.FromDays(365).TotalSeconds:0}, immutable";

@@ -13,6 +13,7 @@ using Sugarista.Application.Assets.UploadAssetPhoto;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Common.Text;
 using Sugarista.Domain.Constants;
+using Sugarista.Infrastructure.Services;
 
 namespace Sugarista.Api.Controllers;
 
@@ -101,7 +102,7 @@ public class AdminAssetsController : ApiControllerBase
 
     [HttpPost("{id:guid}/photos")]
     [RequirePermission(AdminPermissions.Assets.Create)]
-    [RequestSizeLimit(5 * 1024 * 1024)]
+    [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<IActionResult> UploadPhoto(
         Guid id,
         IFormFile file,
@@ -116,9 +117,16 @@ public class AdminAssetsController : ApiControllerBase
         await using var stream = file.OpenReadStream();
         var upload = new StoredFileUpload(stream, file.FileName, file.ContentType, file.Length);
 
-        return Ok(await Mediator.Send(
-            new UploadAssetPhotoCommand(id, upload, DigitNormalizer.ToEnglishDigits(caption)),
-            cancellationToken));
+        try
+        {
+            return Ok(await Mediator.Send(
+                new UploadAssetPhotoCommand(id, upload, DigitNormalizer.ToEnglishDigits(caption)),
+                cancellationToken));
+        }
+        catch (InvalidImageContentException exception)
+        {
+            return BadRequest(new { detail = exception.Message });
+        }
     }
 
     [HttpPut("photos/{photoId:guid}/primary")]

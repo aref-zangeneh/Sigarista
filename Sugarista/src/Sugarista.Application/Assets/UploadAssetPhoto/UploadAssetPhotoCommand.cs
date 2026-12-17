@@ -17,11 +17,16 @@ public class UploadAssetPhotoCommandHandler : IRequestHandler<UploadAssetPhotoCo
 
     private readonly IApplicationDbContext _dbContext;
     private readonly IFileStorageService _fileStorage;
+    private readonly IImageProcessingService _imageProcessing;
 
-    public UploadAssetPhotoCommandHandler(IApplicationDbContext dbContext, IFileStorageService fileStorage)
+    public UploadAssetPhotoCommandHandler(
+        IApplicationDbContext dbContext,
+        IFileStorageService fileStorage,
+        IImageProcessingService imageProcessing)
     {
         _dbContext = dbContext;
         _fileStorage = fileStorage;
+        _imageProcessing = imageProcessing;
     }
 
     public async Task<CafeAssetPhotoDto> Handle(
@@ -38,7 +43,19 @@ public class UploadAssetPhotoCommandHandler : IRequestHandler<UploadAssetPhotoCo
             throw new Sugarista.Domain.Exceptions.DomainException($"حداکثر {MaxPhotosPerAsset} عکس برای هر قلم قابل ثبت است.");
         }
 
-        var url = await _fileStorage.SaveAssetPhotoAsync(request.File, cancellationToken);
+        // Validate, strip metadata, downscale and recompress to WebP before the
+        // file ever touches disk — raw phone photos must never accumulate on
+        // the server. Animated images pass through untouched.
+        await using var source = request.File.Content;
+        var processed = await _imageProcessing.ProcessAsync(
+            source,
+            request.File.FileName,
+            request.File.ContentType,
+            cancellationToken);
+
+        var url = await _fileStorage.SaveAssetPhotoAsync(
+            new UploadedImageFile(processed.Data, processed.FileExtension, processed.ContentType),
+            cancellationToken);
         var isFirstPhoto = asset.Photos.Count == 0;
 
         var photo = new CafeAssetPhoto(asset.Id, url, request.Caption, isPrimary: isFirstPhoto);

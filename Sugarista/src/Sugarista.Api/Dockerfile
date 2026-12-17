@@ -24,8 +24,13 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl fontconfig \
+    && apt-get install -y --no-install-recommends curl fontconfig libuuid1 \
     && rm -rf /var/lib/apt/lists/*
+
+# SkiaSharp's linux native library calls into libuuid/libfreetype/libfontconfig
+# without declaring them as ELF dependencies, so preload them to keep the image
+# pipeline (product/menu/asset photos) from failing at first use.
+ENV LD_PRELOAD=libuuid.so.1:libfreetype.so.6:libfontconfig.so.1
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

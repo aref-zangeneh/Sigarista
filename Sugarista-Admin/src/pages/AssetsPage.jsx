@@ -545,7 +545,7 @@ export function AssetsPage() {
     ? `حداکثر ${toPersianNumber(MAX_PHOTOS)} عکس برای این قلم ثبت شده است.`
     : form.existingPhotoCount > 0
       ? `${toPersianNumber(form.existingPhotoCount)} عکس ثبت‌شده — تا ${toPersianNumber(maxPendingFiles)} عکس دیگر می‌توانید اضافه کنید.`
-      : `JPEG، PNG، WebP یا GIF — حداکثر ۵ مگابایت برای هر عکس، تا ${toPersianNumber(MAX_PHOTOS)} عکس.`
+      : `JPEG، PNG، WebP، GIF یا BMP — حداکثر ۱۰ مگابایت برای هر عکس، تا ${toPersianNumber(MAX_PHOTOS)} عکس.`
 
   return (
     <div className="ar-page">
@@ -1160,7 +1160,7 @@ export function AssetsPage() {
                           <input
                             ref={fileInputRef}
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
                             multiple
                             className="ar-file-input"
                             aria-label="انتخاب عکس‌های قلم"
@@ -1395,7 +1395,7 @@ export function AssetsPage() {
               <input
                 ref={detailFileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
                 className="ar-file-input"
                 aria-label="انتخاب عکس برای قلم"
                 onChange={handleExistingPhotoFile}

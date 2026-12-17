@@ -144,6 +144,43 @@ public class MenuItemStockLotTests
     }
 
     [Fact]
+    public void MenuItem_ApplyQuickPricingAndAvailability_SpecialOfferOnlyCanBeOrderable()
+    {
+        var item = new MenuItem();
+        item.ApplyQuickPricingAndAvailability(
+            price: null,
+            specialOfferPrice: 95000m,
+            purchasePrice: null,
+            smallPrice: null,
+            smallSpecialOfferPrice: null,
+            mediumPrice: null,
+            mediumSpecialOfferPrice: null,
+            largePrice: null,
+            largeSpecialOfferPrice: null,
+            isActive: true,
+            isOrderable: true);
+
+        Assert.Equal(0m, item.Price);
+        Assert.Equal(95000m, item.SpecialOfferPrice);
+        Assert.True(item.IsOrderable);
+
+        item.ApplyQuickPricingAndAvailability(
+            price: null,
+            specialOfferPrice: null,
+            purchasePrice: null,
+            smallPrice: null,
+            smallSpecialOfferPrice: null,
+            mediumPrice: null,
+            mediumSpecialOfferPrice: null,
+            largePrice: null,
+            largeSpecialOfferPrice: null,
+            isActive: true,
+            isOrderable: true);
+
+        Assert.False(item.IsOrderable);
+    }
+
+    [Fact]
     public void MenuItem_ApplyQuickPricingAndAvailability_RejectsNegativePurchasePrice()
     {
         var item = new MenuItem();

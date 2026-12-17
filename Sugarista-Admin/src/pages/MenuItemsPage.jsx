@@ -19,6 +19,7 @@ import {
   inferDefaultVolumeUnit,
   parseVolumeValue,
 } from '../utils/volumeUnit'
+import { getMenuItemOrderableError } from '../utils/menuItemPricingHelpers'
 import './MenuSectionMinimal.css'
 import './MenuItemsPage.css'
 
@@ -1100,6 +1101,11 @@ export function MenuItemsPage() {
                   <span>نمایش در منوی مشتری (خاموش = فقط در POS)</span>
                 </label>
               </div>
+              {getMenuItemOrderableError(menuItemForm) ? (
+                <p className="form-hint mi-orderable-price-hint">
+                  {getMenuItemOrderableError(menuItemForm)}
+                </p>
+              ) : null}
             </CollapsibleFormSection>
 
             <CollapsibleFormSection

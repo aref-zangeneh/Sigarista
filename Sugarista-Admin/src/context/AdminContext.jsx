@@ -31,6 +31,7 @@ import { apiRequest, getReadableError, normalizeRecipeResponse } from '../utils/
 import { getDefaultRoutePath, hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { formatDateTime, formatDuration, toPersianNumber } from '../utils/adminFormatters'
 import { joinList, joinTags, optionalNumber, splitList, splitTags } from '../utils/adminFormHelpers'
+import { getMenuItemOrderableError } from '../utils/menuItemPricingHelpers'
 import { loadStoredSession, normalizeSession, SESSION_STORAGE_KEY } from '../utils/session'
 import {
   emptyAddonForm,
@@ -1534,6 +1535,16 @@ export function AdminProvider({ children }) {
     if (!menuItemForm.categoryId) {
       setError('دسته‌بندی را انتخاب کنید.')
       return
+    }
+
+    // On edit, do not silently let the backend turn ordering back off for an
+    // unpriced item — tell the admin exactly what is missing instead.
+    if (menuItemForm.id) {
+      const orderableError = getMenuItemOrderableError(menuItemForm)
+      if (orderableError) {
+        setError(orderableError)
+        return
+      }
     }
 
     setSaving(true)

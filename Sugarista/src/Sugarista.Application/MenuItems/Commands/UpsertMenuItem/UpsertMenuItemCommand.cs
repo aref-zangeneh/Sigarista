@@ -80,6 +80,9 @@ public class UpsertMenuItemCommandValidator : AbstractValidator<UpsertMenuItemCo
         RuleFor(command => command.LargeVolume).MaximumLength(100);
         RuleFor(command => command.LargeName).MaximumLength(60);
         RuleFor(command => command.Price).GreaterThanOrEqualTo(0);
+        RuleFor(command => command)
+            .Must(command => !command.Id.HasValue || !command.IsOrderable || HasUsablePrice(command))
+            .WithMessage("برای قابل سفارش بودن آیتم، ابتدا حداقل یک قیمت وارد کنید (قیمت پایه، قیمت سایز یا قیمت پیشنهادی).");
         RuleFor(command => command.PurchasePrice)
             .GreaterThanOrEqualTo(0)
             .WithMessage("قیمت خرید نمی‌تواند منفی باشد.");
@@ -95,6 +98,18 @@ public class UpsertMenuItemCommandValidator : AbstractValidator<UpsertMenuItemCo
         RuleFor(command => command.Accent).MaximumLength(200);
         RuleFor(command => command.ShortLabel).MaximumLength(10);
         RuleFor(command => command.DisplayOrder).GreaterThanOrEqualTo(0);
+    }
+
+    private static bool HasUsablePrice(UpsertMenuItemCommand command)
+    {
+        return command.Price is > 0
+            || command.SpecialOfferPrice is > 0
+            || command.SmallPrice.HasValue
+            || command.MediumPrice.HasValue
+            || command.LargePrice.HasValue
+            || command.SmallSpecialOfferPrice is > 0
+            || command.MediumSpecialOfferPrice is > 0
+            || command.LargeSpecialOfferPrice is > 0;
     }
 }
 

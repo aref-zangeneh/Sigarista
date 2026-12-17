@@ -16,6 +16,7 @@ public class MenuItemOptionalFieldsTests
         string description = "اسپرسو و شیر",
         bool isOrderable = true,
         decimal? price = null,
+        decimal? specialOfferPrice = null,
         decimal? smallPrice = null,
         decimal? mediumPrice = null,
         decimal? largePrice = null)
@@ -27,7 +28,7 @@ public class MenuItemOptionalFieldsTests
             description,
             imageUrl: null,
             galleryImageUrls: [],
-            specialOfferPrice: null,
+            specialOfferPrice,
             taxPercent: 0,
             isOrderable,
             preparingDurationMinutes: null,
@@ -94,6 +95,104 @@ public class MenuItemOptionalFieldsTests
 
         Assert.True(orderable.IsOrderable);
         Assert.False(nonOrderable.IsOrderable);
+    }
+
+    [Fact]
+    public void SpecialOfferOnlyItem_IsOrderableWhenOrderingIsRequested()
+    {
+        var orderable = CreateItem(price: null, specialOfferPrice: 100_000, isOrderable: true);
+        var nonOrderable = CreateItem(price: null, specialOfferPrice: 100_000, isOrderable: false);
+
+        Assert.Equal(0, orderable.Price);
+        Assert.Equal(100_000, orderable.SpecialOfferPrice);
+        Assert.True(orderable.IsOrderable);
+        Assert.False(nonOrderable.IsOrderable);
+    }
+
+    [Fact]
+    public void SizeSpecialOfferOnlyItem_KeepsRequestedOrderableState()
+    {
+        var item = new MenuItem(
+            Guid.NewGuid(),
+            "پیشنهاد ویژه",
+            "Special",
+            "",
+            imageUrl: null,
+            galleryImageUrls: [],
+            specialOfferPrice: null,
+            taxPercent: 0,
+            isOrderable: true,
+            preparingDurationMinutes: null,
+            calories: null,
+            allergens: [],
+            volume: null,
+            smallPrice: null,
+            smallSpecialOfferPrice: 90_000m,
+            smallVolume: null,
+            smallName: null,
+            mediumPrice: null,
+            mediumSpecialOfferPrice: null,
+            mediumVolume: null,
+            mediumName: null,
+            largePrice: null,
+            largeSpecialOfferPrice: null,
+            largeVolume: null,
+            largeName: null,
+            tags: [],
+            badge: null,
+            featured: false,
+            accent: "",
+            shortLabel: "",
+            displayOrder: 0,
+            isActive: true,
+            price: null);
+
+        Assert.Equal(90_000m, item.SpecialOfferPrice);
+        Assert.True(item.IsOrderable);
+    }
+
+    [Fact]
+    public void SpecialOfferOnlyItem_Update_CanBeMadeOrderable()
+    {
+        var item = CreateItem(price: null, specialOfferPrice: 100_000, isOrderable: false);
+        Assert.False(item.IsOrderable);
+
+        item.Update(
+            item.CategoryId,
+            item.PersianName,
+            item.EnglishName,
+            item.Description,
+            item.ImageUrl,
+            item.GalleryImageUrls,
+            item.SpecialOfferPrice,
+            item.TaxPercent,
+            isOrderable: true,
+            item.PreparingDurationMinutes,
+            item.Calories,
+            item.Allergens,
+            item.Volume,
+            item.SmallPrice,
+            item.SmallSpecialOfferPrice,
+            item.SmallVolume,
+            item.SmallName,
+            item.MediumPrice,
+            item.MediumSpecialOfferPrice,
+            item.MediumVolume,
+            item.MediumName,
+            item.LargePrice,
+            item.LargeSpecialOfferPrice,
+            item.LargeVolume,
+            item.LargeName,
+            item.Tags,
+            item.Badge,
+            item.Featured,
+            item.Accent,
+            item.ShortLabel,
+            item.DisplayOrder,
+            item.IsActive,
+            price: item.Price);
+
+        Assert.True(item.IsOrderable);
     }
 
     [Fact]

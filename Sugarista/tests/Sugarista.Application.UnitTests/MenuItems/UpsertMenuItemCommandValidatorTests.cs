@@ -8,19 +8,22 @@ public class UpsertMenuItemCommandValidatorTests
         decimal? price = null,
         decimal? small = null,
         decimal? medium = null,
-        decimal? large = null)
+        decimal? large = null,
+        Guid? id = null,
+        bool isOrderable = true,
+        decimal? specialOfferPrice = null)
     {
         return new UpsertMenuItemCommand(
-            Id: null,
+            Id: id,
             CategoryId: Guid.NewGuid(),
             PersianName: "اسپرسو",
             EnglishName: "Espresso",
             Description: "قهوهٔ خالص",
             ImageUrl: null,
             GalleryImageUrls: [],
-            SpecialOfferPrice: null,
+            SpecialOfferPrice: specialOfferPrice,
             TaxPercent: 0,
-            IsOrderable: true,
+            IsOrderable: isOrderable,
             PreparingDurationMinutes: 3,
             Calories: 5,
             Allergens: [],
@@ -111,6 +114,37 @@ public class UpsertMenuItemCommandValidatorTests
             Accent = "",
             ShortLabel = "",
         };
+
+        var result = new UpsertMenuItemCommandValidator().Validate(command);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Update_MakingUnpricedItemOrderable_FailsWithClearMessage()
+    {
+        var command = ValidCommand(id: Guid.NewGuid(), isOrderable: true);
+
+        var result = new UpsertMenuItemCommandValidator().Validate(command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains("قیمت"));
+    }
+
+    [Fact]
+    public void Update_UnpricedItemWithoutOrdering_Passes()
+    {
+        var command = ValidCommand(id: Guid.NewGuid(), isOrderable: false);
+
+        var result = new UpsertMenuItemCommandValidator().Validate(command);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Update_SpecialOfferOnlyItemCanBeMadeOrderable()
+    {
+        var command = ValidCommand(id: Guid.NewGuid(), isOrderable: true, specialOfferPrice: 120_000);
 
         var result = new UpsertMenuItemCommandValidator().Validate(command);
 

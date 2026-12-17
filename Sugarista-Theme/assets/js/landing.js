@@ -165,10 +165,6 @@ export function applyLandingSettings(settings = {}) {
   if (brandLink && typeof settings.logoAlt === "string" && settings.logoAlt.length > 0) {
     brandLink.setAttribute("aria-label", settings.logoAlt)
   }
-  const favicon = byId("lp-favicon")
-  const logoUrl = resolveUrl(settings.logoImageUrl)
-  if (favicon && logoUrl) favicon.setAttribute("href", logoUrl)
-
   setText("lp-brand-title", settings.brandTitleEn)
   setOptionalText("lp-brand-sub", settings.brandSubtitle)
   setHidden("lp-nav", settings.showHeaderNav === false)

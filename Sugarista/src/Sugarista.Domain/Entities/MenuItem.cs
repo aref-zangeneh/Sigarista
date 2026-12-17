@@ -250,7 +250,7 @@ public class MenuItem : BaseAuditableEntity
             IsActive = isActive.Value;
         }
 
-        var hasAnyPrice = hasSizePrice || Price > 0;
+        var hasAnyPrice = hasSizePrice || Price > 0 || SpecialOfferPrice is > 0;
         if (isOrderable.HasValue)
         {
             IsOrderable = isOrderable.Value && hasAnyPrice;
@@ -352,11 +352,14 @@ public class MenuItem : BaseAuditableEntity
         }
 
         var hasSizePrice = smallPrice.HasValue || mediumPrice.HasValue || largePrice.HasValue;
+        var effectiveSpecialOfferPrice = specialOfferPrice ?? mediumSpecialOfferPrice ?? smallSpecialOfferPrice ?? largeSpecialOfferPrice;
 
         // A price is optional at definition time (an item can be drafted with
-        // just a name and priced later) — but an unpriced item must never be
-        // orderable, otherwise it could be ordered for free.
-        var hasAnyPrice = hasSizePrice || price is > 0;
+        // just a name and priced later) — but an item without any usable price
+        // must never be orderable, otherwise it could be ordered for free.
+        // A positive special-offer price is a usable price too (OrderPricing
+        // falls back to SpecialOfferPrice when no regular price is present).
+        var hasAnyPrice = hasSizePrice || price is > 0 || effectiveSpecialOfferPrice is > 0;
 
         CategoryId = categoryId;
         PersianName = persianName.Trim();
@@ -380,7 +383,7 @@ public class MenuItem : BaseAuditableEntity
         // Base price wins when provided (variant-less items like espresso);
         // otherwise it is derived from the priced sizes like before.
         Price = price is > 0 ? price.Value : (mediumPrice ?? smallPrice ?? largePrice ?? 0);
-        SpecialOfferPrice = specialOfferPrice ?? mediumSpecialOfferPrice ?? smallSpecialOfferPrice ?? largeSpecialOfferPrice;
+        SpecialOfferPrice = effectiveSpecialOfferPrice;
         TaxPercent = taxPercent;
         IsOrderable = isOrderable && hasAnyPrice;
         PreparingDurationMinutes = preparingDurationMinutes;

@@ -1,0 +1,225 @@
+/* Searchable native-select overlay: minimal, theme-aware, RTL/LTR aware.
+   Works in Admin (Vazirmatn), Theme (YekanBakh) and standalone pages by
+   falling back across their design tokens. */
+.sq-select-panel {
+  position: fixed;
+  z-index: 30000;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border: 1px solid var(--border, var(--line, #e5e8ee));
+  border-radius: 12px;
+  background: var(--surface, var(--card, #ffffff));
+  color: var(--text, var(--ink, #344054));
+  box-shadow: var(--shadow, 0 12px 32px rgba(16, 24, 40, 0.18));
+  font-family: inherit;
+  animation: sq-select-in 0.12s ease-out;
+}
+
+.sq-select-panel.opens-up {
+  animation-name: sq-select-in-up;
+}
+
+@keyframes sq-select-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sq-select-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sq-select-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-soft, var(--border, var(--line, #e5e8ee)));
+  background: var(--surface-soft, var(--surface-2, rgba(127, 127, 127, 0.08)));
+}
+
+.sq-select-search-icon {
+  flex: 0 0 auto;
+  color: var(--muted, #667085);
+  pointer-events: none;
+}
+
+.sq-select-panel .sq-select-search-input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--heading, var(--text, var(--ink, #182230)));
+  font: inherit;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.sq-select-panel .sq-select-search-input:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.sq-select-panel .sq-select-search-input::placeholder {
+  color: var(--muted, #667085);
+  opacity: 0.85;
+}
+
+.sq-select-list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  max-height: 280px;
+  scrollbar-width: thin;
+}
+
+.sq-select-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sq-select-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--scroll-thumb, var(--line-strong, var(--line, #d0d5dd)));
+}
+
+.sq-select-group-label {
+  padding: 7px 9px 4px;
+  color: var(--muted, #667085);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.sq-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  color: var(--text, var(--ink, #344054));
+  font-size: 0.84rem;
+  line-height: 1.55;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.1s ease,
+    color 0.1s ease;
+}
+
+.sq-select-option.is-active:not(.is-disabled) {
+  background: var(
+    --tint-strong,
+    var(--accent-soft, var(--navy-t2, rgba(127, 127, 127, 0.12)))
+  );
+  color: var(--heading, var(--text, var(--ink, #182230)));
+}
+
+.sq-select-option.is-selected {
+  color: var(--accent, var(--brand, #aa3171));
+  font-weight: 600;
+}
+
+.sq-select-option.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sq-select-option-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sq-select-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--accent, var(--brand, #aa3171));
+  opacity: 0;
+}
+
+.sq-select-check::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.sq-select-option.is-selected .sq-select-check {
+  opacity: 1;
+}
+
+.sq-select-panel.is-multiple .sq-select-check {
+  border: 1.5px solid var(--border, var(--line, #d0d5dd));
+  background: transparent;
+  opacity: 1;
+}
+
+.sq-select-panel.is-multiple .sq-select-check::after {
+  opacity: 0;
+}
+
+.sq-select-panel.is-multiple .sq-select-option.is-selected .sq-select-check {
+  border-color: var(--accent, var(--brand, #aa3171));
+  background: var(--accent, var(--brand, #aa3171));
+  color: var(--on-accent, var(--accent-ink, #fff));
+}
+
+.sq-select-panel.is-multiple .sq-select-option.is-selected .sq-select-check::after {
+  opacity: 1;
+}
+
+.sq-select-empty {
+  padding: 18px 10px;
+  color: var(--muted, #667085);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* Double attribute selector raises specificity above page-level select styles
+   (e.g. .menu-minimal-scope select / .mi-filter-input) that may load later. */
+select[data-searchable-open='true'][data-searchable-open='true'] {
+  border-color: var(--accent, var(--brand, #aa3171));
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--accent, var(--brand, #aa3171)) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-select-panel,
+  .sq-select-panel.opens-up {
+    animation: none;
+  }
+}

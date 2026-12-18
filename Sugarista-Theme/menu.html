@@ -44,6 +44,7 @@
   <link rel="preload" href="assets/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/seasonal-themes.css">
+  <link rel="stylesheet" href="assets/css/searchableSelect.css">
 </head>
 <body x-data="cafeMenu()" x-init="init()" :class="{ 'has-cart': !salesClosed && cartCount > 0, 'has-notes': notesCount > 0 }">
   <a class="skip-link" href="#menu">رفتن به منو</a>
@@ -3651,5 +3652,9 @@
   <script src="assets/js/persianDigits.js"></script>
   <script src="assets/js/app.js"></script>
   <script defer src="assets/js/visitorPresence.js"></script>
+  <script type="module">
+    import { installSearchableSelects } from './assets/js/searchableSelect.js'
+    installSearchableSelects()
+  </script>
 </body>
 </html>

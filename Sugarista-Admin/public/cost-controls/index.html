@@ -18,6 +18,7 @@ img{max-width:100%}
 [hidden]:not([hidden="until-found" i]){display:none!important}
 </style>
 <link rel="stylesheet" href="costdash.css">
+<link rel="stylesheet" href="searchableSelect.css">
 <style>
 /* Embedded-in-admin overrides: the admin shell already provides the main nav,
    so the dashboard's own sidebar is hidden and its horizontal chip nav is always visible. */
@@ -60,5 +61,9 @@ img{max-width:100%}
 </template>
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script type="module">
+  import { installSearchableSelects } from './searchableSelect.js'
+  installSearchableSelects()
+</script>
 </body>
 </html>

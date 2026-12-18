@@ -6,6 +6,7 @@ import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { DataTable, formatMoney } from '../components/DataTable'
 import { ImageUploader } from '../components/ImageUploader'
 import { MenuItemOptionGroupsPanel } from '../components/MenuItemOptionGroupsPanel'
+import { MenuItemsFilterPanel } from '../components/MenuItemsFilterPanel'
 import { MenuItemBundlePanel } from '../components/MenuItemBundlePanel.jsx'
 import { MenuItemInlinePricingPanel } from '../components/MenuItemInlinePricingPanel.jsx'
 import { MenuItemPriceHistoryModal } from '../components/MenuItemPriceHistoryModal.jsx'
@@ -20,6 +21,13 @@ import {
   parseVolumeValue,
 } from '../utils/volumeUnit'
 import { getMenuItemOrderableError } from '../utils/menuItemPricingHelpers'
+import {
+  EMPTY_MENU_ITEM_FILTERS,
+  buildMenuItemsQueryParams,
+  clearMenuItemsFilter,
+  countActiveMenuItemsFilters,
+  describeMenuItemsFilters,
+} from '../utils/menuItemsFilters'
 import './MenuSectionMinimal.css'
 import './MenuItemsPage.css'
 
@@ -111,8 +119,68 @@ export function MenuItemsPage() {
   const [volumeUnitOverrides, setVolumeUnitOverrides] = useState({})
   const [openSections, setOpenSections] = useState(DEFAULT_OPEN_SECTIONS)
   const [activeTab, setActiveTab] = useState(() => (menuItemForm.id ? 'editor' : 'list'))
+  const [menuItemFilters, setMenuItemFilters] = useState(EMPTY_MENU_ITEM_FILTERS)
+  const [debouncedMenuItemFilters, setDebouncedMenuItemFilters] = useState(EMPTY_MENU_ITEM_FILTERS)
+  const [menuItemFilterFacets, setMenuItemFilterFacets] = useState(null)
   const editorFormRef = useRef(null)
   const prevEditingIdRef = useRef(menuItemForm.id ?? '')
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedMenuItemFilters(menuItemFilters)
+    }, 280)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [menuItemFilters])
+
+  useEffect(() => {
+    if (!session?.token) {
+      return undefined
+    }
+
+    let cancelled = false
+    apiRequest('/admin/menu-items/filter-facets', { token: session.token })
+      .then((data) => {
+        if (!cancelled) {
+          setMenuItemFilterFacets(data)
+        }
+      })
+      .catch(() => {
+        // Facets only power autocomplete suggestions; filtering still works
+        // with free-text values when this optional request fails.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [apiRequest, session?.token, tableReloadToken])
+
+  const menuItemsQueryParams = useMemo(
+    () => buildMenuItemsQueryParams(debouncedMenuItemFilters),
+    [debouncedMenuItemFilters],
+  )
+
+  const activeMenuItemFilterCount = useMemo(
+    () => countActiveMenuItemsFilters(menuItemFilters),
+    [menuItemFilters],
+  )
+
+  const menuItemFilterChips = useMemo(
+    () =>
+      describeMenuItemsFilters(menuItemFilters, {
+        categories: categoryOptions,
+        facets: menuItemFilterFacets,
+      }),
+    [menuItemFilters, categoryOptions, menuItemFilterFacets],
+  )
+
+  const resetMenuItemFilters = useCallback(() => {
+    setMenuItemFilters({ ...EMPTY_MENU_ITEM_FILTERS })
+  }, [])
+
+  const removeMenuItemFilter = useCallback((filterKey) => {
+    setMenuItemFilters((current) => clearMenuItemsFilter(current, filterKey))
+  }, [])
 
   const toggleSection = useCallback((sectionKey) => {
     setOpenSections((current) => ({
@@ -1242,13 +1310,24 @@ export function MenuItemsPage() {
               ) : null}
             </div>
           </div>
+          <MenuItemsFilterPanel
+            filters={menuItemFilters}
+            onChange={setMenuItemFilters}
+            onReset={resetMenuItemFilters}
+            categories={categoryOptions}
+            facets={menuItemFilterFacets}
+            activeCount={activeMenuItemFilterCount}
+            chips={menuItemFilterChips}
+            onRemoveFilter={removeMenuItemFilter}
+          />
           <PaginatedAdminTable
             apiPath="/admin/menu-items"
             token={session.token}
             columns={menuItemColumns}
             enabled
             reloadToken={tableReloadToken}
-            searchPlaceholder="جستجو در آیتم‌های منو..."
+            searchPlaceholder="جستجو در نام، توضیح، دسته یا نشان..."
+            extraParams={menuItemsQueryParams}
           />
         </section>
         ) : null}

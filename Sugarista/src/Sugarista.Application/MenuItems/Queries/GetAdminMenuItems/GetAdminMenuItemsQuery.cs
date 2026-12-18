@@ -5,7 +5,37 @@ using Sugarista.Application.MenuItems.Bundles;
 
 namespace Sugarista.Application.MenuItems.Queries.GetAdminMenuItems;
 
-public record GetAdminMenuItemsQuery(int Page = 1, int PageSize = 25, string? Search = null)
+public record GetAdminMenuItemsQuery(
+    int Page = 1,
+    int PageSize = 25,
+    string? Search = null,
+    Guid? CategoryId = null,
+    bool? IsActive = null,
+    bool? IsOrderable = null,
+    bool? ShowInPublicMenu = null,
+    bool? Featured = null,
+    bool? IsBundle = null,
+    string? StockState = null,
+    bool? HasSpecialOffer = null,
+    bool? HasImage = null,
+    bool? HasGallery = null,
+    bool? HasPriceHistory = null,
+    decimal? MinPrice = null,
+    decimal? MaxPrice = null,
+    decimal? MinPurchasePrice = null,
+    decimal? MaxPurchasePrice = null,
+    decimal? MinTaxPercent = null,
+    decimal? MaxTaxPercent = null,
+    int? MinCalories = null,
+    int? MaxCalories = null,
+    int? MinPreparingMinutes = null,
+    int? MaxPreparingMinutes = null,
+    int? MinDisplayOrder = null,
+    int? MaxDisplayOrder = null,
+    string? Tag = null,
+    string? Allergen = null,
+    string? Badge = null,
+    string? Volume = null)
     : IRequest<PaginatedList<AdminMenuItemDto>>;
 
 public record AdminMenuItemDto(
@@ -77,7 +107,198 @@ public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQu
             query = query.Where(item =>
                 item.Name.ToLower().Contains(search) ||
                 item.PersianName.ToLower().Contains(search) ||
-                item.EnglishName.ToLower().Contains(search));
+                item.EnglishName.ToLower().Contains(search) ||
+                item.Description.ToLower().Contains(search) ||
+                item.Category.Name.ToLower().Contains(search) ||
+                (item.Badge != null && item.Badge.ToLower().Contains(search)));
+        }
+
+        if (request.CategoryId is { } categoryId && categoryId != Guid.Empty)
+        {
+            query = query.Where(item => item.CategoryId == categoryId);
+        }
+
+        if (request.IsActive is { } isActive)
+        {
+            query = query.Where(item => item.IsActive == isActive);
+        }
+
+        if (request.IsOrderable is { } isOrderable)
+        {
+            query = query.Where(item => item.IsOrderable == isOrderable);
+        }
+
+        if (request.ShowInPublicMenu is { } showInPublicMenu)
+        {
+            query = query.Where(item => item.ShowInPublicMenu == showInPublicMenu);
+        }
+
+        if (request.Featured is { } featured)
+        {
+            query = query.Where(item => item.Featured == featured);
+        }
+
+        if (request.IsBundle is { } isBundle)
+        {
+            query = query.Where(item => item.IsBundle == isBundle);
+        }
+
+        if (request.HasSpecialOffer is { } hasSpecialOffer)
+        {
+            query = hasSpecialOffer
+                ? query.Where(item =>
+                    item.SpecialOfferPrice != null ||
+                    item.SmallSpecialOfferPrice != null ||
+                    item.MediumSpecialOfferPrice != null ||
+                    item.LargeSpecialOfferPrice != null)
+                : query.Where(item =>
+                    item.SpecialOfferPrice == null &&
+                    item.SmallSpecialOfferPrice == null &&
+                    item.MediumSpecialOfferPrice == null &&
+                    item.LargeSpecialOfferPrice == null);
+        }
+
+        if (request.HasImage is { } hasImage)
+        {
+            query = hasImage
+                ? query.Where(item => item.ImageUrl != null && item.ImageUrl != string.Empty)
+                : query.Where(item => item.ImageUrl == null || item.ImageUrl == string.Empty);
+        }
+
+        if (request.HasGallery is { } hasGallery)
+        {
+            query = hasGallery
+                ? query.Where(item => item.GalleryImageUrls.Length > 0)
+                : query.Where(item => item.GalleryImageUrls.Length == 0);
+        }
+
+        if (request.HasPriceHistory is { } hasPriceHistory)
+        {
+            query = hasPriceHistory
+                ? query.Where(item => _dbContext.MenuItemPriceHistories.Any(history => history.MenuItemId == item.Id))
+                : query.Where(item => !_dbContext.MenuItemPriceHistories.Any(history => history.MenuItemId == item.Id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.StockState))
+        {
+            var stockState = request.StockState.Trim().ToLowerInvariant();
+            query = stockState switch
+            {
+                "tracked" => query.Where(item =>
+                    _dbContext.MenuItemStocks.Any(stock => stock.MenuItemId == item.Id)),
+                "untracked" => query.Where(item =>
+                    !_dbContext.MenuItemStocks.Any(stock => stock.MenuItemId == item.Id)),
+                "out" => query.Where(item =>
+                    _dbContext.MenuItemStocks.Any(stock =>
+                        stock.MenuItemId == item.Id && stock.CurrentQuantity <= 0)),
+                "low" => query.Where(item =>
+                    _dbContext.MenuItemStocks.Any(stock =>
+                        stock.MenuItemId == item.Id &&
+                        stock.CurrentQuantity > 0 &&
+                        stock.CurrentQuantity <= stock.MinAlertQuantity)),
+                "ok" => query.Where(item =>
+                    _dbContext.MenuItemStocks.Any(stock =>
+                        stock.MenuItemId == item.Id &&
+                        stock.CurrentQuantity > stock.MinAlertQuantity)),
+                _ => query,
+            };
+        }
+
+        if (request.MinPrice is { } minPrice)
+        {
+            query = query.Where(item => item.Price >= minPrice);
+        }
+
+        if (request.MaxPrice is { } maxPrice)
+        {
+            query = query.Where(item => item.Price <= maxPrice);
+        }
+
+        if (request.MinPurchasePrice is { } minPurchasePrice)
+        {
+            query = query.Where(item =>
+                item.PurchasePrice != null && item.PurchasePrice >= minPurchasePrice);
+        }
+
+        if (request.MaxPurchasePrice is { } maxPurchasePrice)
+        {
+            query = query.Where(item =>
+                item.PurchasePrice != null && item.PurchasePrice <= maxPurchasePrice);
+        }
+
+        if (request.MinTaxPercent is { } minTaxPercent)
+        {
+            query = query.Where(item => item.TaxPercent >= minTaxPercent);
+        }
+
+        if (request.MaxTaxPercent is { } maxTaxPercent)
+        {
+            query = query.Where(item => item.TaxPercent <= maxTaxPercent);
+        }
+
+        if (request.MinCalories is { } minCalories)
+        {
+            query = query.Where(item =>
+                item.Calories != null && item.Calories >= minCalories);
+        }
+
+        if (request.MaxCalories is { } maxCalories)
+        {
+            query = query.Where(item =>
+                item.Calories != null && item.Calories <= maxCalories);
+        }
+
+        if (request.MinPreparingMinutes is { } minPreparingMinutes)
+        {
+            query = query.Where(item =>
+                item.PreparingDurationMinutes != null &&
+                item.PreparingDurationMinutes >= minPreparingMinutes);
+        }
+
+        if (request.MaxPreparingMinutes is { } maxPreparingMinutes)
+        {
+            query = query.Where(item =>
+                item.PreparingDurationMinutes != null &&
+                item.PreparingDurationMinutes <= maxPreparingMinutes);
+        }
+
+        if (request.MinDisplayOrder is { } minDisplayOrder)
+        {
+            query = query.Where(item => item.DisplayOrder >= minDisplayOrder);
+        }
+
+        if (request.MaxDisplayOrder is { } maxDisplayOrder)
+        {
+            query = query.Where(item => item.DisplayOrder <= maxDisplayOrder);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Tag))
+        {
+            var tag = request.Tag.Trim();
+            query = query.Where(item => item.Tags.Contains(tag));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Allergen))
+        {
+            var allergen = request.Allergen.Trim();
+            query = query.Where(item => item.Allergens.Contains(allergen));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Badge))
+        {
+            var badge = request.Badge.Trim().ToLowerInvariant();
+            query = query.Where(item =>
+                item.Badge != null && item.Badge.ToLower().Contains(badge));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Volume))
+        {
+            var volume = request.Volume.Trim().ToLowerInvariant();
+            query = query.Where(item =>
+                (item.Volume != null && item.Volume.ToLower().Contains(volume)) ||
+                (item.SmallVolume != null && item.SmallVolume.ToLower().Contains(volume)) ||
+                (item.MediumVolume != null && item.MediumVolume.ToLower().Contains(volume)) ||
+                (item.LargeVolume != null && item.LargeVolume.ToLower().Contains(volume)));
         }
 
         var pageResult = await query

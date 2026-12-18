@@ -1,11 +1,11 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { DataTable } from './DataTable'
 import { usePaginatedResource } from '../hooks/usePaginatedResource'
 import { toEnglishDigits } from '../utils/persianDigits'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
-async function fetchPaginated(path, { page, pageSize, search, status, token }) {
+async function fetchPaginated(path, { page, pageSize, search, status, token, extraParams }) {
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
@@ -17,6 +17,14 @@ async function fetchPaginated(path, { page, pageSize, search, status, token }) {
 
   if (status) {
     params.set('status', status)
+  }
+
+  for (const [key, value] of Object.entries(extraParams ?? {})) {
+    if (value === undefined || value === null || value === '') {
+      continue
+    }
+
+    params.set(key, String(value))
   }
 
   const separator = path.includes('?') ? '&' : '?'
@@ -52,16 +60,26 @@ export function PaginatedAdminTable({
   emptyMessage,
   status,
   onStatusChange,
+  extraParams,
 }) {
+  const extraParamsKey = JSON.stringify(extraParams ?? {})
+
   const fetchPage = useCallback(
     async ({ page, pageSize, search }) => {
-      const result = await fetchPaginated(apiPath, { page, pageSize, search, status, token })
+      const result = await fetchPaginated(apiPath, {
+        page,
+        pageSize,
+        search,
+        status,
+        token,
+        extraParams: JSON.parse(extraParamsKey),
+      })
       return {
         items: result.items ?? [],
         totalCount: result.totalCount ?? 0,
       }
     },
-    [apiPath, token, reloadToken, status],
+    [apiPath, token, reloadToken, status, extraParamsKey],
   )
 
   const {
@@ -76,6 +94,12 @@ export function PaginatedAdminTable({
     setPageSize,
     setSearch,
   } = usePaginatedResource(fetchPage, { enabled: enabled && Boolean(token) })
+
+  // A new filter set always starts from the first page; otherwise the user can
+  // stay on page 4 of a result set that now only has one page.
+  useEffect(() => {
+    setPage(1)
+  }, [extraParamsKey, status, setPage])
 
   return (
     <div className="paginated-admin-table">

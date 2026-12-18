@@ -31,9 +31,76 @@ public class AdminMenuItemsController : ApiControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         [FromQuery] string? search = null,
+        [FromQuery] Guid? categoryId = null,
+        [FromQuery] bool? isActive = null,
+        [FromQuery] bool? isOrderable = null,
+        [FromQuery] bool? showInPublicMenu = null,
+        [FromQuery] bool? featured = null,
+        [FromQuery] bool? isBundle = null,
+        [FromQuery] string? stockState = null,
+        [FromQuery] bool? hasSpecialOffer = null,
+        [FromQuery] bool? hasImage = null,
+        [FromQuery] bool? hasGallery = null,
+        [FromQuery] bool? hasPriceHistory = null,
+        [FromQuery] decimal? minPrice = null,
+        [FromQuery] decimal? maxPrice = null,
+        [FromQuery] decimal? minPurchasePrice = null,
+        [FromQuery] decimal? maxPurchasePrice = null,
+        [FromQuery] decimal? minTaxPercent = null,
+        [FromQuery] decimal? maxTaxPercent = null,
+        [FromQuery] int? minCalories = null,
+        [FromQuery] int? maxCalories = null,
+        [FromQuery] int? minPreparingMinutes = null,
+        [FromQuery] int? maxPreparingMinutes = null,
+        [FromQuery] int? minDisplayOrder = null,
+        [FromQuery] int? maxDisplayOrder = null,
+        [FromQuery] string? tag = null,
+        [FromQuery] string? allergen = null,
+        [FromQuery] string? badge = null,
+        [FromQuery] string? volume = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await Mediator.Send(new GetAdminMenuItemsQuery(page, pageSize, search), cancellationToken));
+        return Ok(await Mediator.Send(
+            new GetAdminMenuItemsQuery(
+                page,
+                pageSize,
+                search,
+                categoryId,
+                isActive,
+                isOrderable,
+                showInPublicMenu,
+                featured,
+                isBundle,
+                stockState,
+                hasSpecialOffer,
+                hasImage,
+                hasGallery,
+                hasPriceHistory,
+                minPrice,
+                maxPrice,
+                minPurchasePrice,
+                maxPurchasePrice,
+                minTaxPercent,
+                maxTaxPercent,
+                minCalories,
+                maxCalories,
+                minPreparingMinutes,
+                maxPreparingMinutes,
+                minDisplayOrder,
+                maxDisplayOrder,
+                tag,
+                allergen,
+                badge,
+                volume),
+            cancellationToken));
+    }
+
+    [HttpGet("filter-facets")]
+    [RequirePermission(AdminPermissions.MenuItems.View)]
+    public async Task<ActionResult<MenuItemFilterFacetsDto>> GetFilterFacets(
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await Mediator.Send(new GetMenuItemFilterFacetsQuery(), cancellationToken));
     }
 
     [HttpGet("{menuItemId:guid}/price-history")]

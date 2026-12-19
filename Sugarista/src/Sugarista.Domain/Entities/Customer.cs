@@ -122,8 +122,14 @@ public class Customer : BaseAuditableEntity
 
         PersianName = persianName.Trim();
         Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
-        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        SetNotes(notes);
         IsActive = isActive;
+    }
+
+    /// <summary>Stores the customer alert note shown to cashiers in POS. Empty clears it.</summary>
+    public void SetNotes(string? notes)
+    {
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
 
     public void MarkSeen(string channel)

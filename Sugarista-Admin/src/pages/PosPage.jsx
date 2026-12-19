@@ -1181,6 +1181,9 @@ export function PosPage() {
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerLookup, setCustomerLookup] = useState(null)
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false)
+  const [customerNoteDraft, setCustomerNoteDraft] = useState('')
+  const [customerNoteSaving, setCustomerNoteSaving] = useState(false)
+  const [customerNoteEditing, setCustomerNoteEditing] = useState(false)
   const autoFilledCustomerNameRef = useRef('')
   const [customerSearchResults, setCustomerSearchResults] = useState([])
   const [customerSearchLoading, setCustomerSearchLoading] = useState(false)
@@ -1228,6 +1231,7 @@ export function PosPage() {
   const [splitBill, setSplitBill] = useState(EMPTY_SPLIT)
 
   const canSubmit = canSubmitPosOrder(session, orderId)
+  const canEditCustomerNote = canSubmit || hasPermission(session, PERMISSIONS.customers.update)
   const canDelete = hasPermission(session, PERMISSIONS.pos.delete) || hasPermission(session, PERMISSIONS.orders.delete)
   const canApplyManualDiscount = hasPermission(session, PERMISSIONS.pos.applyDiscount)
   const canManageManagerNote = hasPermission(session, PERMISSIONS.pos.managerNote)
@@ -1293,6 +1297,8 @@ export function PosPage() {
     if (rawDigits.length < 10) {
       setCustomerLookup(null)
       setCustomerLookupLoading(false)
+      setCustomerNoteDraft('')
+      setCustomerNoteEditing(false)
       return undefined
     }
 
@@ -1306,6 +1312,8 @@ export function PosPage() {
         )
         if (!active) return
         setCustomerLookup(data)
+        setCustomerNoteDraft(data?.note ?? '')
+        setCustomerNoteEditing(false)
         if (data?.persianName) {
           setCustomerName((prev) => {
             const trimmed = prev.trim()
@@ -1317,7 +1325,11 @@ export function PosPage() {
           })
         }
       } catch {
-        if (active) setCustomerLookup(null)
+        if (active) {
+          setCustomerLookup(null)
+          setCustomerNoteDraft('')
+          setCustomerNoteEditing(false)
+        }
       } finally {
         if (active) setCustomerLookupLoading(false)
       }
@@ -1388,6 +1400,30 @@ export function PosPage() {
     setCustomerSearchOpen(false)
     setCustomerSearchResults([])
   }, [])
+
+  const saveCustomerNote = useCallback(async () => {
+    const customerId = customerLookup?.customerId
+    if (!customerId || customerNoteSaving) return
+    const trimmed = customerNoteDraft.trim()
+    setCustomerNoteSaving(true)
+    setError('')
+    try {
+      const data = await apiRequest(`/admin/pos/customers/${customerId}/note`, {
+        method: 'PUT',
+        token: session.token,
+        body: { note: trimmed || null },
+      })
+      const savedNote = data?.note ?? (trimmed || null)
+      setCustomerLookup((current) => (current ? { ...current, note: savedNote } : current))
+      setCustomerNoteDraft(savedNote ?? '')
+      setCustomerNoteEditing(false)
+      setMessage(savedNote ? 'هشدار مشتری ذخیره شد و از این پس در صندوق نمایش داده می‌شود.' : 'هشدار مشتری پاک شد.')
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setCustomerNoteSaving(false)
+    }
+  }, [customerLookup?.customerId, customerNoteDraft, customerNoteSaving, session.token])
 
   const selectedBankCard = useMemo(
     () => adminBankCards.find((c) => c.id === selectedBankCardId) || adminBankCards[0] || null,
@@ -1620,6 +1656,8 @@ export function PosPage() {
     setCustomerName('')
     setCustomerPhone('')
     setCustomerLookup(null)
+    setCustomerNoteDraft('')
+    setCustomerNoteEditing(false)
     autoFilledCustomerNameRef.current = ''
     setDiscountCode('')
     setAffiliatePreview(null)
@@ -2532,6 +2570,52 @@ export function PosPage() {
                           <div className="pos-customer-note" role="note" aria-live="polite">
                             ⚠️ {customerLookup.note}
                           </div>
+                        ) : null}
+                        {canEditCustomerNote ? (
+                          customerNoteEditing ? (
+                            <form
+                              className="pos-customer-note-editor"
+                              onSubmit={(event) => {
+                                event.preventDefault()
+                                saveCustomerNote()
+                              }}
+                            >
+                              <input
+                                type="text"
+                                aria-label="هشدار مشتری"
+                                value={customerNoteDraft}
+                                maxLength={500}
+                                placeholder="هشدار مشتری برای مراجعه بعدی... (خالی = حذف)"
+                                onChange={(event) => setCustomerNoteDraft(event.target.value)}
+                                autoFocus
+                              />
+                              <button type="submit" disabled={customerNoteSaving}>
+                                {customerNoteSaving ? '...' : 'ذخیره'}
+                              </button>
+                              <button
+                                type="button"
+                                className="pos-customer-note-cancel"
+                                disabled={customerNoteSaving}
+                                onClick={() => {
+                                  setCustomerNoteDraft(customerLookup.note ?? '')
+                                  setCustomerNoteEditing(false)
+                                }}
+                              >
+                                انصراف
+                              </button>
+                            </form>
+                          ) : (
+                            <button
+                              type="button"
+                              className="pos-customer-note-edit-btn"
+                              onClick={() => {
+                                setCustomerNoteDraft(customerLookup.note ?? '')
+                                setCustomerNoteEditing(true)
+                              }}
+                            >
+                              {customerLookup.note ? '✎ ویرایش هشدار مشتری' : '＋ ثبت هشدار مشتری'}
+                            </button>
+                          )
                         ) : null}
                         <div className="pos-club-chips">
                           {customerLookup.membershipTierName ? (

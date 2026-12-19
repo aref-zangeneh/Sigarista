@@ -2557,6 +2557,64 @@
   }
 }
 
+.pos-customer-note-edit-btn {
+  align-self: flex-start;
+  border: 1px dashed var(--pos-border);
+  background: transparent;
+  color: var(--pos-muted);
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pos-customer-note-edit-btn:hover {
+  color: #c2410c;
+  border-color: #f97316;
+  background: rgba(249, 115, 22, 0.08);
+}
+
+.pos-customer-note-editor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pos-customer-note-editor input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--pos-border);
+  background: var(--pos-surface);
+  color: var(--pos-ink);
+  font-size: 0.72rem;
+}
+
+.pos-customer-note-editor button {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: #f97316;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pos-customer-note-editor button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pos-customer-note-editor .pos-customer-note-cancel {
+  background: transparent;
+  color: var(--pos-muted);
+  border-color: var(--pos-border);
+}
+
 .pos-club-member-tag {
   font-style: normal;
   padding: 1px 6px;

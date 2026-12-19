@@ -1,6 +1,7 @@
 using Sugarista.Application.Customers.Services;
 using Sugarista.Application.Orders.Commands.UpdateAdminOrder;
 using Sugarista.Application.Pos;
+using Sugarista.Application.Pos.Commands.UpdatePosCustomerNote;
 using Sugarista.Application.Pos.Commands.UpdatePosOrderManagerNote;
 using Sugarista.Application.Pos.Commands.UpsertPosOrder;
 using Sugarista.Domain.Entities;
@@ -72,6 +73,15 @@ public class PosFeaturesTests
         var validator = new UpdatePosOrderManagerNoteCommandValidator();
         Assert.True(validator.Validate(new UpdatePosOrderManagerNoteCommand(Guid.NewGuid(), "یادداشت کوتاه")).IsValid);
         Assert.False(validator.Validate(new UpdatePosOrderManagerNoteCommand(Guid.NewGuid(), new string('x', 1001))).IsValid);
+    }
+
+    [Fact]
+    public void PosCustomerNoteValidator_EnforcesMaxLength()
+    {
+        var validator = new UpdatePosCustomerNoteCommandValidator();
+        Assert.True(validator.Validate(new UpdatePosCustomerNoteCommand(Guid.NewGuid(), "خانوم حیدی بی‌اعصابه")).IsValid);
+        Assert.True(validator.Validate(new UpdatePosCustomerNoteCommand(Guid.NewGuid(), null)).IsValid);
+        Assert.False(validator.Validate(new UpdatePosCustomerNoteCommand(Guid.NewGuid(), new string('x', 1001))).IsValid);
     }
 
     [Theory]

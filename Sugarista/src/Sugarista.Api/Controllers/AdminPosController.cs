@@ -8,6 +8,7 @@ using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Pos;
 using Sugarista.Application.Pos.Commands.CancelPosOrder;
 using Sugarista.Application.Pos.Commands.CopyPosOrder;
+using Sugarista.Application.Pos.Commands.UpdatePosCustomerNote;
 using Sugarista.Application.Pos.Commands.UpdatePosOrderManagerNote;
 using Sugarista.Application.Pos.Commands.UpsertPosOrder;
 using Sugarista.Application.Pos.Queries.GetPosBootstrap;
@@ -19,6 +20,8 @@ using Sugarista.Domain.Exceptions;
 namespace Sugarista.Api.Controllers;
 
 public sealed record UpdateManagerNoteBody(string? ManagerNote);
+
+public sealed record UpdateCustomerNoteBody(string? Note);
 
 public sealed record PosCustomerSearchItemDto(
     Guid Id,
@@ -92,6 +95,24 @@ public class AdminPosController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(new GetPosCustomerByPhoneQuery(phone), cancellationToken));
+    }
+
+    [HttpPut("customers/{customerId:guid}/note")]
+    [RequireAnyPermission(
+        AdminPermissions.Pos.Create,
+        AdminPermissions.Pos.Update,
+        AdminPermissions.Pos.Pay,
+        AdminPermissions.Orders.Update,
+        AdminPermissions.Customers.Update)]
+    public async Task<ActionResult<object>> UpdateCustomerNote(
+        Guid customerId,
+        [FromBody] UpdateCustomerNoteBody body,
+        CancellationToken cancellationToken)
+    {
+        var note = await Mediator.Send(
+            new UpdatePosCustomerNoteCommand(customerId, body.Note),
+            cancellationToken);
+        return Ok(new { customerId, note });
     }
 
     /// <summary>

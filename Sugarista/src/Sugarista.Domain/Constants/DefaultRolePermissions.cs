@@ -75,6 +75,7 @@ public static class DefaultRolePermissions
         AdminPermissions.Hr.Create,
         AdminPermissions.Hr.Update,
         AdminPermissions.Hr.Delete,
+        AdminPermissions.Hr.SelfView,
         AdminPermissions.Assets.View,
         AdminPermissions.Assets.Create,
         AdminPermissions.Assets.Update,
@@ -120,6 +121,7 @@ public static class DefaultRolePermissions
         AdminPermissions.Pos.Pay,
         AdminPermissions.MenuItems.View,
         AdminPermissions.Orders.Delete,
+        AdminPermissions.Hr.SelfView,
     ];
 
     /// <summary>Warehouse: stock, purchases, production, recipes. No sales money, no payroll.</summary>
@@ -169,6 +171,7 @@ public static class DefaultRolePermissions
         AdminPermissions.Hr.Create,
         AdminPermissions.Hr.Update,
         AdminPermissions.Hr.Delete,
+        AdminPermissions.Hr.SelfView,
         AdminPermissions.Accounting.View,
     ];
 }

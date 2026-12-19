@@ -83,6 +83,12 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.HrGlossaryTerm> HrGlossaryTerms { get; }
 
+    DbSet<Sugarista.Domain.Entities.HrKpiDefinition> HrKpiDefinitions { get; }
+
+    DbSet<Sugarista.Domain.Entities.HrKpiEntry> HrKpiEntries { get; }
+
+    DbSet<Sugarista.Domain.Entities.HrSelfServiceSetting> HrSelfServiceSettings { get; }
+
     DbSet<Sugarista.Domain.Entities.StaffTask> StaffTasks { get; }
 
     DbSet<Sugarista.Domain.Entities.StaffTaskCompletion> StaffTaskCompletions { get; }

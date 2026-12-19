@@ -7,6 +7,7 @@
 /** The public site owns all its images; only http(s) + same-site paths are allowed. */
 const SAFE_URL = /^(?:https?:\/\/|\/|#|[a-z0-9._~!$&'()*+,;=:@%-]+\/)/i
 const UNSAFE_SCHEME = /^(?:javascript|data|vbscript|file|blob):/i
+const MAX_RICH_DEPTH = 4
 
 /**
  * Turns the API response into a predictable shape. The API always sends the
@@ -49,6 +50,160 @@ export function selectMenuItems(settings = {}) {
       order: Number.isFinite(item.displayOrder) ? item.displayOrder : index,
     }))
     .sort((a, b) => a.order - b.order)
+}
+
+/** Article heading + body blocks, in the order saved by the admin panel. */
+export function selectArticleSections(settings = {}) {
+  const sections = Array.isArray(settings.articleSections) ? settings.articleSections : []
+  return sections
+    .filter((section) => section && (nonEmpty(section.heading) || nonEmpty(section.body)))
+    .map((section) => ({
+      heading: nonEmpty(section.heading) ? String(section.heading).trim() : "",
+      body: nonEmpty(section.body) ? String(section.body).trim() : "",
+    }))
+}
+
+/** Formula card terms: word + optional gloss. */
+export function selectFormulaTerms(settings = {}) {
+  const terms = Array.isArray(settings.articleFormulaTerms) ? settings.articleFormulaTerms : []
+  return terms
+    .filter((term) => term && nonEmpty(term.word))
+    .map((term) => ({
+      word: String(term.word).trim(),
+      gloss: nonEmpty(term.gloss) ? String(term.gloss).trim() : "",
+    }))
+}
+
+/** References box rows, with unsafe link URLs dropped. */
+export function selectReferenceItems(settings = {}) {
+  const items = Array.isArray(settings.articleReferences) ? settings.articleReferences : []
+  return items
+    .filter((item) => item && (nonEmpty(item.label) || Array.isArray(item.links)))
+    .map((item) => {
+      const links = (Array.isArray(item.links) ? item.links : [])
+        .filter((link) => link && nonEmpty(link.label) && safeUrl(link.url))
+        .map((link) => ({ label: String(link.label).trim(), url: resolveUrl(link.url) }))
+      return {
+        label: nonEmpty(item.label) ? String(item.label).trim() : "",
+        links,
+      }
+    })
+    .filter((item) => item.label || item.links.length > 0)
+}
+
+/** Textarea copy is line-based: every non-empty line is one paragraph. */
+export function splitParagraphs(value) {
+  if (typeof value !== "string") return []
+  return value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Safe inline markup used by article paragraphs and CTA notes:
+ *   **bold**   *italic*   `Latin term`   [label](url)
+ * Returns a tiny AST; landing.js builds DOM nodes with textContent so admin
+ * copy can never inject HTML. Unsafe link URLs degrade to plain label text.
+ */
+export function parseRichText(input, depth = 0) {
+  if (typeof input !== "string" || input.length === 0) return []
+  if (depth > MAX_RICH_DEPTH) return [{ type: "text", text: input }]
+
+  const nodes = []
+  let buffer = ""
+  let index = 0
+
+  const flush = () => {
+    if (buffer) {
+      nodes.push({ type: "text", text: buffer })
+      buffer = ""
+    }
+  }
+
+  while (index < input.length) {
+    if (input.startsWith("**", index)) {
+      const end = input.indexOf("**", index + 2)
+      if (end > index + 2) {
+        flush()
+        nodes.push({
+          type: "strong",
+          children: parseRichText(input.slice(index + 2, end), depth + 1),
+        })
+        index = end + 2
+        continue
+      }
+    }
+
+    const char = input[index]
+
+    if (char === "`") {
+      const end = input.indexOf("`", index + 1)
+      if (end > index + 1) {
+        flush()
+        nodes.push({ type: "latin", text: input.slice(index + 1, end) })
+        index = end + 1
+        continue
+      }
+    }
+
+    if (char === "[") {
+      const close = input.indexOf("]", index + 1)
+      if (close > index + 1 && input[close + 1] === "(") {
+        let end = -1
+        let depth = 0
+        for (let cursor = close + 1; cursor < input.length; cursor += 1) {
+          const mark = input[cursor]
+          if (mark === "(") depth += 1
+          else if (mark === ")") {
+            depth -= 1
+            if (depth === 0) {
+              end = cursor
+              break
+            }
+          }
+        }
+        if (end > close + 2) {
+          const label = input.slice(index + 1, close)
+          const url = resolveUrl(input.slice(close + 2, end).trim())
+          flush()
+          if (url) {
+            nodes.push({
+              type: "link",
+              url,
+              children: parseRichText(label, depth + 1),
+            })
+          } else {
+            nodes.push({ type: "text", text: label })
+          }
+          index = end + 1
+          continue
+        }
+      }
+    }
+
+    if (char === "*") {
+      const end = input.indexOf("*", index + 1)
+      if (end > index + 1) {
+        const inner = input.slice(index + 1, end)
+        if (!inner.includes("*")) {
+          flush()
+          nodes.push({
+            type: "em",
+            children: parseRichText(inner, depth + 1),
+          })
+          index = end + 1
+          continue
+        }
+      }
+    }
+
+    buffer += char
+    index += 1
+  }
+
+  flush()
+  return nodes
 }
 
 /**
@@ -104,17 +259,6 @@ export function landingMeta(settings = {}) {
 /** Sections can be switched off individually; only an explicit false hides them. */
 export function isVisible(settings = {}, key) {
   return settings[key] !== false
-}
-
-/** The accessible label of the etymology formula follows the edited words. */
-export function etymologyAriaLabel(settings = {}) {
-  const words = [settings.etymologyWordOne, settings.etymologyWordTwo, settings.etymologyWordThree]
-    .map((word) => (nonEmpty(word) ? String(word).trim() : ""))
-    .filter(Boolean)
-  const meaning = nonEmpty(settings.etymologyMeaning) ? String(settings.etymologyMeaning).trim() : ""
-
-  if (!words.length) return ""
-  return `${words.join(" به‌علاوه ")}${meaning ? `، به معنای ${meaning}` : ""}`
 }
 
 /** The proxy already routes "/" when the switch is off; this catches stale HTML. */

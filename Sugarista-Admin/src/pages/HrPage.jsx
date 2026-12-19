@@ -21,6 +21,51 @@ const MONTH_NAMES = [
   'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
 ]
 
+const KPI_KIND_OPTIONS = [
+  { value: 'Kpi', label: 'شاخص KPI' },
+  { value: 'Fine', label: 'جریمه' },
+  { value: 'Reward', label: 'پاداش' },
+]
+
+const KPI_KIND_LABELS = {
+  Kpi: 'شاخص KPI',
+  Fine: 'جریمه',
+  Reward: 'پاداش',
+}
+
+const SELF_SERVICE_TOGGLES = [
+  { key: 'showPosition', label: 'سمت شغلی', hint: 'نمایش عنوان شغلی در پروندهٔ پرسنل' },
+  { key: 'showPhoneNumber', label: 'شماره تماس', hint: 'نمایش شماره تلفن پرسنل' },
+  { key: 'showNationalId', label: 'کد ملی', hint: 'نمایش کد ملی پرسنل' },
+  { key: 'showHireDate', label: 'تاریخ شروع به کار', hint: 'نمایش تاریخ استخدام' },
+  { key: 'showNotes', label: 'یادداشت پرونده', hint: 'نمایش یادداشت مدیر روی پرونده' },
+  { key: 'showPayPlan', label: 'ساختار پرداخت', hint: 'نمایش نوع قرارداد و نرخ‌های حقوق' },
+  { key: 'showWorkLogs', label: 'کارکرد دستی', hint: 'نمایش ساعات کارکرد و اضافه‌کار' },
+  { key: 'showAttendance', label: 'حضور و غیاب', hint: 'نمایش رکوردهای ورود و خروج' },
+  { key: 'showShiftPlans', label: 'شیفت‌های مصوب', hint: 'نمایش برنامهٔ شیفت هفتگی' },
+  { key: 'showPayroll', label: 'فیش‌های حقوقی', hint: 'نمایش خلاصهٔ دوره‌های حقوق' },
+  { key: 'showTasks', label: 'تسک‌های پرسنل', hint: 'نمایش تسک‌های فعال محول‌شده' },
+  { key: 'showKpi', label: 'شاخص‌های KPI', hint: 'نمایش موارد KPI ثبت‌شده' },
+  { key: 'showFines', label: 'جریمه‌ها', hint: 'نمایش جریمه‌های ثبت‌شده' },
+  { key: 'showRewards', label: 'پاداش‌ها', hint: 'نمایش پاداش‌های ثبت‌شده' },
+]
+
+function currentShamsiYearMonth() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', {
+      year: 'numeric',
+      month: 'numeric',
+      timeZone: 'Asia/Tehran',
+    }).formatToParts(new Date())
+    const year = Number(parts.find((part) => part.type === 'year')?.value)
+    const month = Number(parts.find((part) => part.type === 'month')?.value)
+    if (Number.isFinite(year) && Number.isFinite(month)) return { year, month }
+  } catch {
+    // ignore
+  }
+  return { year: 1405, month: 1 }
+}
+
 function payKindLabel(kind) {
   return PAY_KINDS.find((entry) => entry.value === kind)?.label ?? kind
 }
@@ -186,6 +231,15 @@ export function HrPage() {
   const [editingPunch, setEditingPunch] = useState(null)
   const [savingPunchEdit, setSavingPunchEdit] = useState(false)
 
+  // KPI / fine / reward management + self-service visibility
+  const [kpiDefinitions, setKpiDefinitions] = useState([])
+  const [kpiEntries, setKpiEntries] = useState([])
+  const [kpiDefinitionForm, setKpiDefinitionForm] = useState(null)
+  const [kpiEntryForm, setKpiEntryForm] = useState(null)
+  const [savingKpi, setSavingKpi] = useState(false)
+  const [selfSettings, setSelfSettings] = useState(null)
+  const [savingSelfSettings, setSavingSelfSettings] = useState(false)
+
   const loadGlossary = useCallback(async () => {
     if (!token) return
     try {
@@ -260,6 +314,35 @@ export function HrPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
+  const loadKpiData = useCallback(async () => {
+    if (!token) return
+    try {
+      const [definitions, entries, employeeData] = await Promise.all([
+        apiRequest('/admin/hr/kpi-definitions', { token }),
+        apiRequest('/admin/hr/kpi-entries', { token }),
+        apiRequest('/admin/hr/employees?page=1&pageSize=200', { token }),
+      ])
+      setKpiDefinitions(Array.isArray(definitions) ? definitions : [])
+      setKpiEntries(Array.isArray(entries) ? entries : [])
+      const employeeItems = Array.isArray(employeeData?.items) ? employeeData.items : []
+      if (employeeItems.length > 0) setEmployees(employeeItems)
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
+  const loadSelfSettings = useCallback(async () => {
+    if (!token) return
+    try {
+      const data = await apiRequest('/admin/hr/self-service-settings', { token })
+      setSelfSettings(data)
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
   useEffect(() => {
     if (!canView || !token) return
     loadGlossary()
@@ -287,6 +370,187 @@ export function HrPage() {
   const resetFeedback = () => {
     setError('')
     setMessage('')
+  }
+
+  /* ── KPI / fine / reward definitions & entries ─────────── */
+
+  const openCreateKpiDefinition = () => {
+    resetFeedback()
+    setKpiDefinitionForm({
+      id: null,
+      title: '',
+      description: '',
+      kind: 'Kpi',
+      unit: '',
+      targetValue: '',
+      isVisibleToEmployee: true,
+      isActive: true,
+      sortOrder: 0,
+    })
+  }
+
+  const openEditKpiDefinition = (definition) => {
+    resetFeedback()
+    setKpiDefinitionForm({
+      id: definition.id,
+      title: definition.title ?? '',
+      description: definition.description ?? '',
+      kind: definition.kind ?? 'Kpi',
+      unit: definition.unit ?? '',
+      targetValue: definition.targetValue ?? '',
+      isVisibleToEmployee: Boolean(definition.isVisibleToEmployee),
+      isActive: Boolean(definition.isActive),
+      sortOrder: definition.sortOrder ?? 0,
+    })
+  }
+
+  const saveKpiDefinition = async () => {
+    if (!kpiDefinitionForm || savingKpi) return
+    setSavingKpi(true)
+    resetFeedback()
+    try {
+      const body = {
+        title: kpiDefinitionForm.title,
+        description: kpiDefinitionForm.description?.trim() || null,
+        kind: kpiDefinitionForm.kind,
+        unit: kpiDefinitionForm.unit?.trim() || null,
+        targetValue: kpiDefinitionForm.targetValue === '' ? null : Number(kpiDefinitionForm.targetValue),
+        isVisibleToEmployee: Boolean(kpiDefinitionForm.isVisibleToEmployee),
+        isActive: Boolean(kpiDefinitionForm.isActive),
+        sortOrder: Number(kpiDefinitionForm.sortOrder) || 0,
+      }
+      if (kpiDefinitionForm.id) {
+        await apiRequest(`/admin/hr/kpi-definitions/${kpiDefinitionForm.id}`, {
+          method: 'PUT',
+          token,
+          body,
+        })
+        setMessage('مورد KPI ویرایش شد.')
+      } else {
+        await apiRequest('/admin/hr/kpi-definitions', { method: 'POST', token, body })
+        setMessage('مورد KPI جدید ثبت شد.')
+      }
+      setKpiDefinitionForm(null)
+      await loadKpiData()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setSavingKpi(false)
+    }
+  }
+
+  const deleteKpiDefinition = async (definition) => {
+    if (!window.confirm(`مورد «${definition.title}» حذف شود؟`)) return
+    resetFeedback()
+    try {
+      await apiRequest(`/admin/hr/kpi-definitions/${definition.id}`, { method: 'DELETE', token })
+      setMessage('مورد KPI حذف شد.')
+      await loadKpiData()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+  }
+
+  const openCreateKpiEntry = () => {
+    resetFeedback()
+    const { year, month } = currentShamsiYearMonth()
+    const activeDefinition = kpiDefinitions.find((definition) => definition.isActive) || kpiDefinitions[0]
+    const activeEmployee = employees.find((employee) => employee.isActive) || employees[0]
+    setKpiEntryForm({
+      id: null,
+      definitionId: activeDefinition?.id ?? '',
+      employeeId: activeEmployee?.id ?? '',
+      periodYear: String(payDefaultYear || year),
+      periodMonth: String(payDefaultMonth || month),
+      amount: '',
+      note: '',
+    })
+  }
+
+  const openEditKpiEntry = (entry) => {
+    resetFeedback()
+    setKpiEntryForm({
+      id: entry.id,
+      definitionId: entry.definitionId,
+      employeeId: entry.employeeId,
+      periodYear: String(entry.periodYear),
+      periodMonth: String(entry.periodMonth),
+      amount: String(entry.amount),
+      note: entry.note ?? '',
+    })
+  }
+
+  const saveKpiEntry = async () => {
+    if (!kpiEntryForm || savingKpi) return
+    setSavingKpi(true)
+    resetFeedback()
+    try {
+      const body = {
+        definitionId: kpiEntryForm.definitionId,
+        employeeId: kpiEntryForm.employeeId,
+        periodYear: Number(kpiEntryForm.periodYear),
+        periodMonth: Number(kpiEntryForm.periodMonth),
+        amount: Number(kpiEntryForm.amount),
+        note: kpiEntryForm.note?.trim() || null,
+      }
+      if (kpiEntryForm.id) {
+        await apiRequest(`/admin/hr/kpi-entries/${kpiEntryForm.id}`, {
+          method: 'PUT',
+          token,
+          body,
+        })
+        setMessage('ثبت مورد KPI ویرایش شد.')
+      } else {
+        await apiRequest('/admin/hr/kpi-entries', { method: 'POST', token, body })
+        setMessage('ثبت مورد KPI جدید انجام شد.')
+      }
+      setKpiEntryForm(null)
+      await loadKpiData()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setSavingKpi(false)
+    }
+  }
+
+  const deleteKpiEntry = async (entry) => {
+    if (!window.confirm(`ثبت «${entry.definitionTitle}» برای ${entry.employeeName} حذف شود؟`)) return
+    resetFeedback()
+    try {
+      await apiRequest(`/admin/hr/kpi-entries/${entry.id}`, { method: 'DELETE', token })
+      setMessage('ثبت مورد KPI حذف شد.')
+      await loadKpiData()
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    }
+  }
+
+  const toggleSelfSetting = (key) => {
+    resetFeedback()
+    setSelfSettings((settings) => (settings ? { ...settings, [key]: !settings[key] } : settings))
+  }
+
+  const saveSelfSettings = async () => {
+    if (!selfSettings || savingSelfSettings) return
+    setSavingSelfSettings(true)
+    resetFeedback()
+    try {
+      const body = {}
+      for (const toggle of SELF_SERVICE_TOGGLES) {
+        body[toggle.key] = Boolean(selfSettings[toggle.key])
+      }
+      const saved = await apiRequest('/admin/hr/self-service-settings', {
+        method: 'PUT',
+        token,
+        body,
+      })
+      setSelfSettings(saved)
+      setMessage('تنظیمات نمایش پرونده به پرسنل ذخیره شد.')
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setSavingSelfSettings(false)
+    }
   }
 
   /* ── Employees ─────────────────────────────────────────── */
@@ -858,6 +1122,14 @@ export function HrPage() {
     setPlanForm(null)
   })
   useEscapeKey(Boolean(entryForm) && !detail && !employeeForm && !planForm, () => setEntryForm(null))
+  useEscapeKey(
+    Boolean(kpiDefinitionForm) && !detail && !employeeForm && !planForm && !entryForm,
+    () => setKpiDefinitionForm(null),
+  )
+  useEscapeKey(
+    Boolean(kpiEntryForm) && !detail && !employeeForm && !planForm && !entryForm && !kpiDefinitionForm,
+    () => setKpiEntryForm(null),
+  )
 
   if (!canView) {
     return (
@@ -883,6 +1155,8 @@ export function HrPage() {
           { id: 'attendance', label: 'حضور و غیاب' },
           { id: 'worklogs', label: 'کارکرد دستی' },
           { id: 'payroll', label: 'حقوق و دستمزد' },
+          { id: 'kpi', label: 'KPI، جریمه و پاداش' },
+          { id: 'self-service', label: 'نمایش پرونده به پرسنل' },
           { id: 'glossary', label: 'تعریف اصطلاحات' },
         ].map((entry) => (
           <button
@@ -900,6 +1174,8 @@ export function HrPage() {
               if (entry.id === 'worklogs') {
                 if (employees.length === 0) loadEmployees()
               }
+              if (entry.id === 'kpi') loadKpiData()
+              if (entry.id === 'self-service') loadSelfSettings()
             }}
           >
             {entry.label}
@@ -1790,6 +2066,199 @@ export function HrPage() {
         </section>
       ) : null}
 
+      {/* ─────────── KPI / fines / rewards tab ─────────── */}
+      {tab === 'kpi' ? (
+        <>
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h3>موارد KPI، جریمه و پاداش</h3>
+                <p>
+                  موارد را تعریف کنید و برای هر مورد مشخص کنید که آیا پرسنل آن را در صفحهٔ «پروندهٔ من» ببیند یا نه.
+                </p>
+              </div>
+              {canCreate ? (
+                <button type="button" className="ghost-button" onClick={openCreateKpiDefinition}>
+                  افزودن مورد جدید
+                </button>
+              ) : null}
+            </div>
+
+            {kpiDefinitions.length === 0 ? (
+              <p className="table-subtext">هنوز موردی تعریف نشده است.</p>
+            ) : (
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>عنوان</th>
+                    <th>نوع</th>
+                    <th>واحد</th>
+                    <th>هدف</th>
+                    <th>ترتیب</th>
+                    <th>نمایش به پرسنل</th>
+                    <th>وضعیت</th>
+                    <th>عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kpiDefinitions.map((definition) => (
+                    <tr key={definition.id}>
+                      <td>
+                        <strong>{definition.title}</strong>
+                        {definition.description ? (
+                          <span className="table-subtext hr-kpi-desc">{definition.description}</span>
+                        ) : null}
+                      </td>
+                      <td>
+                        <span className={`hr-kind-badge hr-kind-${String(definition.kind).toLowerCase()}`}>
+                          {KPI_KIND_LABELS[definition.kind] || definition.kind}
+                        </span>
+                      </td>
+                      <td>{definition.unit || '—'}</td>
+                      <td>{definition.targetValue != null ? toPersianNumber(definition.targetValue) : '—'}</td>
+                      <td>{toPersianNumber(definition.sortOrder)}</td>
+                      <td>
+                        <span className={`hr-visibility-badge${definition.isVisibleToEmployee ? ' is-on' : ''}`}>
+                          {definition.isVisibleToEmployee ? 'نمایش داده می‌شود' : 'مخفی'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`hr-visibility-badge${definition.isActive ? ' is-on' : ''}`}>
+                          {definition.isActive ? 'فعال' : 'غیرفعال'}
+                        </span>
+                      </td>
+                      <td className="table-actions">
+                        {canUpdate ? (
+                          <button type="button" className="ghost-button" onClick={() => openEditKpiDefinition(definition)}>
+                            ویرایش
+                          </button>
+                        ) : null}
+                        {canDelete ? (
+                          <button type="button" className="ghost-button link-danger" onClick={() => deleteKpiDefinition(definition)}>
+                            حذف
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h3>ثبت مقادیر برای پرسنل</h3>
+                <p>مقدار هر شاخص، جریمه یا پاداش را برای پرسنل و ماه شمسی ثبت کنید.</p>
+              </div>
+              {canCreate ? (
+                <button
+                  type="button"
+                  className="ghost-button"
+                  disabled={kpiDefinitions.length === 0 || employees.length === 0}
+                  onClick={openCreateKpiEntry}
+                >
+                  ثبت مورد جدید
+                </button>
+              ) : null}
+            </div>
+
+            {kpiEntries.length === 0 ? (
+              <p className="table-subtext">هنوز موردی برای پرسنل ثبت نشده است.</p>
+            ) : (
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>پرسنل</th>
+                    <th>مورد</th>
+                    <th>نوع</th>
+                    <th>دوره</th>
+                    <th>مقدار</th>
+                    <th>یادداشت</th>
+                    <th>عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kpiEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.employeeName}</td>
+                      <td>{entry.definitionTitle}</td>
+                      <td>
+                        <span className={`hr-kind-badge hr-kind-${String(entry.definitionKind).toLowerCase()}`}>
+                          {KPI_KIND_LABELS[entry.definitionKind] || entry.definitionKind}
+                        </span>
+                      </td>
+                      <td>{toPersianNumber(entry.periodMonth)}/{toPersianNumber(entry.periodYear)}</td>
+                      <td>{toPersianNumber(entry.amount)}{entry.definitionUnit ? ` ${entry.definitionUnit}` : ''}</td>
+                      <td>{entry.note || '—'}</td>
+                      <td className="table-actions">
+                        {canUpdate ? (
+                          <button type="button" className="ghost-button" onClick={() => openEditKpiEntry(entry)}>
+                            ویرایش
+                          </button>
+                        ) : null}
+                        {canDelete ? (
+                          <button type="button" className="ghost-button link-danger" onClick={() => deleteKpiEntry(entry)}>
+                            حذف
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      {/* ─────────── Self-service visibility tab ─────────── */}
+      {tab === 'self-service' ? (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h3>نمایش پرونده به پرسنل</h3>
+              <p>
+                هر نوع اطلاعاتی که در صفحهٔ «پروندهٔ من» برای باریستا/پرسنل نمایش داده می‌شود را از اینجا کنترل کنید.
+                بخش‌های خاموش روی سرور حذف می‌شوند و برای پرسنل ارسال نمی‌شوند.
+              </p>
+            </div>
+            {canUpdate && selfSettings ? (
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={savingSelfSettings}
+                onClick={saveSelfSettings}
+              >
+                {savingSelfSettings ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
+              </button>
+            ) : null}
+          </div>
+
+          {!selfSettings ? (
+            <p className="table-subtext">در حال بارگذاری تنظیمات...</p>
+          ) : (
+            <div className="hr-visibility-grid">
+              {SELF_SERVICE_TOGGLES.map((toggle) => (
+                <label key={toggle.key} className="hr-visibility-row">
+                  <span>
+                    <strong>{toggle.label}</strong>
+                    <small>{toggle.hint}</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(selfSettings[toggle.key])}
+                    disabled={!canUpdate}
+                    onChange={() => toggleSelfSetting(toggle.key)}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {/* ─────────── Glossary tab ─────────── */}
       {tab === 'glossary' ? (
         <section className="panel">
@@ -2072,6 +2541,198 @@ export function HrPage() {
                 ذخیره تعدیل
               </button>
               <button type="button" className="ghost-button" onClick={() => setEntryForm(null)}>
+                انصراف
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ─────────── KPI definition editor modal ─────────── */}
+      {kpiDefinitionForm ? (
+        <div className="modal-backdrop" onClick={() => setKpiDefinitionForm(null)}>
+          <div
+            className="modal-card hr-editor-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hr-kpi-definition-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="hr-kpi-definition-title">
+              {kpiDefinitionForm.id ? 'ویرایش مورد KPI' : 'مورد KPI جدید'}
+            </h3>
+            <div className="field-grid">
+              <label>
+                <span>عنوان *</span>
+                <input
+                  type="text"
+                  value={kpiDefinitionForm.title}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, title: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>نوع *</span>
+                <select
+                  value={kpiDefinitionForm.kind}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, kind: event.target.value }))}
+                >
+                  {KPI_KIND_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>واحد</span>
+                <input
+                  type="text"
+                  placeholder="امتیاز / تومان / تعداد"
+                  value={kpiDefinitionForm.unit}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, unit: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>مقدار هدف</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={kpiDefinitionForm.targetValue}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, targetValue: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>ترتیب نمایش</span>
+                <input
+                  type="number"
+                  value={kpiDefinitionForm.sortOrder}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, sortOrder: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>توضیح</span>
+                <input
+                  type="text"
+                  value={kpiDefinitionForm.description}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, description: event.target.value }))}
+                />
+              </label>
+              <label className="hr-checkbox hr-full-width">
+                <input
+                  type="checkbox"
+                  checked={Boolean(kpiDefinitionForm.isVisibleToEmployee)}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, isVisibleToEmployee: event.target.checked }))}
+                />
+                <span>نمایش این مورد به پرسنل در صفحهٔ «پروندهٔ من»</span>
+              </label>
+              <label className="hr-checkbox hr-full-width">
+                <input
+                  type="checkbox"
+                  checked={Boolean(kpiDefinitionForm.isActive)}
+                  onChange={(event) => setKpiDefinitionForm((form) => ({ ...form, isActive: event.target.checked }))}
+                />
+                <span>مورد فعال است</span>
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="ghost-button" disabled={savingKpi} onClick={saveKpiDefinition}>
+                {savingKpi ? 'در حال ذخیره...' : 'ذخیره مورد'}
+              </button>
+              <button type="button" className="ghost-button" onClick={() => setKpiDefinitionForm(null)}>
+                انصراف
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ─────────── KPI entry editor modal ─────────── */}
+      {kpiEntryForm ? (
+        <div className="modal-backdrop" onClick={() => setKpiEntryForm(null)}>
+          <div
+            className="modal-card hr-editor-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hr-kpi-entry-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="hr-kpi-entry-title">
+              {kpiEntryForm.id ? 'ویرایش ثبت مورد KPI' : 'ثبت مورد KPI برای پرسنل'}
+            </h3>
+            <div className="field-grid">
+              <label>
+                <span>مورد KPI *</span>
+                <select
+                  value={kpiEntryForm.definitionId}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, definitionId: event.target.value }))}
+                >
+                  <option value="">انتخاب کنید</option>
+                  {kpiDefinitions.map((definition) => (
+                    <option key={definition.id} value={definition.id}>
+                      {definition.title} ({KPI_KIND_LABELS[definition.kind] || definition.kind})
+                      {definition.isActive ? '' : ' — غیرفعال'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>پرسنل *</span>
+                <select
+                  value={kpiEntryForm.employeeId}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, employeeId: event.target.value }))}
+                >
+                  <option value="">انتخاب کنید</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.persianName}{employee.position ? ` — ${employee.position}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>سال شمسی *</span>
+                <input
+                  type="number"
+                  min="1300"
+                  max="1500"
+                  value={kpiEntryForm.periodYear}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, periodYear: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>ماه شمسی *</span>
+                <select
+                  value={kpiEntryForm.periodMonth}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, periodMonth: event.target.value }))}
+                >
+                  {MONTH_NAMES.map((name, index) => (
+                    <option key={name} value={String(index + 1)}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>مقدار *</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={kpiEntryForm.amount}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, amount: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>یادداشت</span>
+                <input
+                  type="text"
+                  value={kpiEntryForm.note}
+                  onChange={(event) => setKpiEntryForm((form) => ({ ...form, note: event.target.value }))}
+                />
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="ghost-button" disabled={savingKpi} onClick={saveKpiEntry}>
+                {savingKpi ? 'در حال ذخیره...' : 'ذخیره ثبت'}
+              </button>
+              <button type="button" className="ghost-button" onClick={() => setKpiEntryForm(null)}>
                 انصراف
               </button>
             </div>

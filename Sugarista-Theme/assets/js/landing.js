@@ -5,18 +5,23 @@
    replaces each hook with the saved content.
    ───────────────────────────────────────────────────────────── */
 import {
-  etymologyAriaLabel,
   isVisible,
   landingMeta,
   normalizeLandingPayload,
   paletteVariables,
+  parseRichText,
   resolveUrl,
+  selectArticleSections,
+  selectFormulaTerms,
   selectMenuItems,
   selectNavLinks,
+  selectReferenceItems,
   shouldRedirectToMenu,
+  splitParagraphs,
 } from "./landingCore.js"
 
 const API_BASE_URL = window.SUGARISTA_API_BASE_URL || "/api"
+const EXTERNAL_URL = /^https?:\/\//i
 
 function byId(id) {
   return document.getElementById(id)
@@ -59,6 +64,75 @@ function setHidden(id, hidden) {
   const element = byId(id)
   if (element) element.classList.toggle("lp-hidden", hidden)
 }
+
+/* ── Safe rich-text renderer (DOM nodes only, never raw markup) ───── */
+
+function appendRichNodes(parent, nodes) {
+  for (const node of nodes) {
+    if (!node) continue
+
+    if (node.type === "text") {
+      parent.append(document.createTextNode(node.text || ""))
+      continue
+    }
+
+    if (node.type === "strong" || node.type === "em") {
+      const element = document.createElement(node.type)
+      appendRichNodes(element, node.children || [])
+      parent.append(element)
+      continue
+    }
+
+    if (node.type === "latin") {
+      const element = document.createElement("span")
+      element.className = "en-term"
+      element.setAttribute("lang", "en")
+      element.textContent = node.text || ""
+      parent.append(element)
+      continue
+    }
+
+    if (node.type === "link") {
+      const safeUrl = resolveUrl(node.url)
+      if (!safeUrl) {
+        appendRichNodes(parent, node.children || [])
+        continue
+      }
+      const anchor = document.createElement("a")
+      anchor.setAttribute("href", safeUrl)
+      if (EXTERNAL_URL.test(safeUrl)) {
+        anchor.setAttribute("target", "_blank")
+        anchor.setAttribute("rel", "noopener noreferrer")
+      }
+      appendRichNodes(anchor, node.children || [])
+      parent.append(anchor)
+    }
+  }
+}
+
+function renderRichInline(element, value) {
+  if (!element) return
+  const fragment = document.createDocumentFragment()
+  const lines = splitParagraphs(value)
+  lines.forEach((line, index) => {
+    if (index > 0) fragment.append(document.createElement("br"))
+    appendRichNodes(fragment, parseRichText(line))
+  })
+  element.replaceChildren(fragment)
+}
+
+function renderRichParagraphs(container, value) {
+  if (!container) return
+  const fragment = document.createDocumentFragment()
+  for (const line of splitParagraphs(value)) {
+    const paragraph = document.createElement("p")
+    appendRichNodes(paragraph, parseRichText(line))
+    fragment.append(paragraph)
+  }
+  container.replaceChildren(fragment)
+}
+
+/* ── Admin-driven article blocks ───────────────────────────────────── */
 
 function renderNavLinks(settings) {
   const nav = byId("lp-nav")
@@ -134,6 +208,91 @@ function renderMenuCards(settings) {
   grid.replaceChildren(fragment)
 }
 
+function renderArticleSections(settings) {
+  const container = byId("lp-article-sections")
+  if (!container) return
+
+  const fragment = document.createDocumentFragment()
+  for (const section of selectArticleSections(settings)) {
+    const wrap = document.createElement("section")
+    wrap.className = "article-section"
+
+    if (section.heading) {
+      const heading = document.createElement("h2")
+      heading.textContent = section.heading
+      wrap.append(heading)
+    }
+
+    if (section.body) {
+      const body = document.createElement("div")
+      body.className = "article-rich"
+      renderRichParagraphs(body, section.body)
+      wrap.append(body)
+    }
+
+    if (wrap.childNodes.length > 0) fragment.append(wrap)
+  }
+  container.replaceChildren(fragment)
+}
+
+function renderFormula(settings) {
+  const main = byId("lp-formula-main")
+  if (!main) return
+
+  const fragment = document.createDocumentFragment()
+  const terms = selectFormulaTerms(settings)
+  terms.forEach((term, index) => {
+    if (index > 0) fragment.append(document.createTextNode(" + "))
+    const word = document.createElement("span")
+    word.className = "formula-word"
+    word.textContent = term.word
+    fragment.append(word)
+    if (term.gloss) fragment.append(document.createTextNode(` (${term.gloss})`))
+  })
+
+  const result = typeof settings.articleFormulaResult === "string"
+    ? settings.articleFormulaResult.trim()
+    : ""
+  if (result) {
+    if (terms.length > 0) fragment.append(document.createTextNode(" = "))
+    const resultSpan = document.createElement("span")
+    resultSpan.className = "formula-result"
+    resultSpan.textContent = result
+    fragment.append(resultSpan)
+  }
+  main.replaceChildren(fragment)
+  setText("lp-formula-sub", settings.articleFormulaSub)
+}
+
+function renderReferences(settings) {
+  const list = byId("lp-references-list")
+  if (!list) return
+
+  const fragment = document.createDocumentFragment()
+  for (const item of selectReferenceItems(settings)) {
+    const row = document.createElement("li")
+    if (item.label) {
+      const label = document.createElement("strong")
+      label.textContent = item.label
+      row.append(label)
+      if (item.links.length > 0) row.append(document.createTextNode(" "))
+    }
+    item.links.forEach((link, index) => {
+      if (index > 0) row.append(document.createTextNode(" | "))
+      const anchor = document.createElement("a")
+      anchor.setAttribute("href", link.url)
+      if (EXTERNAL_URL.test(link.url)) {
+        anchor.setAttribute("target", "_blank")
+        anchor.setAttribute("rel", "noopener noreferrer")
+      }
+      anchor.textContent = link.label
+      row.append(anchor)
+    })
+    fragment.append(row)
+  }
+  list.replaceChildren(fragment)
+}
+
 function applyMeta(settings) {
   const meta = landingMeta(settings)
   if (meta.title) document.title = meta.title
@@ -171,42 +330,42 @@ export function applyLandingSettings(settings = {}) {
   renderNavLinks(settings)
   setLink("lp-header-cta", settings.headerCtaUrl, settings.headerCtaLabel)
 
-  // Hero
-  setOptionalText("lp-eyebrow-text", settings.eyebrowText)
-  setText("lp-wordmark", settings.wordmark)
-  setOptionalText("lp-subtitle", settings.subtitleEn)
-  setText("lp-title-fa", settings.titleFa)
-  setHidden("lp-ribbon", !isVisible(settings, "showRibbon"))
-  setText("lp-ribbon-text", settings.ribbonText)
+  // Hero etymology article
+  setHidden("lp-article", !isVisible(settings, "showArticle"))
+  setText("lp-article-badge", settings.articleBadge)
+  setText("lp-article-title-prefix", settings.articleTitlePrefix)
+  setText("lp-article-title-latin", settings.articleTitleLatin)
+  setText("lp-article-title-suffix", settings.articleTitleSuffix)
+  renderRichInline(byId("lp-article-lead"), settings.articleLead)
+  renderRichParagraphs(byId("lp-article-intro"), settings.articleIntro)
+  renderArticleSections(settings)
 
-  // Etymology
-  const etymologyVisible = isVisible(settings, "showEtymology")
-  setHidden("lp-etymology", !etymologyVisible)
-  setOptionalText("lp-etymology-kicker", settings.etymologyKicker)
-  setText("lp-etymology-title", settings.etymologyTitle)
-  setOptionalText("lp-word-one", settings.etymologyWordOne)
-  setOptionalText("lp-word-two", settings.etymologyWordTwo)
-  setOptionalText("lp-word-three", settings.etymologyWordThree)
-  setOptionalText("lp-etymology-meaning", settings.etymologyMeaning)
-  setOptionalText("lp-etymology-desc", settings.etymologyDescription)
-  const formula = byId("lp-etymology-formula")
-  if (formula) {
-    const label = etymologyAriaLabel(settings)
-    if (label) formula.setAttribute("aria-label", label)
-  }
+  setHidden("lp-article-formula", !isVisible(settings, "showArticleFormula"))
+  renderFormula(settings)
 
-  // Breakfast menu
+  setHidden("lp-article-closing", !isVisible(settings, "showArticleClosing"))
+  setText("lp-closing-heading", settings.articleClosingHeading)
+  renderRichParagraphs(byId("lp-closing-body"), settings.articleClosingBody)
+
+  setHidden("lp-article-references", !isVisible(settings, "showArticleReferences"))
+  setText("lp-references-title", settings.articleReferencesTitle)
+  renderReferences(settings)
+  setHidden("lp-editorial-note", !isVisible(settings, "showArticleEditorialNote"))
+  setText("lp-editorial-note-title", settings.articleEditorialNoteTitle)
+  renderRichInline(byId("lp-editorial-note-text"), settings.articleEditorialNoteText)
+
+  // Breakfast menu highlight
   setHidden("lp-menu-section", !isVisible(settings, "showMenuSection"))
   setOptionalText("lp-menu-kicker", settings.menuKicker)
   setText("lp-menu-title", settings.menuTitle)
   setOptionalText("lp-menu-desc", settings.menuDescription)
   renderMenuCards(settings)
 
-  // Closing CTA
+  // Closing CTA strip
   setHidden("lp-cta", !isVisible(settings, "showCta"))
+  renderRichInline(byId("lp-cta-note"), settings.ctaNote)
   setHref("lp-cta-link", settings.ctaUrl)
   setText("lp-cta-label", settings.ctaLabel)
-  setOptionalText("lp-cta-note-text", settings.ctaNote)
 
   // Footer
   setHidden("lp-footer", !isVisible(settings, "showFooter"))

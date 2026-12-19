@@ -44,6 +44,7 @@ import { BadgesPage } from './pages/BadgesPage'
 import { ExportsPage } from './pages/ExportsPage'
 import { AffiliatesPage } from './pages/AffiliatesPage.jsx'
 import { HrPage } from './pages/HrPage'
+import { MyHrPage } from './pages/MyHrPage'
 import { StaffTasksPage } from './pages/StaffTasksPage.jsx'
 import { AssetsPage } from './pages/AssetsPage'
 import { EquipmentMaintenancePage } from './pages/EquipmentMaintenancePage'
@@ -120,6 +121,7 @@ const pageComponents = {
   assets: AssetsPage,
   maintenance: EquipmentMaintenancePage,
   hr: HrPage,
+  'my-hr': MyHrPage,
   'staff-tasks': StaffTasksPage,
   'site-settings': SiteSettingsPage,
   landing: LandingPage,

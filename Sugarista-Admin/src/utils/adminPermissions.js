@@ -63,6 +63,10 @@ export const PERMISSIONS = {
     update: 'admin.hr.update',
     delete: 'admin.hr.delete',
     selfAttendance: 'admin.hr.self-attendance',
+    selfView: 'admin.hr.self-view',
+  },
+  'my-hr': {
+    view: 'admin.hr.self-view',
   },
   'staff-tasks': {
     view: 'admin.staff-tasks.view',

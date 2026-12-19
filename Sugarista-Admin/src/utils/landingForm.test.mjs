@@ -2,8 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   EMPTY_LANDING_FORM,
+  MAX_LANDING_ARTICLE_SECTIONS,
+  MAX_LANDING_FORMULA_TERMS,
   MAX_LANDING_MENU_ITEMS,
   MAX_LANDING_NAV_LINKS,
+  MAX_LANDING_REFERENCE_ITEMS,
+  MAX_LANDING_REFERENCE_LINKS,
   buildLandingPayload,
   normalizeLandingForm,
   toPreviewImageUrl,
@@ -15,21 +19,30 @@ test('EMPTY_LANDING_FORM carries the Sugarista defaults and safe fallbacks', () 
   assert.equal(EMPTY_LANDING_FORM.headerCtaUrl, '/menu')
   assert.equal(EMPTY_LANDING_FORM.primaryColor, '#0C344F')
   assert.equal(EMPTY_LANDING_FORM.showHeaderNav, true)
+  assert.equal(EMPTY_LANDING_FORM.showArticle, true)
   assert.deepEqual(EMPTY_LANDING_FORM.navLinks, [])
+  assert.deepEqual(EMPTY_LANDING_FORM.articleSections, [])
+  assert.deepEqual(EMPTY_LANDING_FORM.articleFormulaTerms, [])
+  assert.deepEqual(EMPTY_LANDING_FORM.articleReferences, [])
   assert.deepEqual(EMPTY_LANDING_FORM.menuItems, [])
 })
 
 test('normalizeLandingForm merges saved settings and guarantees arrays', () => {
   const form = normalizeLandingForm({
-    wordmark: 'SUGARISTA',
-    showRibbon: false,
+    articleTitleLatin: 'Sugarista',
+    showArticleFormula: false,
     navLinks: [{ label: 'منو', url: '/menu' }],
+    articleSections: [{ heading: 'عنوان', body: 'متن' }],
+    articleReferences: [{ label: 'منبع', links: [{ label: 'لینک', url: 'https://example.com' }] }],
   })
 
-  assert.equal(form.wordmark, 'SUGARISTA')
-  assert.equal(form.showRibbon, false)
-  assert.equal(form.titleFa, EMPTY_LANDING_FORM.titleFa)
+  assert.equal(form.articleTitleLatin, 'Sugarista')
+  assert.equal(form.showArticleFormula, false)
+  assert.equal(form.articleBadge, EMPTY_LANDING_FORM.articleBadge)
   assert.equal(form.navLinks.length, 1)
+  assert.equal(form.articleSections.length, 1)
+  assert.equal(form.articleReferences[0].links.length, 1)
+  assert.deepEqual(form.articleFormulaTerms, [])
   assert.deepEqual(form.menuItems, [])
 })
 
@@ -37,12 +50,30 @@ test('normalizeLandingForm never throws on broken payloads', () => {
   assert.deepEqual(normalizeLandingForm(null).navLinks, [])
   assert.deepEqual(normalizeLandingForm('nope').menuItems, [])
   assert.deepEqual(normalizeLandingForm({ navLinks: {}, menuItems: 'x' }).navLinks, [])
+  assert.deepEqual(normalizeLandingForm({ articleSections: 'x' }).articleSections, [])
+  assert.deepEqual(normalizeLandingForm({ articleFormulaTerms: {} }).articleFormulaTerms, [])
+  assert.deepEqual(normalizeLandingForm({ articleReferences: [{ label: 'x', links: 'bad' }] }).articleReferences[0].links, [])
 })
 
-test('buildLandingPayload rewrites order, visibility and caps the lists', () => {
+test('buildLandingPayload rewrites order, visibility and caps every list', () => {
   const form = {
     ...EMPTY_LANDING_FORM,
-    eyebrowText: 'از ساعت ۸ صبح',
+    articleLead: 'لید **مهم**',
+    articleSections: Array.from({ length: MAX_LANDING_ARTICLE_SECTIONS + 3 }, (_, index) => ({
+      heading: `بخش ${index}`,
+      body: `متن ${index}`,
+    })),
+    articleFormulaTerms: Array.from({ length: MAX_LANDING_FORMULA_TERMS + 2 }, (_, index) => ({
+      word: `واژه ${index}`,
+      gloss: `معنی ${index}`,
+    })),
+    articleReferences: Array.from({ length: MAX_LANDING_REFERENCE_ITEMS + 2 }, (_, index) => ({
+      label: `منبع ${index}`,
+      links: Array.from({ length: MAX_LANDING_REFERENCE_LINKS + 2 }, (_, link) => ({
+        label: `پیوند ${index}-${link}`,
+        url: `https://example.com/${index}/${link}`,
+      })),
+    })),
     navLinks: Array.from({ length: MAX_LANDING_NAV_LINKS + 3 }, (_, index) => ({
       label: `لینک ${index}`,
       url: `/page-${index}`,
@@ -55,13 +86,31 @@ test('buildLandingPayload rewrites order, visibility and caps the lists', () => 
 
   const payload = buildLandingPayload(form)
 
-  assert.equal(payload.eyebrowText, 'از ساعت ۸ صبح')
+  assert.equal(payload.articleLead, 'لید **مهم**')
+  assert.equal(payload.articleSections.length, MAX_LANDING_ARTICLE_SECTIONS)
+  assert.deepEqual(payload.articleSections[0], { heading: 'بخش 0', body: 'متن 0' })
+  assert.equal(payload.articleFormulaTerms.length, MAX_LANDING_FORMULA_TERMS)
+  assert.equal(payload.articleReferences.length, MAX_LANDING_REFERENCE_ITEMS)
+  assert.equal(payload.articleReferences[0].links.length, MAX_LANDING_REFERENCE_LINKS)
   assert.equal(payload.navLinks.length, MAX_LANDING_NAV_LINKS)
   assert.deepEqual(payload.navLinks[0], { label: 'لینک 0', url: '/page-0', visible: true, displayOrder: 1 })
   assert.equal(payload.menuItems.length, MAX_LANDING_MENU_ITEMS)
   assert.equal(payload.menuItems[0].visible, true)
   assert.equal(payload.menuItems[1].visible, false)
   assert.equal(payload.menuItems[2].displayOrder, 3)
+})
+
+test('buildLandingPayload coerces missing nested strings to empty values', () => {
+  const payload = buildLandingPayload({
+    ...EMPTY_LANDING_FORM,
+    articleSections: [{ heading: undefined, body: null }],
+    articleFormulaTerms: [{}],
+    articleReferences: [{ label: undefined, links: [{ label: 'لینک', url: undefined }] }],
+  })
+
+  assert.deepEqual(payload.articleSections, [{ heading: '', body: '' }])
+  assert.deepEqual(payload.articleFormulaTerms, [{ word: '', gloss: '' }])
+  assert.deepEqual(payload.articleReferences, [{ label: '', links: [{ label: 'لینک', url: '' }] }])
 })
 
 test('toStoredImageUrl keeps uploads portable and leaves third-party URLs alone', () => {

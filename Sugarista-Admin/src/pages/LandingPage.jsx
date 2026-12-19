@@ -5,8 +5,12 @@ import { apiRequest, getReadableError } from '../utils/adminApi.js'
 import { PERMISSIONS, hasPermission } from '../utils/adminPermissions'
 import {
   EMPTY_LANDING_FORM as EMPTY_FORM,
+  MAX_LANDING_ARTICLE_SECTIONS as MAX_ARTICLE_SECTIONS,
+  MAX_LANDING_FORMULA_TERMS as MAX_FORMULA_TERMS,
   MAX_LANDING_MENU_ITEMS as MAX_MENU_ITEMS,
   MAX_LANDING_NAV_LINKS as MAX_NAV_LINKS,
+  MAX_LANDING_REFERENCE_ITEMS as MAX_REFERENCE_ITEMS,
+  MAX_LANDING_REFERENCE_LINKS as MAX_REFERENCE_LINKS,
   buildLandingPayload,
   normalizeLandingForm as normalizeForm,
   toPreviewImageUrl as toPreviewUrl,
@@ -35,6 +39,22 @@ function Toggle({ label, hint, checked, onChange, disabled }) {
         {hint ? <span className="landing-toggle-hint">{hint}</span> : null}
       </span>
     </label>
+  )
+}
+
+function RowActions({ disabled, index, length, onMove, onRemove, removeLabel = 'حذف' }) {
+  return (
+    <div className="landing-row-actions">
+      <button type="button" onClick={() => onMove(index, -1)} disabled={disabled || index === 0} aria-label="بالا">
+        ↑
+      </button>
+      <button type="button" onClick={() => onMove(index, 1)} disabled={disabled || index === length - 1} aria-label="پایین">
+        ↓
+      </button>
+      <button type="button" className="danger" onClick={() => onRemove(index)} disabled={disabled} aria-label={removeLabel}>
+        ×
+      </button>
+    </div>
   )
 }
 
@@ -101,6 +121,42 @@ export function LandingPage() {
       if (target < 0 || target >= next.length) return current
       ;[next[index], next[target]] = [next[target], next[index]]
       return { ...current, [listKey]: next }
+    })
+  }
+
+  /* Reference rows carry a nested list of links. */
+  const updateReferenceLink = (itemIndex, linkIndex, key, value) => {
+    setForm((current) => {
+      const references = [...current.articleReferences]
+      const item = { ...references[itemIndex] }
+      const links = [...(item.links || [])]
+      links[linkIndex] = { ...links[linkIndex], [key]: value }
+      item.links = links
+      references[itemIndex] = item
+      return { ...current, articleReferences: references }
+    })
+  }
+
+  const addReferenceLink = (itemIndex) => {
+    setForm((current) => {
+      const references = [...current.articleReferences]
+      const item = { ...references[itemIndex] }
+      const links = [...(item.links || [])]
+      if (links.length >= MAX_REFERENCE_LINKS) return current
+      links.push({ label: '', url: 'https://' })
+      item.links = links
+      references[itemIndex] = item
+      return { ...current, articleReferences: references }
+    })
+  }
+
+  const removeReferenceLink = (itemIndex, linkIndex) => {
+    setForm((current) => {
+      const references = [...current.articleReferences]
+      const item = { ...references[itemIndex] }
+      item.links = (item.links || []).filter((_, position) => position !== linkIndex)
+      references[itemIndex] = item
+      return { ...current, articleReferences: references }
     })
   }
 
@@ -368,145 +424,360 @@ export function LandingPage() {
                   onChange={(event) => updateListItem('navLinks', index, 'visible', event.target.checked)}
                   disabled={!canEdit}
                 />
-                <div className="landing-row-actions">
-                  <button type="button" onClick={() => moveListItem('navLinks', index, -1)} disabled={!canEdit || index === 0} aria-label="بالا">
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveListItem('navLinks', index, 1)}
-                    disabled={!canEdit || index === form.navLinks.length - 1}
-                    aria-label="پایین"
-                  >
-                    ↓
-                  </button>
-                  <button type="button" className="danger" onClick={() => removeListItem('navLinks', index)} disabled={!canEdit} aria-label="حذف">
-                    ×
-                  </button>
-                </div>
+                <RowActions
+                  disabled={!canEdit}
+                  index={index}
+                  length={form.navLinks.length}
+                  onMove={(position, direction) => moveListItem('navLinks', position, direction)}
+                  onRemove={(position) => removeListItem('navLinks', position)}
+                />
               </div>
             ))
           )}
         </div>
       </Section>
 
-      <Section title="بخش هیرو (بالای صفحه)" hint="ایبرو، وردمارک لاتین، زیرعنوان و عنوان فارسی.">
-        <Field label="متن بالای عنوان (ایبرو)">
+      <Section
+        title="مقالهٔ هیرو (ریشهٔ نام)"
+        hint="نشان، عنوان سه‌بخشی (پیشوند، واژهٔ لاتین و پسوند)، لید، مقدمه و بخش‌های مقاله."
+      >
+        <Toggle
+          label="نمایش مقالهٔ هیرو"
+          hint="کل مقاله (نشان، عنوان، لید، بخش‌ها، فرمول، جمع‌بندی و منابع) را نمایش می‌دهد."
+          checked={form.showArticle}
+          onChange={(event) => updateField('showArticle', event.target.checked)}
+          disabled={!canEdit}
+        />
+
+        <Field label="نشان بالای مقاله (Badge)">
           <input
             type="text"
-            value={form.eyebrowText}
-            onChange={(event) => updateField('eyebrowText', event.target.value)}
+            value={form.articleBadge}
+            onChange={(event) => updateField('articleBadge', event.target.value)}
             disabled={!canEdit}
           />
         </Field>
+
         <div className="landing-grid three">
-          <Field label="وردمارک لاتین">
+          <Field label="بخش اول عنوان (پیشوند)">
             <input
               type="text"
-              dir="ltr"
-              value={form.wordmark}
-              onChange={(event) => updateField('wordmark', event.target.value)}
+              value={form.articleTitlePrefix}
+              onChange={(event) => updateField('articleTitlePrefix', event.target.value)}
               disabled={!canEdit}
             />
           </Field>
-          <Field label="زیرعنوان لاتین">
+          <Field label="واژهٔ لاتین در عنوان">
             <input
               type="text"
               dir="ltr"
-              value={form.subtitleEn}
-              onChange={(event) => updateField('subtitleEn', event.target.value)}
+              value={form.articleTitleLatin}
+              onChange={(event) => updateField('articleTitleLatin', event.target.value)}
               disabled={!canEdit}
             />
           </Field>
-          <Field label="عنوان فارسی">
+          <Field label="بخش آخر عنوان (پسوند)">
             <input
               type="text"
-              value={form.titleFa}
-              onChange={(event) => updateField('titleFa', event.target.value)}
+              value={form.articleTitleSuffix}
+              onChange={(event) => updateField('articleTitleSuffix', event.target.value)}
               disabled={!canEdit}
             />
           </Field>
         </div>
+
+        <Field
+          label="پاراگراف لید (زیر عنوان)"
+          hint="قواعد نگارشی: **پررنگ**، *مورب*، `واژهٔ لاتین` و [متن لینک](آدرس). برای پاراگراف جدید خط تازه بدهید."
+        >
+          <textarea
+            rows={5}
+            value={form.articleLead}
+            onChange={(event) => updateField('articleLead', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+
+        <Field
+          label="مقدمهٔ مقاله (پاراگراف اول بدنه)"
+          hint="همان قواعد نگارشی؛ هر خط یک پاراگراف است."
+        >
+          <textarea
+            rows={5}
+            value={form.articleIntro}
+            onChange={(event) => updateField('articleIntro', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+
+        <div className="landing-list">
+          <div className="landing-list-head">
+            <h3>بخش‌های مقاله (عنوان و متن)</h3>
+            <button
+              type="button"
+              className="landing-btn small"
+              onClick={() => addListItem('articleSections', { heading: '', body: '' })}
+              disabled={!canEdit || form.articleSections.length >= MAX_ARTICLE_SECTIONS}
+            >
+              + افزودن بخش
+            </button>
+          </div>
+          {form.articleSections.length === 0 ? (
+            <p className="landing-empty">هنوز بخشی ثبت نشده است.</p>
+          ) : (
+            form.articleSections.map((section, index) => (
+              <article className="landing-card-editor" key={`section-${index}`}>
+                <header>
+                  <h4>بخش {index + 1}</h4>
+                  <RowActions
+                    disabled={!canEdit}
+                    index={index}
+                    length={form.articleSections.length}
+                    onMove={(position, direction) => moveListItem('articleSections', position, direction)}
+                    onRemove={(position) => removeListItem('articleSections', position)}
+                  />
+                </header>
+                <Field label="عنوان بخش (H2)">
+                  <input
+                    type="text"
+                    value={section.heading}
+                    onChange={(event) => updateListItem('articleSections', index, 'heading', event.target.value)}
+                    disabled={!canEdit}
+                  />
+                </Field>
+                <Field label="متن بخش" hint="هر خط یک پاراگراف؛ **پررنگ**، *مورب*، `لاتین` و [لینک](آدرس) پشتیبانی می‌شود.">
+                  <textarea
+                    rows={6}
+                    value={section.body}
+                    onChange={(event) => updateListItem('articleSections', index, 'body', event.target.value)}
+                    disabled={!canEdit}
+                  />
+                </Field>
+              </article>
+            ))
+          )}
+        </div>
+      </Section>
+
+      <Section title="کارت فرمول ریشه‌شناسی" hint="ترکیب «واژه (معنی) + واژه (معنی) = نتیجه» و زیرنویس کارت.">
         <Toggle
-          label="نمایش ریبون"
-          checked={form.showRibbon}
-          onChange={(event) => updateField('showRibbon', event.target.checked)}
+          label="نمایش کارت فرمول"
+          checked={form.showArticleFormula}
+          onChange={(event) => updateField('showArticleFormula', event.target.checked)}
           disabled={!canEdit}
         />
-        <Field label="متن ریبون">
+
+        <div className="landing-list">
+          <div className="landing-list-head">
+            <h3>اجزای فرمول</h3>
+            <button
+              type="button"
+              className="landing-btn small"
+              onClick={() => addListItem('articleFormulaTerms', { word: '', gloss: '' })}
+              disabled={!canEdit || form.articleFormulaTerms.length >= MAX_FORMULA_TERMS}
+            >
+              + افزودن واژه
+            </button>
+          </div>
+          {form.articleFormulaTerms.length === 0 ? (
+            <p className="landing-empty">هنوز واژه‌ای ثبت نشده است.</p>
+          ) : (
+            form.articleFormulaTerms.map((term, index) => (
+              <div className="landing-row" key={`term-${index}`}>
+                <input
+                  type="text"
+                  aria-label="واژه"
+                  placeholder="واژه"
+                  value={term.word}
+                  onChange={(event) => updateListItem('articleFormulaTerms', index, 'word', event.target.value)}
+                  disabled={!canEdit}
+                />
+                <input
+                  type="text"
+                  aria-label="معنی واژه"
+                  placeholder="معنی"
+                  value={term.gloss}
+                  onChange={(event) => updateListItem('articleFormulaTerms', index, 'gloss', event.target.value)}
+                  disabled={!canEdit}
+                />
+                <RowActions
+                  disabled={!canEdit}
+                  index={index}
+                  length={form.articleFormulaTerms.length}
+                  onMove={(position, direction) => moveListItem('articleFormulaTerms', position, direction)}
+                  onRemove={(position) => removeListItem('articleFormulaTerms', position)}
+                />
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="landing-grid two">
+          <Field label="نتیجهٔ فرمول (پس از =)">
+            <input
+              type="text"
+              value={form.articleFormulaResult}
+              onChange={(event) => updateField('articleFormulaResult', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="زیرنویس کارت فرمول">
+            <input
+              type="text"
+              value={form.articleFormulaSub}
+              onChange={(event) => updateField('articleFormulaSub', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="بخش جمع‌بندی مقاله" hint="تیتر بری‌رنگ و پاراگراف پایانی قبل از منابع.">
+        <Toggle
+          label="نمایش بخش جمع‌بندی"
+          checked={form.showArticleClosing}
+          onChange={(event) => updateField('showArticleClosing', event.target.checked)}
+          disabled={!canEdit}
+        />
+        <Field label="عنوان جمع‌بندی (H3)">
           <input
             type="text"
-            value={form.ribbonText}
-            onChange={(event) => updateField('ribbonText', event.target.value)}
+            value={form.articleClosingHeading}
+            onChange={(event) => updateField('articleClosingHeading', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field label="متن جمع‌بندی" hint="هر خط یک پاراگراف؛ قواعد نگارشی مثل بخش‌های مقاله.">
+          <textarea
+            rows={5}
+            value={form.articleClosingBody}
+            onChange={(event) => updateField('articleClosingBody', event.target.value)}
             disabled={!canEdit}
           />
         </Field>
       </Section>
 
-      <Section title="بخش ریشهٔ نام" hint="کیکر، عنوان، سه بخش واژه، معنی و توضیح.">
+      <Section title="منابع و یادداشت شفافیت" hint="کادر منابع، لینک‌های هر منبع و یادداشت ویرایشی.">
         <Toggle
-          label="نمایش بخش ریشهٔ نام"
-          checked={form.showEtymology}
-          onChange={(event) => updateField('showEtymology', event.target.checked)}
+          label="نمایش کادر منابع"
+          checked={form.showArticleReferences}
+          onChange={(event) => updateField('showArticleReferences', event.target.checked)}
           disabled={!canEdit}
         />
-        <div className="landing-grid two">
-          <Field label="کیکر بخش">
-            <input
-              type="text"
-              value={form.etymologyKicker}
-              onChange={(event) => updateField('etymologyKicker', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
-          <Field label="عنوان بخش">
-            <input
-              type="text"
-              value={form.etymologyTitle}
-              onChange={(event) => updateField('etymologyTitle', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
+        <Field label="عنوان کادر منابع">
+          <input
+            type="text"
+            value={form.articleReferencesTitle}
+            onChange={(event) => updateField('articleReferencesTitle', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+
+        <div className="landing-list">
+          <div className="landing-list-head">
+            <h3>ردیف‌های منابع</h3>
+            <button
+              type="button"
+              className="landing-btn small"
+              onClick={() => addListItem('articleReferences', { label: '', links: [{ label: '', url: 'https://' }] })}
+              disabled={!canEdit || form.articleReferences.length >= MAX_REFERENCE_ITEMS}
+            >
+              + افزودن منبع
+            </button>
+          </div>
+          {form.articleReferences.length === 0 ? (
+            <p className="landing-empty">هنوز منبعی ثبت نشده است.</p>
+          ) : (
+            form.articleReferences.map((item, index) => (
+              <article className="landing-card-editor" key={`reference-${index}`}>
+                <header>
+                  <h4>منبع {index + 1}</h4>
+                  <RowActions
+                    disabled={!canEdit}
+                    index={index}
+                    length={form.articleReferences.length}
+                    onMove={(position, direction) => moveListItem('articleReferences', position, direction)}
+                    onRemove={(position) => removeListItem('articleReferences', position)}
+                  />
+                </header>
+                <Field label="عنوان / نام منبع">
+                  <input
+                    type="text"
+                    value={item.label}
+                    onChange={(event) => updateListItem('articleReferences', index, 'label', event.target.value)}
+                    disabled={!canEdit}
+                  />
+                </Field>
+
+                <div className="landing-list nested">
+                  <div className="landing-list-head">
+                    <h4>لینک‌های این منبع</h4>
+                    <button
+                      type="button"
+                      className="landing-btn small"
+                      onClick={() => addReferenceLink(index)}
+                      disabled={!canEdit || (item.links || []).length >= MAX_REFERENCE_LINKS}
+                    >
+                      + افزودن لینک
+                    </button>
+                  </div>
+                  {(item.links || []).map((link, linkIndex) => (
+                    <div className="landing-row" key={`reference-${index}-link-${linkIndex}`}>
+                      <input
+                        type="text"
+                        aria-label="متن لینک"
+                        placeholder="متن لینک"
+                        value={link.label}
+                        onChange={(event) => updateReferenceLink(index, linkIndex, 'label', event.target.value)}
+                        disabled={!canEdit}
+                      />
+                      <input
+                        type="text"
+                        dir="ltr"
+                        aria-label="آدرس لینک"
+                        placeholder="https://example.com"
+                        value={link.url}
+                        onChange={(event) => updateReferenceLink(index, linkIndex, 'url', event.target.value)}
+                        disabled={!canEdit}
+                      />
+                      <div className="landing-row-actions">
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => removeReferenceLink(index, linkIndex)}
+                          disabled={!canEdit}
+                          aria-label="حذف لینک"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))
+          )}
         </div>
-        <div className="landing-grid four">
-          <Field label="واژهٔ اول">
-            <input
-              type="text"
-              value={form.etymologyWordOne}
-              onChange={(event) => updateField('etymologyWordOne', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
-          <Field label="واژهٔ دوم">
-            <input
-              type="text"
-              value={form.etymologyWordTwo}
-              onChange={(event) => updateField('etymologyWordTwo', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
-          <Field label="واژهٔ سوم">
-            <input
-              type="text"
-              value={form.etymologyWordThree}
-              onChange={(event) => updateField('etymologyWordThree', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
-          <Field label="معنی">
-            <input
-              type="text"
-              value={form.etymologyMeaning}
-              onChange={(event) => updateField('etymologyMeaning', event.target.value)}
-              disabled={!canEdit}
-            />
-          </Field>
-        </div>
-        <Field label="توضیح ریشهٔ نام">
+
+        <Toggle
+          label="نمایش یادداشت شفافیت"
+          checked={form.showArticleEditorialNote}
+          onChange={(event) => updateField('showArticleEditorialNote', event.target.checked)}
+          disabled={!canEdit}
+        />
+        <Field label="عنوان یادداشت">
+          <input
+            type="text"
+            value={form.articleEditorialNoteTitle}
+            onChange={(event) => updateField('articleEditorialNoteTitle', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+        <Field label="متن یادداشت" hint="**پررنگ**، *مورب* و `لاتین` پشتیبانی می‌شود.">
           <textarea
-            rows={3}
-            value={form.etymologyDescription}
-            onChange={(event) => updateField('etymologyDescription', event.target.value)}
+            rows={4}
+            value={form.articleEditorialNoteText}
+            onChange={(event) => updateField('articleEditorialNoteText', event.target.value)}
             disabled={!canEdit}
           />
         </Field>
@@ -574,22 +845,13 @@ export function LandingPage() {
               <article className="landing-card-editor" key={`item-${index}`}>
                 <header>
                   <h4>کارت {index + 1}</h4>
-                  <div className="landing-row-actions">
-                    <button type="button" onClick={() => moveListItem('menuItems', index, -1)} disabled={!canEdit || index === 0} aria-label="بالا">
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => moveListItem('menuItems', index, 1)}
-                      disabled={!canEdit || index === form.menuItems.length - 1}
-                      aria-label="پایین"
-                    >
-                      ↓
-                    </button>
-                    <button type="button" className="danger" onClick={() => removeListItem('menuItems', index)} disabled={!canEdit} aria-label="حذف">
-                      ×
-                    </button>
-                  </div>
+                  <RowActions
+                    disabled={!canEdit}
+                    index={index}
+                    length={form.menuItems.length}
+                    onMove={(position, direction) => moveListItem('menuItems', position, direction)}
+                    onRemove={(position) => removeListItem('menuItems', position)}
+                  />
                 </header>
                 <div className="landing-grid three">
                   <Field label="نام فارسی">
@@ -639,7 +901,7 @@ export function LandingPage() {
         </div>
       </Section>
 
-      <Section title="دعوت به اقدام (CTA)" hint="دکمهٔ پایانی و یادداشت زیر آن.">
+      <Section title="دعوت به اقدام (CTA)" hint="نوار تیرهٔ پایانی، متن آن و دکمهٔ بری‌رنگ.">
         <Toggle
           label="نمایش بخش دعوت به اقدام"
           checked={form.showCta}
@@ -665,9 +927,9 @@ export function LandingPage() {
             />
           </Field>
         </div>
-        <Field label="یادداشت زیر دکمه">
-          <input
-            type="text"
+        <Field label="متن نوار CTA" hint="**پررنگ**، *مورب* و `لاتین` پشتیبانی می‌شود.">
+          <textarea
+            rows={3}
             value={form.ctaNote}
             onChange={(event) => updateField('ctaNote', event.target.value)}
             disabled={!canEdit}

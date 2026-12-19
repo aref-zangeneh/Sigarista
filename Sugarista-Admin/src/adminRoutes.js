@@ -47,6 +47,7 @@ export const adminRoutes = [
   { id: 'assets', path: 'assets-registry', label: 'اموال و تجهیزات' },
   { id: 'maintenance', path: 'equipment-maintenance', label: 'سرویس دوره‌ای تجهیزات' },
   { id: 'hr', path: 'hr', label: 'منابع انسانی' },
+  { id: 'my-hr', path: 'my-hr', label: 'پرونده من (HR)' },
   { id: 'staff-tasks', path: 'staff-tasks', label: 'تسک‌های پرسنل' },
   { id: 'site-settings', path: 'site-settings', label: 'تنظیمات سایت' },
   { id: 'landing', path: 'landing', label: 'صفحهٔ فرود (لندینگ)' },

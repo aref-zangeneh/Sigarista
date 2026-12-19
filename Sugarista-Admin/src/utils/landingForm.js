@@ -5,6 +5,10 @@
 
 export const MAX_LANDING_NAV_LINKS = 8
 export const MAX_LANDING_MENU_ITEMS = 8
+export const MAX_LANDING_ARTICLE_SECTIONS = 16
+export const MAX_LANDING_FORMULA_TERMS = 6
+export const MAX_LANDING_REFERENCE_ITEMS = 12
+export const MAX_LANDING_REFERENCE_LINKS = 4
 
 export const EMPTY_LANDING_FORM = {
   metaTitle: '',
@@ -18,20 +22,27 @@ export const EMPTY_LANDING_FORM = {
   headerCtaLabel: '',
   headerCtaUrl: '/menu',
   navLinks: [],
-  eyebrowText: '',
-  wordmark: '',
-  subtitleEn: '',
-  titleFa: '',
-  showRibbon: true,
-  ribbonText: '',
-  showEtymology: true,
-  etymologyKicker: '',
-  etymologyTitle: '',
-  etymologyWordOne: '',
-  etymologyWordTwo: '',
-  etymologyWordThree: '',
-  etymologyMeaning: '',
-  etymologyDescription: '',
+  showArticle: true,
+  articleBadge: '',
+  articleTitlePrefix: '',
+  articleTitleLatin: '',
+  articleTitleSuffix: '',
+  articleLead: '',
+  articleIntro: '',
+  articleSections: [],
+  showArticleFormula: true,
+  articleFormulaTerms: [],
+  articleFormulaResult: '',
+  articleFormulaSub: '',
+  showArticleClosing: true,
+  articleClosingHeading: '',
+  articleClosingBody: '',
+  showArticleReferences: true,
+  articleReferencesTitle: '',
+  articleReferences: [],
+  showArticleEditorialNote: true,
+  articleEditorialNoteTitle: '',
+  articleEditorialNoteText: '',
   showMenuSection: true,
   menuKicker: '',
   menuTitle: '',
@@ -50,13 +61,23 @@ export const EMPTY_LANDING_FORM = {
   backgroundColor: '#FEFDF1',
 }
 
+function asArray(value) {
+  return Array.isArray(value) ? value : []
+}
+
 export function normalizeLandingForm(settings) {
   const source = settings && typeof settings === 'object' ? settings : {}
   return {
     ...EMPTY_LANDING_FORM,
     ...source,
-    navLinks: Array.isArray(source.navLinks) ? source.navLinks : [],
-    menuItems: Array.isArray(source.menuItems) ? source.menuItems : [],
+    navLinks: asArray(source.navLinks),
+    articleSections: asArray(source.articleSections),
+    articleFormulaTerms: asArray(source.articleFormulaTerms),
+    articleReferences: asArray(source.articleReferences).map((item) => ({
+      ...item,
+      links: asArray(item?.links),
+    })),
+    menuItems: asArray(source.menuItems),
   }
 }
 
@@ -91,8 +112,11 @@ export function toPreviewImageUrl(value) {
 
 /** Shapes the editor state into the exact API contract (order + visibility). */
 export function buildLandingPayload(form = {}) {
-  const navLinks = Array.isArray(form.navLinks) ? form.navLinks : []
-  const menuItems = Array.isArray(form.menuItems) ? form.menuItems : []
+  const navLinks = asArray(form.navLinks)
+  const articleSections = asArray(form.articleSections)
+  const articleFormulaTerms = asArray(form.articleFormulaTerms)
+  const articleReferences = asArray(form.articleReferences)
+  const menuItems = asArray(form.menuItems)
 
   return {
     ...form,
@@ -101,6 +125,29 @@ export function buildLandingPayload(form = {}) {
       visible: link.visible !== false,
       displayOrder: index + 1,
     })),
+    articleSections: articleSections
+      .slice(0, MAX_LANDING_ARTICLE_SECTIONS)
+      .map((section) => ({
+        heading: String(section?.heading ?? ''),
+        body: String(section?.body ?? ''),
+      })),
+    articleFormulaTerms: articleFormulaTerms
+      .slice(0, MAX_LANDING_FORMULA_TERMS)
+      .map((term) => ({
+        word: String(term?.word ?? ''),
+        gloss: String(term?.gloss ?? ''),
+      })),
+    articleReferences: articleReferences
+      .slice(0, MAX_LANDING_REFERENCE_ITEMS)
+      .map((item) => ({
+        label: String(item?.label ?? ''),
+        links: asArray(item?.links)
+          .slice(0, MAX_LANDING_REFERENCE_LINKS)
+          .map((link) => ({
+            label: String(link?.label ?? ''),
+            url: String(link?.url ?? ''),
+          })),
+      })),
     menuItems: menuItems.slice(0, MAX_LANDING_MENU_ITEMS).map((item, index) => ({
       ...item,
       visible: item.visible !== false,

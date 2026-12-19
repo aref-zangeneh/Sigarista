@@ -96,6 +96,12 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<HrGlossaryTerm> HrGlossaryTerms => Set<HrGlossaryTerm>();
 
+    public DbSet<HrKpiDefinition> HrKpiDefinitions => Set<HrKpiDefinition>();
+
+    public DbSet<HrKpiEntry> HrKpiEntries => Set<HrKpiEntry>();
+
+    public DbSet<HrSelfServiceSetting> HrSelfServiceSettings => Set<HrSelfServiceSetting>();
+
     public DbSet<StaffTask> StaffTasks => Set<StaffTask>();
 
     public DbSet<StaffTaskCompletion> StaffTaskCompletions => Set<StaffTaskCompletion>();

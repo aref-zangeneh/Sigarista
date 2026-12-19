@@ -252,7 +252,7 @@ export function LandingPage() {
           <p className="landing-eyebrow">سایت عمومی</p>
           <h1>صفحهٔ فرود (صفحهٔ اول سایت)</h1>
           <p className="landing-subtitle">
-            تمام متن‌ها، تصاویر، لینک‌ها، کارت‌های صبحانه و رنگ‌های صفحهٔ اول از همین‌جا کنترل می‌شوند.
+            تمام متن‌ها، تصاویر، لینک‌ها، کارت‌های صبحانه، رنگ‌ها و پنجرهٔ «داستان نام شوگریستا» از همین‌جا کنترل می‌شوند.
             هر تغییر پس از ذخیره بلافاصله روی «/» دیده می‌شود.
           </p>
         </div>
@@ -424,30 +424,178 @@ export function LandingPage() {
                   onChange={(event) => updateListItem('navLinks', index, 'visible', event.target.checked)}
                   disabled={!canEdit}
                 />
-                <RowActions
-                  disabled={!canEdit}
-                  index={index}
-                  length={form.navLinks.length}
-                  onMove={(position, direction) => moveListItem('navLinks', position, direction)}
-                  onRemove={(position) => removeListItem('navLinks', position)}
-                />
+                <div className="landing-row-actions">
+                  <button type="button" onClick={() => moveListItem('navLinks', index, -1)} disabled={!canEdit || index === 0} aria-label="بالا">
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveListItem('navLinks', index, 1)}
+                    disabled={!canEdit || index === form.navLinks.length - 1}
+                    aria-label="پایین"
+                  >
+                    ↓
+                  </button>
+                  <button type="button" className="danger" onClick={() => removeListItem('navLinks', index)} disabled={!canEdit} aria-label="حذف">
+                    ×
+                  </button>
+                </div>
               </div>
             ))
           )}
         </div>
       </Section>
 
-      <Section
-        title="مقالهٔ هیرو (ریشهٔ نام)"
-        hint="نشان، عنوان سه‌بخشی (پیشوند، واژهٔ لاتین و پسوند)، لید، مقدمه و بخش‌های مقاله."
-      >
+      <Section title="بخش هیرو (بالای صفحه)" hint="ایبرو، وردمارک لاتین، زیرعنوان و عنوان فارسی.">
+        <Field label="متن بالای عنوان (ایبرو)">
+          <input
+            type="text"
+            value={form.eyebrowText}
+            onChange={(event) => updateField('eyebrowText', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+        <div className="landing-grid three">
+          <Field label="وردمارک لاتین">
+            <input
+              type="text"
+              dir="ltr"
+              value={form.wordmark}
+              onChange={(event) => updateField('wordmark', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="زیرعنوان لاتین">
+            <input
+              type="text"
+              dir="ltr"
+              value={form.subtitleEn}
+              onChange={(event) => updateField('subtitleEn', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="عنوان فارسی">
+            <input
+              type="text"
+              value={form.titleFa}
+              onChange={(event) => updateField('titleFa', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
         <Toggle
-          label="نمایش مقالهٔ هیرو"
-          hint="کل مقاله (نشان، عنوان، لید، بخش‌ها، فرمول، جمع‌بندی و منابع) را نمایش می‌دهد."
-          checked={form.showArticle}
-          onChange={(event) => updateField('showArticle', event.target.checked)}
+          label="نمایش ریبون"
+          checked={form.showRibbon}
+          onChange={(event) => updateField('showRibbon', event.target.checked)}
           disabled={!canEdit}
         />
+        <Field label="متن ریبون">
+          <input
+            type="text"
+            value={form.ribbonText}
+            onChange={(event) => updateField('ribbonText', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+      </Section>
+
+      <Section title="بخش ریشهٔ نام" hint="کیکر، عنوان، سه بخش واژه، معنی و توضیح.">
+        <Toggle
+          label="نمایش بخش ریشهٔ نام"
+          checked={form.showEtymology}
+          onChange={(event) => updateField('showEtymology', event.target.checked)}
+          disabled={!canEdit}
+        />
+        <div className="landing-grid two">
+          <Field label="کیکر بخش">
+            <input
+              type="text"
+              value={form.etymologyKicker}
+              onChange={(event) => updateField('etymologyKicker', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="عنوان بخش">
+            <input
+              type="text"
+              value={form.etymologyTitle}
+              onChange={(event) => updateField('etymologyTitle', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
+        <div className="landing-grid four">
+          <Field label="واژهٔ اول">
+            <input
+              type="text"
+              value={form.etymologyWordOne}
+              onChange={(event) => updateField('etymologyWordOne', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="واژهٔ دوم">
+            <input
+              type="text"
+              value={form.etymologyWordTwo}
+              onChange={(event) => updateField('etymologyWordTwo', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="واژهٔ سوم">
+            <input
+              type="text"
+              value={form.etymologyWordThree}
+              onChange={(event) => updateField('etymologyWordThree', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="معنی">
+            <input
+              type="text"
+              value={form.etymologyMeaning}
+              onChange={(event) => updateField('etymologyMeaning', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
+        <Field label="توضیح ریشهٔ نام">
+          <textarea
+            rows={3}
+            value={form.etymologyDescription}
+            onChange={(event) => updateField('etymologyDescription', event.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+      </Section>
+
+      <Section
+        title="داستان نام شوگریستا (پنجرهٔ مقاله)"
+        hint="دکمهٔ بازکردن مقاله روی بخش ریشهٔ نام و محتوای کامل پنجرهٔ داستان: نشان، عنوان، لید، بخش‌ها، فرمول، جمع‌بندی و منابع."
+      >
+        <div className="landing-grid three">
+          <Toggle
+            label="نمایش دکمهٔ داستان"
+            checked={form.showStory}
+            onChange={(event) => updateField('showStory', event.target.checked)}
+            disabled={!canEdit}
+          />
+          <Field label="متن دکمهٔ داستان">
+            <input
+              type="text"
+              value={form.storyButtonLabel}
+              onChange={(event) => updateField('storyButtonLabel', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="متن دکمهٔ بستن پنجره">
+            <input
+              type="text"
+              value={form.storyModalCloseLabel}
+              onChange={(event) => updateField('storyModalCloseLabel', event.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
 
         <Field label="نشان بالای مقاله (Badge)">
           <input
@@ -845,13 +993,22 @@ export function LandingPage() {
               <article className="landing-card-editor" key={`item-${index}`}>
                 <header>
                   <h4>کارت {index + 1}</h4>
-                  <RowActions
-                    disabled={!canEdit}
-                    index={index}
-                    length={form.menuItems.length}
-                    onMove={(position, direction) => moveListItem('menuItems', position, direction)}
-                    onRemove={(position) => removeListItem('menuItems', position)}
-                  />
+                  <div className="landing-row-actions">
+                    <button type="button" onClick={() => moveListItem('menuItems', index, -1)} disabled={!canEdit || index === 0} aria-label="بالا">
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveListItem('menuItems', index, 1)}
+                      disabled={!canEdit || index === form.menuItems.length - 1}
+                      aria-label="پایین"
+                    >
+                      ↓
+                    </button>
+                    <button type="button" className="danger" onClick={() => removeListItem('menuItems', index)} disabled={!canEdit} aria-label="حذف">
+                      ×
+                    </button>
+                  </div>
                 </header>
                 <div className="landing-grid three">
                   <Field label="نام فارسی">
@@ -901,7 +1058,7 @@ export function LandingPage() {
         </div>
       </Section>
 
-      <Section title="دعوت به اقدام (CTA)" hint="نوار تیرهٔ پایانی، متن آن و دکمهٔ بری‌رنگ.">
+      <Section title="دعوت به اقدام (CTA)" hint="دکمهٔ پایانی و یادداشت زیر آن.">
         <Toggle
           label="نمایش بخش دعوت به اقدام"
           checked={form.showCta}
@@ -927,9 +1084,9 @@ export function LandingPage() {
             />
           </Field>
         </div>
-        <Field label="متن نوار CTA" hint="**پررنگ**، *مورب* و `لاتین` پشتیبانی می‌شود.">
-          <textarea
-            rows={3}
+        <Field label="یادداشت زیر دکمه">
+          <input
+            type="text"
             value={form.ctaNote}
             onChange={(event) => updateField('ctaNote', event.target.value)}
             disabled={!canEdit}

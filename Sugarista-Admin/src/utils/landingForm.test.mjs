@@ -19,7 +19,8 @@ test('EMPTY_LANDING_FORM carries the Sugarista defaults and safe fallbacks', () 
   assert.equal(EMPTY_LANDING_FORM.headerCtaUrl, '/menu')
   assert.equal(EMPTY_LANDING_FORM.primaryColor, '#0C344F')
   assert.equal(EMPTY_LANDING_FORM.showHeaderNav, true)
-  assert.equal(EMPTY_LANDING_FORM.showArticle, true)
+  assert.equal(EMPTY_LANDING_FORM.showStory, true)
+  assert.equal(EMPTY_LANDING_FORM.showArticleFormula, true)
   assert.deepEqual(EMPTY_LANDING_FORM.navLinks, [])
   assert.deepEqual(EMPTY_LANDING_FORM.articleSections, [])
   assert.deepEqual(EMPTY_LANDING_FORM.articleFormulaTerms, [])
@@ -29,20 +30,27 @@ test('EMPTY_LANDING_FORM carries the Sugarista defaults and safe fallbacks', () 
 
 test('normalizeLandingForm merges saved settings and guarantees arrays', () => {
   const form = normalizeLandingForm({
+    wordmark: 'SUGARISTA',
+    showRibbon: false,
+    storyButtonLabel: 'داستان نام شوگریستا',
     articleTitleLatin: 'Sugarista',
     showArticleFormula: false,
     navLinks: [{ label: 'منو', url: '/menu' }],
     articleSections: [{ heading: 'عنوان', body: 'متن' }],
+    articleFormulaTerms: [{ word: 'شو', gloss: 'شب' }],
     articleReferences: [{ label: 'منبع', links: [{ label: 'لینک', url: 'https://example.com' }] }],
   })
 
+  assert.equal(form.wordmark, 'SUGARISTA')
+  assert.equal(form.showRibbon, false)
+  assert.equal(form.storyButtonLabel, 'داستان نام شوگریستا')
   assert.equal(form.articleTitleLatin, 'Sugarista')
   assert.equal(form.showArticleFormula, false)
-  assert.equal(form.articleBadge, EMPTY_LANDING_FORM.articleBadge)
+  assert.equal(form.titleFa, EMPTY_LANDING_FORM.titleFa)
   assert.equal(form.navLinks.length, 1)
   assert.equal(form.articleSections.length, 1)
+  assert.equal(form.articleFormulaTerms.length, 1)
   assert.equal(form.articleReferences[0].links.length, 1)
-  assert.deepEqual(form.articleFormulaTerms, [])
   assert.deepEqual(form.menuItems, [])
 })
 

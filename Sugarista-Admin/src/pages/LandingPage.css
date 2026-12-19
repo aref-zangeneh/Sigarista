@@ -291,9 +291,20 @@
   flex-wrap: wrap;
 }
 
-.landing-list-head h3 {
+.landing-list-head h3,
+.landing-list-head h4 {
   margin: 0;
   font-size: 13.5px;
+}
+
+.landing-list.nested {
+  border-style: solid;
+  background: var(--surface-soft, #f8fafc);
+  margin-top: 0;
+}
+
+.landing-list.nested .landing-row {
+  grid-template-columns: 1fr 1.4fr auto;
 }
 
 .landing-empty {

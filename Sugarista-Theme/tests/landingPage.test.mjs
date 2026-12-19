@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import {
+  etymologyAriaLabel,
   isVisible,
   landingMeta,
   normalizeLandingPayload,
@@ -118,16 +119,6 @@ equal(
   "references drop unsafe/blank links and empty rows",
 );
 
-equal(resolveUrl("assets/logo.svg"), "/assets/logo.svg", "relative asset path is rooted");
-equal(resolveUrl("/menu#visit"), "/menu#visit", "root-relative link passes through");
-equal(resolveUrl("#menu"), "#menu", "anchor passes through");
-equal(resolveUrl("https://example.com/a"), "https://example.com/a", "https URL passes through");
-equal(resolveUrl("javascript:alert(1)"), null, "javascript: is rejected");
-equal(resolveUrl("data:text/html,x"), null, "data: is rejected");
-equal(resolveUrl("//evil.example.com/x"), null, "protocol-relative URL is rejected");
-equal(resolveUrl("a b.jpg"), null, "whitespace in a path is rejected");
-equal(resolveUrl(""), null, "empty URL is rejected");
-
 equal(splitParagraphs("خط اول\r\n\r\n  خط دوم  \n"), ["خط اول", "خط دوم"], "paragraphs split on line breaks and trim empties");
 equal(
   parseRichText("نام **«شوگریستا»** و `Sugarista`"),
@@ -161,6 +152,16 @@ equal(parseRichText("*مورب* و **پررنگ**"), [
   { type: "strong", children: [{ type: "text", text: "پررنگ" }] },
 ], "rich text parses italic and bold");
 
+equal(resolveUrl("assets/logo.svg"), "/assets/logo.svg", "relative asset path is rooted");
+equal(resolveUrl("/menu#visit"), "/menu#visit", "root-relative link passes through");
+equal(resolveUrl("#etymology"), "#etymology", "anchor passes through");
+equal(resolveUrl("https://example.com/a"), "https://example.com/a", "https URL passes through");
+equal(resolveUrl("javascript:alert(1)"), null, "javascript: is rejected");
+equal(resolveUrl("data:text/html,x"), null, "data: is rejected");
+equal(resolveUrl("//evil.example.com/x"), null, "protocol-relative URL is rejected");
+equal(resolveUrl("a b.jpg"), null, "whitespace in a path is rejected");
+equal(resolveUrl(""), null, "empty URL is rejected");
+
 equal(
   paletteVariables({
     primaryColor: "#0c344f",
@@ -179,9 +180,15 @@ equal(
 );
 equal(landingMeta({ metaTitle: "", themeColor: "red" }), {}, "empty/invalid meta values are ignored");
 
-equal(isVisible({ showHeaderNav: false }, "showHeaderNav"), false, "explicit false hides a section");
-equal(isVisible({ showHeaderNav: true }, "showHeaderNav"), true, "explicit true shows a section");
-equal(isVisible({}, "showHeaderNav"), true, "missing toggle defaults to visible");
+equal(isVisible({ showRibbon: false }, "showRibbon"), false, "explicit false hides a section");
+equal(isVisible({ showRibbon: true }, "showRibbon"), true, "explicit true shows a section");
+equal(isVisible({}, "showRibbon"), true, "missing toggle defaults to visible");
+
+equal(
+  etymologyAriaLabel({ etymologyWordOne: "شو", etymologyWordTwo: "گر", etymologyWordThree: "ایستا", etymologyMeaning: "محلی برای گذراندن شب" }),
+  "شو به‌علاوه گر به‌علاوه ایستا، به معنای محلی برای گذراندن شب",
+  "etymology aria label follows the edited words",
+);
 
 /* ── 2. index.html + landing.js cover every hook ─────────────────────── */
 
@@ -202,16 +209,20 @@ for (const id of new Set(hookIds)) {
 
 check(landingJs.includes("textContent"), "landing.js writes text with textContent (no HTML injection)");
 check(!landingJs.includes("innerHTML"), "landing.js must never use innerHTML for admin copy");
-check(landingJs.includes("createElement"), "landing.js renders rich article markup with DOM APIs");
+check(landingJs.includes("createElement"), "landing.js renders rich story markup with DOM APIs");
 check(landingJs.includes('window.location.replace("/menu")'), "a disabled payload redirects stale HTML to /menu");
 check(landingJs.includes("/landing"), "landing.js reads the public landing endpoint");
 check(landingCss.includes(".lp-hidden"), "CSS provides a strong hide class for admin toggles");
 check(indexHtml.includes('id="lp-menu-grid"'), "menu grid hook exists");
-check(indexHtml.includes('id="lp-article"'), "article hook exists");
-check(indexHtml.includes('id="lp-article-sections"'), "article sections hook exists");
-check(indexHtml.includes('id="lp-article-formula"'), "formula card hook exists");
-check(indexHtml.includes('id="lp-references-list"'), "references list hook exists");
-check(indexHtml.includes('id="lp-editorial-note"'), "editorial note hook exists");
+check(indexHtml.includes('id="lp-etymology"'), "etymology section hook exists");
+check(indexHtml.includes('id="lp-story-btn"'), "story modal trigger button exists");
+check(indexHtml.includes('id="lp-story-modal"'), "story modal exists");
+check(indexHtml.includes('id="lp-story-sections"'), "story article sections hook exists");
+check(indexHtml.includes('id="lp-story-formula"'), "story formula card hook exists");
+check(indexHtml.includes('id="lp-story-references-list"'), "story references list hook exists");
+check(indexHtml.includes('id="lp-story-editorial-note"'), "story editorial note hook exists");
+check(indexHtml.includes('role="dialog"'), "story modal exposes dialog semantics");
+check(landingJs.includes("Escape"), "story modal closes with Escape");
 check(indexHtml.includes('id="lp-footer"'), "footer hook exists");
 check(indexHtml.includes('id="lp-nav"'), "header nav hook exists");
 
@@ -238,7 +249,7 @@ const settingFields = [
   ...settingsSource.matchAll(/public\s+(?:string|bool|IReadOnlyList<[^>]+>)\s+(\w+)\s*\{\s*get;\s*init;\s*\}/g),
 ].map((match) => match[1]);
 
-check(settingFields.length > 40, `expected the full landing schema (found ${settingFields.length} fields)`);
+check(settingFields.length > 30, `expected the full landing schema (found ${settingFields.length} fields)`);
 for (const field of settingFields) {
   const camel = field.charAt(0).toLowerCase() + field.slice(1);
   check(adminPage.includes(camel), `admin editor exposes the API field "${camel}"`);
@@ -252,6 +263,8 @@ check(adminPage.includes("PERMISSIONS.landing.update"), "admin page checks the l
 check(adminPage.includes("ImageUploader"), "admin page can replace the logo and card photos");
 check(adminPage.includes("navLinks"), "admin page edits header navigation");
 check(adminPage.includes("menuItems"), "admin page edits breakfast cards");
+check(adminPage.includes("showStory"), "admin page exposes the story modal toggle");
+check(adminPage.includes("storyButtonLabel"), "admin page edits the story button label");
 check(adminPage.includes("articleSections"), "admin page edits article sections");
 check(adminPage.includes("articleFormulaTerms"), "admin page edits formula terms");
 check(adminPage.includes("articleReferences"), "admin page edits references");

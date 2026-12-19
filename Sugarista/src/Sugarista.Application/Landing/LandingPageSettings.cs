@@ -20,7 +20,7 @@ public sealed record LandingMenuItem(
     bool Visible = true,
     int DisplayOrder = 0);
 
-/// <summary>One heading + rich-text body block in the etymology hero article.</summary>
+/// <summary>One heading + rich-text body block in the story modal.</summary>
 public sealed record LandingArticleSection(
     string Heading,
     string Body);
@@ -50,9 +50,9 @@ public sealed record LandingReferenceItem(
 public sealed record LandingPageSettings
 {
     // ── SEO & browser chrome ────────────────────────────────────────────────
-    public string MetaTitle { get; init; } = "ریشه نام شوگریستا | واژه‌شناسی و داستان کافه شوگریستا";
+    public string MetaTitle { get; init; } = "کافه شوگریستا | منوی جدید صبحانه از ۸ صبح";
     public string MetaDescription { get; init; } =
-        "شوگریستا نامی بختیاری از ریشه‌های «شو» (شب)، «گر» (پیوند و گرما) و «ایستا» (ماندن و درنگ) است؛ داستان واژه‌شناسی نام کافه شوگریستا و منوی صبحانه از ساعت ۸ صبح.";
+        "شوگریستا، واژه‌ای بختیاری به معنای محلی برای گذراندن شب؛ منوی جدید صبحانه کافه شوگریستا با کروسان، سیمیت، خاچاپوری و وافل. هر روز از ساعت ۸ صبح.";
     public string ThemeColor { get; init; } = "#FEFDF1";
 
     // ── Header ──────────────────────────────────────────────────────────────
@@ -65,13 +65,35 @@ public sealed record LandingPageSettings
     public string HeaderCtaUrl { get; init; } = "/menu";
     public IReadOnlyList<LandingNavLink> NavLinks { get; init; } =
     [
-        new("ریشه نام", "#lp-article", true, 1),
+        new("ریشه نام", "#etymology", true, 1),
         new("منوی صبحانه", "#menu", true, 2),
         new("شعبه‌ها", "/menu#visit", true, 3)
     ];
 
-    // ── Hero — etymology article ────────────────────────────────────────────
-    public bool ShowArticle { get; init; } = true;
+    // ── Hero ────────────────────────────────────────────────────────────────
+    public string EyebrowText { get; init; } = "منوی جدید صبحانه • هر روز از ساعت ۸ صبح";
+    public string Wordmark { get; init; } = "SUGARISTA";
+    public string SubtitleEn { get; init; } = "BREAKFAST ITEMS";
+    public string TitleFa { get; init; } = "صبحانه در کافه شوگریستا";
+    public bool ShowRibbon { get; init; } = true;
+    public string RibbonText { get; init; } = "از شوگریستا با عشق";
+
+    // ── Etymology ───────────────────────────────────────────────────────────
+    public bool ShowEtymology { get; init; } = true;
+    public string EtymologyKicker { get; init; } = "ریشهٔ نام";
+    public string EtymologyTitle { get; init; } = "شوگریستا یعنی چه؟";
+    public string EtymologyWordOne { get; init; } = "شو";
+    public string EtymologyWordTwo { get; init; } = "گر";
+    public string EtymologyWordThree { get; init; } = "ایستا";
+    public string EtymologyMeaning { get; init; } = "محلی برای گذراندن شب";
+    public string EtymologyDescription { get; init; } =
+        "شوگریستا واژه‌ای بختیاری است؛ ریشه‌ای گرم و صمیمی که حالا صبح‌های تازه‌ای را هم در کافه شوگریستا می‌سازد.";
+
+    // ── Story modal («داستان نام شوگریستا») ────────────────────────────────
+    public bool ShowStory { get; init; } = true;
+    public string StoryButtonLabel { get; init; } = "داستان نام شوگریستا";
+    public string StoryModalCloseLabel { get; init; } = "بستن";
+
     public string ArticleBadge { get; init; } = "ریشه نام و فرهنگ کافه";
     public string ArticleTitlePrefix { get; init; } = "ریشه بختیاری نام «شوگریستا» (";
     public string ArticleTitleLatin { get; init; } = "Sugarista";
@@ -178,12 +200,11 @@ public sealed record LandingPageSettings
             4)
     ];
 
-    // ── Closing CTA strip ─────────────────────────────────────────────────
+    // ── Closing CTA ─────────────────────────────────────────────────────────
     public bool ShowCta { get; init; } = true;
     public string CtaLabel { get; init; } = "ورود و مشاهده منو";
     public string CtaUrl { get; init; } = "/menu";
-    public string CtaNote { get; init; } =
-        "منوی صبحانه کافه شوگریستا هر روز از **ساعت ۸ صبح** در دسترس شماست.";
+    public string CtaNote { get; init; } = "سرو صبحانه هر روز از ساعت ۸:۰۰ صبح";
 
     // ── Footer ──────────────────────────────────────────────────────────────
     public bool ShowFooter { get; init; } = true;
@@ -245,7 +266,6 @@ public static partial class LandingSettingsResolver
         var def = CreateDefaults();
 
         var navLinks = (raw.NavLinks ?? [])
-            .Where(link => link is not null)
             .Select(link => new
             {
                 Label = CleanText(link.Label, 40),
@@ -260,7 +280,7 @@ public static partial class LandingSettingsResolver
             .ToList();
 
         var menuItems = (raw.MenuItems ?? [])
-            .Where(item => item is not null && !string.IsNullOrWhiteSpace(item.TitleFa))
+            .Where(item => !string.IsNullOrWhiteSpace(item.TitleFa))
             .Select(item => new LandingMenuItem(
                 CleanText(item.TitleFa, 60) ?? string.Empty,
                 CleanText(item.TitleEn, 60, localizeDigits: false) ?? string.Empty,
@@ -327,7 +347,25 @@ public static partial class LandingSettingsResolver
             HeaderCtaUrl = SanitizeUrl(raw.HeaderCtaUrl) ?? def.HeaderCtaUrl,
             NavLinks = navLinks,
 
-            ShowArticle = raw.ShowArticle,
+            EyebrowText = CleanText(raw.EyebrowText, 160) ?? string.Empty,
+            Wordmark = CleanText(raw.Wordmark, 50, localizeDigits: false) ?? string.Empty,
+            SubtitleEn = CleanText(raw.SubtitleEn, 60, localizeDigits: false) ?? string.Empty,
+            TitleFa = CleanText(raw.TitleFa, 120) ?? string.Empty,
+            ShowRibbon = raw.ShowRibbon,
+            RibbonText = CleanText(raw.RibbonText, 80) ?? string.Empty,
+
+            ShowEtymology = raw.ShowEtymology,
+            EtymologyKicker = CleanText(raw.EtymologyKicker, 60) ?? string.Empty,
+            EtymologyTitle = CleanText(raw.EtymologyTitle, 120) ?? string.Empty,
+            EtymologyWordOne = CleanText(raw.EtymologyWordOne, 40) ?? string.Empty,
+            EtymologyWordTwo = CleanText(raw.EtymologyWordTwo, 40) ?? string.Empty,
+            EtymologyWordThree = CleanText(raw.EtymologyWordThree, 40) ?? string.Empty,
+            EtymologyMeaning = CleanText(raw.EtymologyMeaning, 80) ?? string.Empty,
+            EtymologyDescription = CleanText(raw.EtymologyDescription, 400) ?? string.Empty,
+
+            ShowStory = raw.ShowStory,
+            StoryButtonLabel = CleanText(raw.StoryButtonLabel, 60) ?? string.Empty,
+            StoryModalCloseLabel = CleanText(raw.StoryModalCloseLabel, 40) ?? string.Empty,
             ArticleBadge = CleanText(raw.ArticleBadge, 120) ?? string.Empty,
             ArticleTitlePrefix = CleanText(raw.ArticleTitlePrefix, 160) ?? string.Empty,
             ArticleTitleLatin = CleanText(raw.ArticleTitleLatin, 80, localizeDigits: false) ?? string.Empty,
@@ -358,7 +396,7 @@ public static partial class LandingSettingsResolver
             ShowCta = raw.ShowCta,
             CtaLabel = CleanText(raw.CtaLabel, 60) ?? string.Empty,
             CtaUrl = SanitizeUrl(raw.CtaUrl) ?? def.CtaUrl,
-            CtaNote = CleanMultiline(raw.CtaNote, 240) ?? string.Empty,
+            CtaNote = CleanText(raw.CtaNote, 120) ?? string.Empty,
 
             ShowFooter = raw.ShowFooter,
             FooterBrand = CleanText(raw.FooterBrand, 80) ?? string.Empty,

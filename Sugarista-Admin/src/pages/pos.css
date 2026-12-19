@@ -2525,6 +2525,38 @@
   color: var(--pos-ink);
 }
 
+/* Customer alert note — deliberately blinking so cashiers never miss it. */
+.pos-customer-note {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px dashed #f97316;
+  background: rgba(249, 115, 22, 0.12);
+  color: #e8590c;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.5;
+  animation: pos-customer-note-blink 1.1s steps(1, end) infinite;
+}
+
+@keyframes pos-customer-note-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+
+  56%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-customer-note {
+    animation: none;
+  }
+}
+
 .pos-club-member-tag {
   font-style: normal;
   padding: 1px 6px;

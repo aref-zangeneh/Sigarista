@@ -62,7 +62,8 @@ public record PosCustomerLookupDto(
     int StampOrdersPerCard,
     string? ActiveSubscriptionName,
     int SubscriptionRemainingUnits,
-    decimal? RemainingDailyDiscountAllowance);
+    decimal? RemainingDailyDiscountAllowance,
+    string? Note = null);
 
 public record PosOrderSummaryDto(
     Guid Id,

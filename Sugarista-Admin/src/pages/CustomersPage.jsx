@@ -46,6 +46,8 @@ export function CustomersPage() {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [savingId, setSavingId] = useState(null)
+  const [noteValue, setNoteValue] = useState('')
+  const [noteSaving, setNoteSaving] = useState(false)
   const [groupOptions, setGroupOptions] = useState([])
   const [memberships, setMemberships] = useState([])
   const [selectedGroupId, setSelectedGroupId] = useState('')
@@ -97,6 +99,7 @@ export function CustomersPage() {
     try {
       const data = await apiRequest(`/admin/customers/${customer.id}`, { token: session.token })
       setDetail(data)
+      setNoteValue(data.notes ?? '')
       setBirthdayValue(data.dateOfBirth ?? '')
       loadWallet(customer.id)
       loadWalletPackages()
@@ -105,6 +108,41 @@ export function CustomersPage() {
       setError(getReadableError(requestError))
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const submitNote = async () => {
+    if (!detail?.id) return
+    const trimmed = noteValue.trim()
+    setNoteSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest(`/admin/customers/${detail.id}`, {
+        method: 'PUT',
+        token: session.token,
+        body: {
+          id: detail.id,
+          persianName: detail.persianName,
+          email: detail.email,
+          notes: trimmed || null,
+          isActive: detail.isActive,
+          dateOfBirth: detail.dateOfBirth ?? null,
+        },
+      })
+      setDetail((current) => ({ ...(current ?? {}), notes: trimmed || null }))
+      setCustomers((current) =>
+        current.map((row) => (row.id === detail.id ? { ...row, notes: trimmed || null } : row)),
+      )
+      setMessage(
+        trimmed
+          ? 'یادداشت مشتری ذخیره شد و هنگام انتخاب او در صندوق فروش نمایش داده می‌شود.'
+          : 'یادداشت مشتری پاک شد.',
+      )
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setNoteSaving(false)
     }
   }
 
@@ -459,6 +497,31 @@ export function CustomersPage() {
               </button>
             </div>
           </div>
+
+          {/* ── یادداشت هشدار مشتری (نمایش چشمک‌زن در صندوق فروش) ── */}
+          <div className="panel-head wallet-panel-head">
+            <div>
+              <h4>یادداشت مشتری</h4>
+              <p>
+                این یادداشت هنگام انتخاب مشتری در صندوق فروش، زیر نام او با رنگ نارنجی چشمک‌زن نمایش داده می‌شود.
+                برای پاک کردن، کادر را خالی کنید و ذخیره بزنید.
+              </p>
+            </div>
+          </div>
+          <div className="birthday-edit-row">
+            <textarea
+              rows={2}
+              maxLength={500}
+              placeholder="مثلاً: خانوم حیدی بی‌اعصابه — با احتیاط رفتار کنید."
+              value={noteValue}
+              onChange={(event) => setNoteValue(event.target.value)}
+              style={{ flex: 1, minWidth: '260px', resize: 'vertical', padding: '8px 10px' }}
+            />
+            <button type="button" disabled={noteSaving} onClick={submitNote}>
+              {noteSaving ? 'در حال ذخیره...' : 'ذخیرهٔ یادداشت'}
+            </button>
+          </div>
+
           <div className="stat-grid">
             <div className="stat-card">
               <span>مجموع خرید (پرداخت‌شده)</span>

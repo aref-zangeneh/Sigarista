@@ -2528,6 +2528,11 @@ export function PosPage() {
                             <small>{toPersianNumber(customerLookup.paidOrdersCount)} خرید قبلی</small>
                           ) : null}
                         </div>
+                        {customerLookup.note ? (
+                          <div className="pos-customer-note" role="note" aria-live="polite">
+                            ⚠️ {customerLookup.note}
+                          </div>
+                        ) : null}
                         <div className="pos-club-chips">
                           {customerLookup.membershipTierName ? (
                             <span className="pos-club-chip">

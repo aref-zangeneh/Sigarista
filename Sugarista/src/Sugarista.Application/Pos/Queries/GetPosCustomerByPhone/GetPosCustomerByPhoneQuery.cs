@@ -82,7 +82,8 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
                 SubscriptionRemainingUnits: 0,
                 RemainingDailyDiscountAllowance: settings is { DiscountAbuseProtectionEnabled: true, DiscountDailyCapPerCustomer: > 0 }
                     ? settings.DiscountDailyCapPerCustomer
-                    : null);
+                    : null,
+                Note: null);
         }
 
         var displayName = CustomerDirectoryService.IsMeaningfulCustomerName(customer.PersianName, customer.PhoneNumber)
@@ -171,7 +172,8 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
             StampOrdersPerCard: stampOrdersPerCard,
             ActiveSubscriptionName: subscriptionName,
             SubscriptionRemainingUnits: subscriptionRemaining,
-            RemainingDailyDiscountAllowance: remainingAllowance);
+            RemainingDailyDiscountAllowance: remainingAllowance,
+            Note: customer.Notes);
     }
 
     private static PosCustomerLookupDto EmptyResult(
@@ -203,5 +205,6 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
             StampOrdersPerCard: stampOrdersPerCard,
             ActiveSubscriptionName: null,
             SubscriptionRemainingUnits: 0,
-            RemainingDailyDiscountAllowance: null);
+            RemainingDailyDiscountAllowance: null,
+            Note: null);
 }

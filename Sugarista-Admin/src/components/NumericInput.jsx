@@ -38,6 +38,7 @@ function toDisplayString(value) {
 export function NumericInput({
   value,
   onValueChange,
+  onChange,
   min,
   max,
   step,
@@ -52,6 +53,7 @@ export function NumericInput({
   placeholder,
   ...rest
 }) {
+  const emitValue = onValueChange ?? onChange
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState(() => toDisplayString(value))
 
@@ -77,13 +79,13 @@ export function NumericInput({
     if (cleaned === '' || cleaned === '.') {
       if (allowEmpty) {
         setDraft('')
-        onValueChange?.(null)
+        emitValue?.(null)
         return null
       }
       const fb = fallback !== undefined ? fallback : min !== undefined ? Number(min) : 0
       const clampedFb = clampNum(Number(fb) || 0)
       setDraft(String(clampedFb))
-      onValueChange?.(clampedFb)
+      emitValue?.(clampedFb)
       return clampedFb
     }
     const parsed = Number(cleaned)
@@ -91,12 +93,12 @@ export function NumericInput({
       const fb = fallback !== undefined ? fallback : min !== undefined ? Number(min) : 0
       const clampedFb = clampNum(Number(fb) || 0)
       setDraft(String(clampedFb))
-      onValueChange?.(clampedFb)
+      emitValue?.(clampedFb)
       return clampedFb
     }
     const clamped = clampNum(parsed)
     setDraft(String(clamped))
-    onValueChange?.(clamped)
+    emitValue?.(clamped)
     return clamped
   }
 
@@ -106,7 +108,7 @@ export function NumericInput({
 
     if (cleaned === '' || cleaned === '.') {
       if (allowEmpty) {
-        onValueChange?.(null)
+        emitValue?.(null)
       }
       return
     }
@@ -117,7 +119,7 @@ export function NumericInput({
     const withinMin = min === undefined || min === null || parsed >= Number(min)
     const withinMax = max === undefined || max === null || parsed <= Number(max)
     if (withinMin && withinMax) {
-      onValueChange?.(parsed)
+      emitValue?.(parsed)
     }
   }
 
@@ -136,6 +138,7 @@ export function NumericInput({
 
   return (
     <input
+      {...rest}
       type="text"
       inputMode={allowDecimal ? 'decimal' : 'numeric'}
       dir="ltr"
@@ -148,7 +151,6 @@ export function NumericInput({
       onChange={handleChange}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
-      {...rest}
     />
   )
 }

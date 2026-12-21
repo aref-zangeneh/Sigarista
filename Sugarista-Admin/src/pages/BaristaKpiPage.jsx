@@ -264,34 +264,48 @@ export function BaristaKpiPage() {
     }
   }
 
+  const numOr = (val, fallback) => {
+    const n = Number(val)
+    return Number.isFinite(n) ? n : fallback
+  }
+
   async function handleSaveSettings(e) {
     e.preventDefault()
     if (!isSuperAdmin || !settingsForm || busy) return
     setBusy(true)
     setError('')
     try {
-      await apiRequest('/admin/kpi/settings', {
+      const saved = await apiRequest('/admin/kpi/settings', {
         method: 'PUT',
         token,
         body: {
-          baseKpiScore: Number(settingsForm.baseKpiScore) || 100,
-          kpiBonusPoolPercent: Number(settingsForm.kpiBonusPoolPercent) || 0,
-          kpiBonusPoolFixedAmount: Number(settingsForm.kpiBonusPoolFixedAmount) || 0,
-          maxPenaltyCapPercent: Number(settingsForm.maxPenaltyCapPercent) || 15,
-          gracePeriodMinutes: Number(settingsForm.gracePeriodMinutes) || 10,
-          allowedWastePercent: Number(settingsForm.allowedWastePercent) || 4,
-          latePenaltyScore: Number(settingsForm.latePenaltyScore) || 5,
-          latePenaltyAmount: Number(settingsForm.latePenaltyAmount) || 0,
-          missedChecklistPenaltyScore: Number(settingsForm.missedChecklistPenaltyScore) || 5,
-          lowWasteRewardScore: Number(settingsForm.lowWasteRewardScore) || 5,
-          highWastePenaltyScore: Number(settingsForm.highWastePenaltyScore) || 8,
-          monthlySalesTarget: Number(settingsForm.monthlySalesTarget) || 0,
-          salesExcessBonusPercent: Number(settingsForm.salesExcessBonusPercent) || 0,
-          upsellCommissionPercent: Number(settingsForm.upsellCommissionPercent) || 0,
+          baseKpiScore: numOr(settingsForm.baseKpiScore, 100),
+          kpiBonusPoolPercent: numOr(settingsForm.kpiBonusPoolPercent, 0),
+          kpiBonusPoolFixedAmount: numOr(settingsForm.kpiBonusPoolFixedAmount, 0),
+          maxPenaltyCapPercent: numOr(settingsForm.maxPenaltyCapPercent, 15),
+          gracePeriodMinutes: numOr(settingsForm.gracePeriodMinutes, 10),
+          allowedWastePercent: numOr(settingsForm.allowedWastePercent, 4),
+          latePenaltyScore: numOr(settingsForm.latePenaltyScore, 5),
+          latePenaltyAmount: numOr(settingsForm.latePenaltyAmount, 0),
+          missedChecklistPenaltyScore: numOr(settingsForm.missedChecklistPenaltyScore, 5),
+          lowWasteRewardScore: numOr(settingsForm.lowWasteRewardScore, 5),
+          highWastePenaltyScore: numOr(settingsForm.highWastePenaltyScore, 8),
+          monthlySalesTarget: numOr(settingsForm.monthlySalesTarget, 0),
+          salesExcessBonusPercent: numOr(settingsForm.salesExcessBonusPercent, 0),
+          upsellCommissionPercent: numOr(settingsForm.upsellCommissionPercent, 0),
           upsellCategoryIdsJson: JSON.stringify(settingsForm.upsellCategoryIds || []),
           notifyBaristaBySms: Boolean(settingsForm.notifyBaristaBySms),
         },
       })
+      if (saved) {
+        let upsellIds = settingsForm.upsellCategoryIds || []
+        try {
+          upsellIds = JSON.parse(saved.upsellCategoryIdsJson || '[]')
+        } catch {
+          // keep current
+        }
+        setSettingsForm({ ...saved, upsellCategoryIds: upsellIds })
+      }
       setNotice('تنظیمات سقف و پایه KPI ذخیره شد.')
       await loadAll()
     } catch (err) {
@@ -549,12 +563,12 @@ export function BaristaKpiPage() {
 
                 <label className="bkp-field">
                   <span>اثر امتیازی</span>
-                  <NumericInput min={0} value={logForm.scoreImpact} onChange={(val) => setLogForm((f) => ({ ...f, scoreImpact: val }))} />
+                  <NumericInput min={0} value={logForm.scoreImpact} onValueChange={(val) => setLogForm((f) => ({ ...f, scoreImpact: val }))} />
                 </label>
 
                 <label className="bkp-field">
                   <span>مبلغ مستقیم (تومان — اختیاری)</span>
-                  <NumericInput min={0} value={logForm.amountImpact} onChange={(val) => setLogForm((f) => ({ ...f, amountImpact: val }))} />
+                  <NumericInput min={0} value={logForm.amountImpact} onValueChange={(val) => setLogForm((f) => ({ ...f, amountImpact: val }))} />
                 </label>
 
                 <label className="bkp-field">
@@ -568,7 +582,7 @@ export function BaristaKpiPage() {
                 <input required value={logForm.reason} onChange={(e) => setLogForm((f) => ({ ...f, reason: e.target.value }))} placeholder="توضیح دقیق واقعه برای ثبت در کارنامه باریستا..." />
               </label>
 
-              <ImageUploader label="پیوست تصویر / مستندات (اختیاری)" value={logForm.attachmentUrl} onChange={(url) => setLogForm((f) => ({ ...f, attachmentUrl: url }))} />
+              <ImageUploader label="پیوست تصویر / مستندات (اختیاری)" token={token} value={logForm.attachmentUrl} onChange={(url) => setLogForm((f) => ({ ...f, attachmentUrl: url }))} />
 
               <div>
                 <button type="submit" className="bkp-btn bkp-btn--primary" disabled={busy}>
@@ -711,7 +725,7 @@ export function BaristaKpiPage() {
                 </label>
                 <label className="bkp-field">
                   <span>مقدار ضایعات *</span>
-                  <NumericInput min={0.01} value={wasteForm.quantity} onChange={(val) => setWasteForm((f) => ({ ...f, quantity: val }))} />
+                  <NumericInput min={0.01} allowDecimal value={wasteForm.quantity} onValueChange={(val) => setWasteForm((f) => ({ ...f, quantity: val }))} />
                 </label>
                 <label className="bkp-field">
                   <span>باریستا / شیفت (اختیاری)</span>
@@ -778,43 +792,43 @@ export function BaristaKpiPage() {
               <div className="bkp-form-grid">
                 <label className="bkp-field">
                   <span>امتیاز شروع ماهانه (Base Score)</span>
-                  <NumericInput min={10} value={settingsForm.baseKpiScore} onChange={(v) => setSettingsForm((s) => ({ ...s, baseKpiScore: v }))} />
+                  <NumericInput min={10} value={settingsForm.baseKpiScore} onValueChange={(v) => setSettingsForm((s) => ({ ...s, baseKpiScore: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>درصد صندوق پاداش عملکرد از حقوق پایه (٪)</span>
-                  <NumericInput min={0} max={100} value={settingsForm.kpiBonusPoolPercent} onChange={(v) => setSettingsForm((s) => ({ ...s, kpiBonusPoolPercent: v }))} />
+                  <NumericInput min={0} max={100} allowDecimal value={settingsForm.kpiBonusPoolPercent} onValueChange={(v) => setSettingsForm((s) => ({ ...s, kpiBonusPoolPercent: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>یا مبلغ ثابت صندوق پاداش (تومان — ۰ = درصدی)</span>
-                  <NumericInput min={0} value={settingsForm.kpiBonusPoolFixedAmount} onChange={(v) => setSettingsForm((s) => ({ ...s, kpiBonusPoolFixedAmount: v }))} />
+                  <NumericInput min={0} value={settingsForm.kpiBonusPoolFixedAmount} onValueChange={(v) => setSettingsForm((s) => ({ ...s, kpiBonusPoolFixedAmount: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>سقف مجاز کسر جریمه از حقوق پایه (٪)</span>
-                  <NumericInput min={0} max={100} value={settingsForm.maxPenaltyCapPercent} onChange={(v) => setSettingsForm((s) => ({ ...s, maxPenaltyCapPercent: v }))} />
+                  <NumericInput min={0} max={100} allowDecimal value={settingsForm.maxPenaltyCapPercent} onValueChange={(v) => setSettingsForm((s) => ({ ...s, maxPenaltyCapPercent: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>دقیقه ارفاق تأخیر ورود (Grace Period)</span>
-                  <NumericInput min={0} max={120} value={settingsForm.gracePeriodMinutes} onChange={(v) => setSettingsForm((s) => ({ ...s, gracePeriodMinutes: v }))} />
+                  <NumericInput min={0} max={120} value={settingsForm.gracePeriodMinutes} onValueChange={(v) => setSettingsForm((s) => ({ ...s, gracePeriodMinutes: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>سقف مجاز ضایعات نسبت به فروش (٪)</span>
-                  <NumericInput min={0} max={100} value={settingsForm.allowedWastePercent} onChange={(v) => setSettingsForm((s) => ({ ...s, allowedWastePercent: v }))} />
+                  <NumericInput min={0} max={100} allowDecimal value={settingsForm.allowedWastePercent} onValueChange={(v) => setSettingsForm((s) => ({ ...s, allowedWastePercent: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>امتیاز منفی خودکار تأخیر ورود</span>
-                  <NumericInput min={0} value={Math.abs(settingsForm.latePenaltyScore)} onChange={(v) => setSettingsForm((s) => ({ ...s, latePenaltyScore: v }))} />
+                  <NumericInput min={0} value={Math.abs(settingsForm.latePenaltyScore)} onValueChange={(v) => setSettingsForm((s) => ({ ...s, latePenaltyScore: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>تارگت فروش ماهانه باریستا (تومان)</span>
-                  <NumericInput min={0} value={settingsForm.monthlySalesTarget} onChange={(v) => setSettingsForm((s) => ({ ...s, monthlySalesTarget: v }))} />
+                  <NumericInput min={0} value={settingsForm.monthlySalesTarget} onValueChange={(v) => setSettingsForm((s) => ({ ...s, monthlySalesTarget: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>درصد پاداش مازاد فروش از تارگت (٪)</span>
-                  <NumericInput min={0} max={50} value={settingsForm.salesExcessBonusPercent} onChange={(v) => setSettingsForm((s) => ({ ...s, salesExcessBonusPercent: v }))} />
+                  <NumericInput min={0} max={50} allowDecimal value={settingsForm.salesExcessBonusPercent} onValueChange={(v) => setSettingsForm((s) => ({ ...s, salesExcessBonusPercent: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>درصد پورسانت فروش دسته‌های آپسل (٪)</span>
-                  <NumericInput min={0} max={50} value={settingsForm.upsellCommissionPercent} onChange={(v) => setSettingsForm((s) => ({ ...s, upsellCommissionPercent: v }))} />
+                  <NumericInput min={0} max={50} allowDecimal value={settingsForm.upsellCommissionPercent} onValueChange={(v) => setSettingsForm((s) => ({ ...s, upsellCommissionPercent: v }))} />
                 </label>
               </div>
 
@@ -882,11 +896,11 @@ export function BaristaKpiPage() {
                 </label>
                 <label className="bkp-field">
                   <span>اثر امتیازی</span>
-                  <NumericInput min={0} value={ruleForm.scoreImpact} onChange={(v) => setRuleForm((r) => ({ ...r, scoreImpact: v }))} />
+                  <NumericInput min={0} value={ruleForm.scoreImpact} onValueChange={(v) => setRuleForm((r) => ({ ...r, scoreImpact: v }))} />
                 </label>
                 <label className="bkp-field">
                   <span>مبلغ مستقیم (تومان — اختیاری)</span>
-                  <NumericInput min={0} value={ruleForm.amountImpact} onChange={(v) => setRuleForm((r) => ({ ...r, amountImpact: v }))} />
+                  <NumericInput min={0} value={ruleForm.amountImpact} onValueChange={(v) => setRuleForm((r) => ({ ...r, amountImpact: v }))} />
                 </label>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>

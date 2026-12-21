@@ -407,6 +407,7 @@ export function MyStaffPortalPage() {
               />
               <ImageUploader
                 label="عکس مستندات (اختیاری)"
+                token={token}
                 value={checklistPhoto}
                 onChange={setChecklistPhoto}
               />

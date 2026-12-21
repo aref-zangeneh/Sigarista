@@ -7,7 +7,7 @@ import { HeaderAttendancePill } from '../components/HeaderAttendancePill.jsx'
 import { StaffTaskToastStack } from '../components/StaffTaskToastStack.jsx'
 import { MoqAlertToastStack } from '../components/MoqAlertToastStack.jsx'
 import { adminRoutes, routeForPath } from '../adminRoutes'
-import { API_BASE_URL } from '../utils/adminApi'
+import { API_BASE_URL, apiRequest } from '../utils/adminApi'
 import { toPersianNumber } from '../utils/adminFormatters'
 import { getAccessibleRoutes, hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { playOrderAlertSound } from '../utils/orderAlertSound'
@@ -374,12 +374,38 @@ export function AdminLayout() {
   } = useAdmin()
 
   const [moqAlertCount, setMoqAlertCount] = useState(0)
+  const [portalUnreadCount, setPortalUnreadCount] = useState(0)
   const [navSearch, setNavSearch] = useState('')
   const visibleRoutes = getAccessibleRoutes(session, adminRoutes)
   const canViewOrders = hasPermission(session, PERMISSIONS.orders.view)
   const canViewInventory = hasPermission(session, PERMISSIONS.inventory.view)
   const canViewMoqAlerts = hasPermission(session, PERMISSIONS['moq-alerts']?.view)
   const canViewMyPortal = hasPermission(session, PERMISSIONS.hr.myPortal)
+
+  useEffect(() => {
+    if (!session?.token || !canViewMyPortal) {
+      setPortalUnreadCount(0)
+      return undefined
+    }
+    let cancelled = false
+    const fetchUnread = async () => {
+      try {
+        const res = await apiRequest('/admin/kpi/me/unread-count', { token: session.token })
+        if (!cancelled) setPortalUnreadCount(Number(res?.unreadCount) || 0)
+      } catch {
+        // ignore transient network errors
+      }
+    }
+    fetchUnread()
+    const timer = window.setInterval(fetchUnread, 45000)
+    const onRead = () => fetchUnread()
+    window.addEventListener('sugarista:kpi-notif-read', onRead)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('sugarista:kpi-notif-read', onRead)
+    }
+  }, [session?.token, canViewMyPortal, location.pathname])
   const currentRoute = routeForPath(location.pathname)
   const isPosRoute = location.pathname.includes('/pos')
 
@@ -659,6 +685,11 @@ export function AdminLayout() {
                   <path d="M4 20a8 8 0 0 1 16 0" />
                 </svg>
                 <span>پورتال من</span>
+                {portalUnreadCount > 0 ? (
+                  <span className="topbar-portal-badge" aria-label={`${portalUnreadCount} اعلان خوانده‌نشده`}>
+                    {toPersianNumber(portalUnreadCount)}
+                  </span>
+                ) : null}
               </NavLink>
             ) : null}
             <code className="topbar-chip ltr-text">{API_BASE_URL}</code>

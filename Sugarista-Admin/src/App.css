@@ -4644,6 +4644,21 @@ select:focus-visible {
   color: #fff;
 }
 
+.topbar-portal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 @media (max-width: 520px) {
   .topbar-portal-pill span {
     display: none;

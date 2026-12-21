@@ -36,6 +36,14 @@ function categoryLabel(cat) {
   return CATEGORIES.find((c) => c.key === cat || c.value === cat)?.label || cat
 }
 
+function todayTehranIso() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date())
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
 function formatToman(v) {
   return `${toPersianNumber(Math.round(Number(v) || 0))} تومان`
 }
@@ -84,7 +92,7 @@ export function BaristaKpiPage() {
     title: '',
     scoreImpact: 5,
     amountImpact: 0,
-    occurredDate: new Date().toISOString().slice(0, 10),
+    occurredDate: todayTehranIso(),
     reason: '',
     attachmentUrl: '',
   })
@@ -105,7 +113,7 @@ export function BaristaKpiPage() {
     employeeId: '',
     ingredientId: '',
     quantity: 1,
-    workDate: new Date().toISOString().slice(0, 10),
+    workDate: todayTehranIso(),
     reason: '',
   })
 

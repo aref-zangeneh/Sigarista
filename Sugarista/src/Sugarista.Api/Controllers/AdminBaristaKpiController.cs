@@ -177,6 +177,20 @@ public sealed class AdminBaristaKpiController : ControllerBase
         return Ok(new { marked = unread.Count });
     }
 
+    [HttpGet("me/unread-count")]
+    [RequirePermission(AdminPermissions.Hr.MyPortal)]
+    public async Task<IActionResult> GetMyUnreadCount(CancellationToken ct = default)
+    {
+        var employee = await ResolveCurrentEmployeeAsync(ct);
+        if (employee is null) return Ok(new { unreadCount = 0 });
+
+        var count = await _dbContext.StaffNotifications
+            .AsNoTracking()
+            .CountAsync(n => n.EmployeeId == employee.Id && !n.IsRead, ct);
+
+        return Ok(new { unreadCount = count });
+    }
+
     // ══════════════════════════════════════════════════════════════════════════
     // 2. ADMIN KPI & PAYROLL HUB (READ: KpiView | MUTATIONS: SUPERADMIN ONLY)
     // ══════════════════════════════════════════════════════════════════════════
@@ -628,9 +642,34 @@ public sealed class AdminBaristaKpiController : ControllerBase
         var adminUserId = ResolveCurrentAdminUserId();
         if (!adminUserId.HasValue) return null;
 
-        return await _dbContext.Employees
+        var direct = await _dbContext.Employees
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.AdminUserId == adminUserId.Value && e.IsActive, ct);
+        if (direct is not null)
+        {
+            return direct;
+        }
+
+        // Smart fallback (same as AdminHrController): match active employee by DisplayName if not yet explicitly linked
+        var adminUser = await _dbContext.AdminUsers
+            .AsNoTracking()
+            .Where(u => u.Id == adminUserId.Value)
+            .Select(u => new { u.DisplayName, u.Username })
+            .FirstOrDefaultAsync(ct);
+        if (adminUser is null)
+        {
+            return null;
+        }
+
+        var name = (adminUser.DisplayName ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            return await _dbContext.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.IsActive && e.PersianName == name, ct);
+        }
+
+        return null;
     }
 
     private static object MapLogDto(KpiLogEntry l) => new

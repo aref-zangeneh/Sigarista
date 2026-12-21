@@ -151,6 +151,7 @@ export function MyStaffPortalPage() {
     if (!token) return
     try {
       await apiRequest('/admin/kpi/me/notifications/read', { method: 'POST', token })
+      window.dispatchEvent(new Event('sugarista:kpi-notif-read'))
       await loadPortal()
     } catch {
       // ignore

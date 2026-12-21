@@ -132,7 +132,7 @@ function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = fal
 <body>
   <div class="sheet">
     <div class="head">
-      <h1>فاکتور فروش — شوگاریستا</h1>
+      <h1>فاکتور فروش — شوگریستا</h1>
       <div class="badge">کانال فروش: ${escapeHtml(invoice.sourceName)}</div>
     </div>
     <div class="meta">

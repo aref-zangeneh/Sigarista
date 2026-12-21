@@ -64,7 +64,7 @@ public sealed class ContentReminderEngine
 
         var cafeName = await _db.SiteSettings.AsNoTracking()
             .Select(s => s.CafeName)
-            .FirstOrDefaultAsync(ct) ?? "کافه شوگاریستا";
+            .FirstOrDefaultAsync(ct) ?? "کافه شوگریستا";
 
         var rules = await _db.ContentReminderRules.AsNoTracking()
             .Where(r => r.IsActive)
@@ -510,7 +510,7 @@ public sealed class ContentReminderEngine
     {
         var setting = await ContentPlanningSeeder.EnsureDefaultsAsync(_db, ct);
         var tz = ContentPlanningHelpers.ResolveTimeZone(setting.TimeZoneId);
-        var cafeName = await _db.SiteSettings.AsNoTracking().Select(s => s.CafeName).FirstOrDefaultAsync(ct) ?? "کافه شوگاریستا";
+        var cafeName = await _db.SiteSettings.AsNoTracking().Select(s => s.CafeName).FirstOrDefaultAsync(ct) ?? "کافه شوگریستا";
 
         string templateBody;
         if (!string.IsNullOrWhiteSpace(customBody))
@@ -539,7 +539,7 @@ public sealed class ContentReminderEngine
             ["TaskDescription"] = "بررسی نهایی نور و کپشن",
             ["DueDate"] = sampleDate,
             ["AssigneeName"] = actorName,
-            ["CampaignName"] = "کمپین یلدایی شوگاریستا",
+            ["CampaignName"] = "کمپین یلدایی شوگریستا",
             ["CafeName"] = cafeName
         });
 

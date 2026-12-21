@@ -656,7 +656,7 @@ export function AdminLayout() {
             </button>
             <div className="topbar-heading">
               <h1 className="topbar-title">{currentRoute?.label ?? 'پنل مدیریت'}</h1>
-              <p className="topbar-sub">پنل مدیریت شوگاریستا</p>
+              <p className="topbar-sub">پنل مدیریت شوگریستا</p>
             </div>
           </div>
 

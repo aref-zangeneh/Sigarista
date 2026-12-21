@@ -25,12 +25,12 @@ test('normalizeHexColor validates 6-digit hex and falls back safely', () => {
 test('normalizeAppearanceForm fills missing values and sanitizes invalid colors', () => {
   const form = normalizeAppearanceForm({
     primaryDeepColor: 'not-a-hex',
-    heroTitleHighlight: 'شوگاریستا پلاس',
+    heroTitleHighlight: 'شوگریستا پلاس',
     postsPerPage: 12,
     showHeroStats: false,
   })
   assert.equal(form.primaryDeepColor, '#0C344F')
-  assert.equal(form.heroTitleHighlight, 'شوگاریستا پلاس')
+  assert.equal(form.heroTitleHighlight, 'شوگریستا پلاس')
   assert.equal(form.postsPerPage, 12)
   assert.equal(form.showHeroStats, false)
   assert.equal(form.secondaryGoldColor, '#E5AA2F')

@@ -230,7 +230,7 @@ public class MaintenanceReminderDispatcher
             : string.Empty;
         var testTag = isTest ? " [پیام آزمایشی]" : string.Empty;
 
-        return $"یادآور سرویس دوره‌ای{testTag}: «{equipmentName} — {scheduleTitle}» سررسید {dueDate:yyyy/MM/dd}{overdueTag}. لطفاً اقدام کنید. شوگاریستا";
+        return $"یادآور سرویس دوره‌ای{testTag}: «{equipmentName} — {scheduleTitle}» سررسید {dueDate:yyyy/MM/dd}{overdueTag}. لطفاً اقدام کنید. شوگریستا";
     }
 
     internal static string BuildEmailSubject(string equipmentName, string scheduleTitle, int overdueDays, bool isTest)
@@ -257,7 +257,7 @@ public class MaintenanceReminderDispatcher
 
         return $"""
             <div style="font-family:Tahoma,Segoe UI,sans-serif;direction:rtl;text-align:right;line-height:1.9;">
-              <h3 style="margin:0 0 12px;color:#111827;">🔧 یادآور سرویس دوره‌ای — شوگاریستا</h3>
+              <h3 style="margin:0 0 12px;color:#111827;">🔧 یادآور سرویس دوره‌ای — شوگریستا</h3>
               <p><strong>تجهیز:</strong> {equipmentName}</p>
               <p><strong>کار لازم:</strong> {scheduleTitle}</p>
               <p><strong>تاریخ سررسید:</strong> {dueDate:yyyy/MM/dd}</p>

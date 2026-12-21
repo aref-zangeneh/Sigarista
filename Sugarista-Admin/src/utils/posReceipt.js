@@ -193,7 +193,7 @@ export function buildPosReceiptBundle(input) {
   const styleLayout = customerLayout?.style ?? {}
 
   const cafeName =
-    normalizeText(headerLayout.cafeName) || normalizeText(siteSettings?.cafeName) || 'شوگاریستا'
+    normalizeText(headerLayout.cafeName) || normalizeText(siteSettings?.cafeName) || 'شوگریستا'
   const subtitle =
     headerLayout.subtitle !== undefined && headerLayout.subtitle !== null
       ? normalizeText(headerLayout.subtitle)

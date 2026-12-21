@@ -154,7 +154,7 @@ public class GeminiContentService : IGeminiContentService
             .Select(s => s.CafeName)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var resolvedCafe = string.IsNullOrWhiteSpace(cafeName) ? "کافه شوگاریستا" : cafeName.Trim();
+        var resolvedCafe = string.IsNullOrWhiteSpace(cafeName) ? "کافه شوگریستا" : cafeName.Trim();
         var (systemPrompt, userPrompt) = BuildPrompts(section, title, resolvedCafe, request.Context, request.Tone, request.ExtraNotes);
 
         var rawJsonText = await CallGeminiAsync(

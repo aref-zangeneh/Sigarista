@@ -934,7 +934,7 @@ def customer_receipt(payload) -> Receipt:
     ornament_icon = str(style_section.get("ornamentIcon") or "☕")
     code_box_style = str(style_section.get("codeBoxStyle") or "rounded")
 
-    cafe_name = (header_section.get("cafeName") or "").strip() or header.get("cafeName") or "کافه شوگاریستا"
+    cafe_name = (header_section.get("cafeName") or "").strip() or header.get("cafeName") or "کافه شوگریستا"
     r.centered(cafe_name, fonts_header, bold=True, gap=6)
 
     subtitle = header_section.get("subtitle")

@@ -96,7 +96,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
     if (!token || !canEdit) return
     if (
       !window.confirm(
-        'آیا مطمئن هستید که می‌خواهید تمام رنگ‌ها و متن‌های قالب مجله به مقادیر پیش‌فرض استاندارد شوگاریستا برگردند؟',
+        'آیا مطمئن هستید که می‌خواهید تمام رنگ‌ها و متن‌های قالب مجله به مقادیر پیش‌فرض استاندارد شوگریستا برگردند؟',
       )
     ) {
       return
@@ -110,7 +110,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
         token,
       })
       setForm(normalizeAppearanceForm(defaults))
-      setMessage('ظاهر و متن‌های مجله به پالت استاندارد شوگاریستا بازنشانی شد.')
+      setMessage('ظاهر و متن‌های مجله به پالت استاندارد شوگریستا بازنشانی شد.')
     } catch (err) {
       setError(getReadableError(err))
     } finally {
@@ -128,7 +128,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
 
   return (
     <form className="blog-appearance-form" onSubmit={handleSave}>
-      {/* ── پیش‌نمایش زنده بنر بالای مجله و پالت شوگاریستا ── */}
+      {/* ── پیش‌نمایش زنده بنر بالای مجله و پالت شوگریستا ── */}
       <section className="panel">
         <div className="panel-head">
           <div>
@@ -146,7 +146,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
                   disabled={resetting || saving}
                   onClick={handleResetDefaults}
                 >
-                  {resetting ? 'در حال بازنشانی...' : 'بازگردانی به پیش‌فرض شوگاریستا'}
+                  {resetting ? 'در حال بازنشانی...' : 'بازگردانی به پیش‌فرض شوگریستا'}
                 </button>
                 <button type="submit" className="blog-primary-btn" disabled={saving}>
                   {saving ? 'در حال ذخیره...' : 'ذخیره تمام تنظیمات مجله'}
@@ -156,9 +156,9 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
           </div>
         </div>
 
-        {/* نوار مرجع پالت رنگ شوگاریستا */}
+        {/* نوار مرجع پالت رنگ شوگریستا */}
         <div className="blog-palette-strip">
-          <span className="blog-palette-title">پالت پیشنهادی شوگاریستا:</span>
+          <span className="blog-palette-title">پالت پیشنهادی شوگریستا:</span>
           {SUGARISTA_BRAND_PALETTE.map((sw) => (
             <button
               key={sw.hex}
@@ -369,7 +369,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
             <input
               type="text"
               maxLength={140}
-              placeholder="کافه و قنادی تخصصی شوگاریستا"
+              placeholder="کافه و قنادی تخصصی شوگریستا"
               value={form.headerBrandSubtitle}
               onChange={(e) => updateField('headerBrandSubtitle', e.target.value)}
             />
@@ -466,7 +466,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
             <input
               type="text"
               maxLength={80}
-              placeholder="شوگاریستا"
+              placeholder="شوگریستا"
               value={form.heroTitleHighlight}
               onChange={(e) => updateField('heroTitleHighlight', e.target.value)}
             />
@@ -926,7 +926,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
             <input
               type="text"
               maxLength={160}
-              placeholder="مجله طعم و زندگی شوگاریستا | راهنمای قهوه و قنادی"
+              placeholder="مجله طعم و زندگی شوگریستا | راهنمای قهوه و قنادی"
               value={form.homeMetaTitle}
               onChange={(e) => updateField('homeMetaTitle', e.target.value)}
             />
@@ -937,7 +937,7 @@ export function BlogAppearancePanel({ token, canEdit, setError, setMessage }) {
             <input
               type="text"
               maxLength={320}
-              placeholder="آموزش تخصصی دم‌آوری قهوه، شناخت دانه‌ها و هنر قنادی در مجله شوگاریستا."
+              placeholder="آموزش تخصصی دم‌آوری قهوه، شناخت دانه‌ها و هنر قنادی در مجله شوگریستا."
               value={form.homeMetaDescription}
               onChange={(e) => updateField('homeMetaDescription', e.target.value)}
             />

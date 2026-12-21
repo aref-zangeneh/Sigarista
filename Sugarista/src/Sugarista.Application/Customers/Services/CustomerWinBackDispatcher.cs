@@ -104,7 +104,7 @@ public class CustomerWinBackDispatcher
                 continue;
             }
 
-            var message = $"سلام {customer.PersianName} عزیز، دلتنگ حضورتان در کافه شوگاریستا هستیم! برای سفارش بعدی خود کد تخفیف «{WinBackDiscountCode}» را در سبد خرید وارد کنید.";
+            var message = $"سلام {customer.PersianName} عزیز، دلتنگ حضورتان در کافه شوگریستا هستیم! برای سفارش بعدی خود کد تخفیف «{WinBackDiscountCode}» را در سبد خرید وارد کنید.";
 
             try
             {

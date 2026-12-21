@@ -1071,7 +1071,7 @@ function CustomerEditor({ layout, update, onApplyPreset, siteSettings }) {
             <input
               type="text"
               value={footer.cafeNameText ?? ''}
-              placeholder={header.cafeName || siteSettings?.cafeName || 'مثلاً کافه و شیرینی‌پزی شوگاریستا'}
+              placeholder={header.cafeName || siteSettings?.cafeName || 'مثلاً کافه و شیرینی‌پزی شوگریستا'}
               onChange={(event) => update('customer.footer.cafeNameText', event.target.value)}
             />
           </label>

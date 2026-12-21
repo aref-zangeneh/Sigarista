@@ -4,7 +4,7 @@ public static class AffiliateNotificationMessages
 {
     public static string AccountApproved(string affiliateName, string? couponCode = null)
     {
-        var baseMsg = $"تبریک {affiliateName} عزیز! حساب همکاری در فروش شما در کافه شوگاریستا تایید و فعال شد.";
+        var baseMsg = $"تبریک {affiliateName} عزیز! حساب همکاری در فروش شما در کافه شوگریستا تایید و فعال شد.";
         return string.IsNullOrWhiteSpace(couponCode)
             ? $"{baseMsg} اکنون می‌توانید از پنل اختصاصی خود لینک و QR بسازید."
             : $"{baseMsg} کد تخفیف اختصاصی شما: {couponCode}";

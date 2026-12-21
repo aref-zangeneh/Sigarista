@@ -37,7 +37,7 @@
 
   function readLiveContext() {
     var path = window.location.pathname + window.location.search;
-    var title = document.title || 'منوی شوگاریستا';
+    var title = document.title || 'منوی شوگریستا';
     var section = 'منوی دیجیتال';
     var viewingItem = null;
     var activeCategory = null;

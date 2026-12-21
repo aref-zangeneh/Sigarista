@@ -441,7 +441,7 @@ public class MagController : ControllerBase
                      (p.Status == BlogPostStatus.Scheduled && p.PublishedAt <= now),
                 cancellationToken);
 
-        var cafeName = settings?.CafeName ?? "شوگاریستا";
+        var cafeName = settings?.CafeName ?? "شوگریستا";
         var appearance = BlogAppearanceResolver.Resolve(settings?.BlogSettingsJson, cafeName);
 
         var context = new MagSiteContext(

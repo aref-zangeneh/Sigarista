@@ -12,7 +12,7 @@ public class EmailOptions
 
     public string? FromAddress { get; set; }
 
-    public string FromName { get; set; } = "شوگاریستا";
+    public string FromName { get; set; } = "شوگریستا";
 
     public string? Username { get; set; }
 

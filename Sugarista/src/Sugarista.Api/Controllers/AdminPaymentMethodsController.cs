@@ -198,7 +198,7 @@ public sealed class AdminPaymentMethodsController : ControllerBase
             testOrderId,
             testAmount,
             sandbox.CallbackUrl,
-            "تست سلامت درگاه سندباکس شوگاریستا",
+            "تست سلامت درگاه سندباکس شوگریستا",
             ct);
 
         if (sandbox.SandboxDelayMs > 0)

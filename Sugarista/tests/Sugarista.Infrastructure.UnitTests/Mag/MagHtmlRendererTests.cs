@@ -8,7 +8,7 @@ public class MagHtmlRendererTests
     private static MagSiteContext Site(BlogAppearanceSettings? appearance = null, IReadOnlyList<MagHighlightCard>? highlights = null) =>
         new(
             "https://sugarista.ir",
-            "شوگاریستا",
+            "شوگریستا",
             "کافه تخصصی",
             "09120000000",
             "تهران",
@@ -30,7 +30,7 @@ public class MagHtmlRendererTests
         Assert.Contains("--mag-deep:#0C344F", html);
         Assert.Contains("--mag-gold:#E5AA2F", html);
         Assert.Contains("--mag-magenta:#AA3171", html);
-        Assert.Contains("mag-hero-highlight\">شوگاریستا", html);
+        Assert.Contains("mag-hero-highlight\">شوگریستا", html);
         Assert.Contains("\"@type\":\"Blog\"", html);
         Assert.Contains("id=\"mag-mobile-drawer\"", html);
     }

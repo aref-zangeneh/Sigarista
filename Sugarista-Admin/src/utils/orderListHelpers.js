@@ -85,13 +85,13 @@ export function formatShamsiToday() {
 export function buildWhatsAppOrderMessage({
   items = [],
   supplierName = '',
-  cafeName = 'کافه شوگاریستا',
+  cafeName = 'کافه شوگریستا',
   deliveryNote = '',
   generalNote = '',
 }) {
   const lines = []
   lines.push('سلام و وقت بخیر 🌿')
-  lines.push(`سفارش جدید از *${cafeName.trim() || 'کافه شوگاریستا'}*`)
+  lines.push(`سفارش جدید از *${cafeName.trim() || 'کافه شوگریستا'}*`)
   lines.push(`📅 ${formatShamsiToday()}`)
 
   if (supplierName.trim()) {
@@ -152,7 +152,7 @@ export function openOrderListPdfWindow({
   items = [],
   supplierName = '',
   supplierPhone = '',
-  cafeName = 'کافه شوگاریستا',
+  cafeName = 'کافه شوگریستا',
   deliveryNote = '',
   generalNote = '',
   batchCode = '',
@@ -357,7 +357,7 @@ export function openOrderListPdfWindow({
 
     <div class="header">
       <div class="brand">
-        <h1>${escapeHtml(cafeName || 'کافه شوگاریستا')}</h1>
+        <h1>${escapeHtml(cafeName || 'کافه شوگریستا')}</h1>
         <p>برگه لیست سفارش به تأمین‌کننده (Order List)</p>
       </div>
       <div class="meta">

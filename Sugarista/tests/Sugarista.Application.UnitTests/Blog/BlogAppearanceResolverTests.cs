@@ -15,7 +15,7 @@ public class BlogAppearanceResolverTests
         Assert.Equal("#FAF8F3", defaults.PageBackgroundColor);
         Assert.Equal("light", defaults.DefaultColorMode);
         Assert.Equal("S", defaults.BrandMonogram);
-        Assert.Equal("شوگاریستا", defaults.HeroTitleHighlight);
+        Assert.Equal("شوگریستا", defaults.HeroTitleHighlight);
         Assert.Equal(9, defaults.PostsPerPage);
     }
 
@@ -31,7 +31,7 @@ public class BlogAppearanceResolverTests
             DefaultColorMode = "dark",
             ShowThemeToggle = false,
             BrandMonogram = "ش",
-            HeaderBrandTitle = "شوگاریستا پلاس",
+            HeaderBrandTitle = "شوگریستا پلاس",
             HeaderBrandSubtitle = "کافه تخصصی قهوه و دسر",
             HeroBadgeText = "خوش آمدید به مجله تخصصی",
             HeroTitlePrefix = "مجله اختصاصی",
@@ -59,7 +59,7 @@ public class BlogAppearanceResolverTests
         Assert.Equal("dark", resolved.DefaultColorMode);
         Assert.False(resolved.ShowThemeToggle);
         Assert.Equal("ش", resolved.BrandMonogram);
-        Assert.Equal("شوگاریستا پلاس", resolved.HeaderBrandTitle);
+        Assert.Equal("شوگریستا پلاس", resolved.HeaderBrandTitle);
         Assert.Equal("قهوه و شیرینی", resolved.HeroTitleHighlight);
         Assert.Equal(12, resolved.PostsPerPage);
         Assert.False(resolved.ShowFeaturedSection);

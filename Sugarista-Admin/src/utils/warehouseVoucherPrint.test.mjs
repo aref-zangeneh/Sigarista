@@ -62,7 +62,7 @@ test('buildWarehouseVoucherHtml renders formal Persian GRN/GIV and cancelled wat
         },
       ],
     },
-    { cafeName: 'شوگاریستا' },
+    { cafeName: 'شوگریستا' },
   )
 
   assert.match(receiptHtml, /رسید ورود کالا به انبار/)

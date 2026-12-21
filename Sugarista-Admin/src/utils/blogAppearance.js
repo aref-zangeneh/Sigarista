@@ -1,14 +1,14 @@
 export const SUGARISTA_BRAND_PALETTE = [
-  { name: 'آبی نفتی شوگاریستا', hex: '#0C344F', role: 'پس‌زمینه هدر و هیرو' },
+  { name: 'آبی نفتی شوگریستا', hex: '#0C344F', role: 'پس‌زمینه هدر و هیرو' },
   { name: 'طلایی زعفرانی', hex: '#E5AA2F', role: 'لوگو، کلمه برجسته و دکمه‌ها' },
-  { name: 'سرخابی شوگاریستا', hex: '#AA3171', role: 'خط زیر عنوان و بج‌ها' },
+  { name: 'سرخابی شوگریستا', hex: '#AA3171', role: 'خط زیر عنوان و بج‌ها' },
   { name: 'کرم روشن مجله', hex: '#FAF8F3', role: 'پس‌زمینه صفحه در حالت روز' },
   { name: 'سبز نعنایی تیره', hex: '#1F7A55', role: 'برچسب مکمل دسته‌بندی' },
 ]
 
 export const HIGHLIGHT_THEME_OPTIONS = [
-  { value: 'teal', label: 'آبی نفتی شوگاریستا (#0C344F)', color: '#0C344F' },
-  { value: 'magenta', label: 'سرخابی شوگاریستا (#AA3171)', color: '#AA3171' },
+  { value: 'teal', label: 'آبی نفتی شوگریستا (#0C344F)', color: '#0C344F' },
+  { value: 'magenta', label: 'سرخابی شوگریستا (#AA3171)', color: '#AA3171' },
   { value: 'gold', label: 'طلایی زعفرانی (#E5AA2F)', color: '#E5AA2F' },
 ]
 
@@ -23,7 +23,7 @@ export const DEFAULT_BLOG_APPEARANCE = {
   brandMonogram: 'S',
   brandLogoImageUrl: '',
   headerBrandTitle: 'Sugarista',
-  headerBrandSubtitle: 'کافه و قنادی تخصصی شوگاریستا',
+  headerBrandSubtitle: 'کافه و قنادی تخصصی شوگریستا',
   headerHomeLinkLabel: 'صفحه اول مجله',
   headerSearchPlaceholder: 'جستجو در مقالات، قهوه، شیرینی...',
   headerCtaLabel: 'مشاهده منوی کافه',
@@ -31,7 +31,7 @@ export const DEFAULT_BLOG_APPEARANCE = {
 
   heroBadgeText: 'داستان دانه‌های قهوه، شیرینی‌های دست‌ساز و لحظه‌های شیرین',
   heroTitlePrefix: 'مجله طعم و زندگی',
-  heroTitleHighlight: 'شوگاریستا',
+  heroTitleHighlight: 'شوگریستا',
   heroTitleSuffix: '',
   heroSubtitle:
     'اینجا درباره رازهای عصاره‌گیری اسپرسوی بی‌نقص، هنر قنادی، داستان‌های پشت بار کافه و سبک زندگی کافه‌نشینی می‌خوانید.',
@@ -47,7 +47,7 @@ export const DEFAULT_BLOG_APPEARANCE = {
   featuredBadgeLabel: 'پیشنهاد سرآشپز و باریستا',
   featuredReadButtonLabel: 'مطالعه کامل مقاله',
   showHighlightsSection: true,
-  highlightsSectionEyebrow: 'پشت بار شوگاریستا',
+  highlightsSectionEyebrow: 'پشت بار شوگریستا',
   highlightsSectionTitle: 'نکات طلایی قهوه و شیرینی',
   archiveSectionEyebrow: 'تازه‌ترین نوشته‌ها',
   archiveSectionTitle: 'آرشیو مقالات مجله',
@@ -68,16 +68,16 @@ export const DEFAULT_BLOG_APPEARANCE = {
   cafeCtaEyebrow: 'تجربه حضوری و سفارش آنلاین',
   cafeCtaTitle: 'هوس یک اسپرسوی تازه یا شیرینی دست‌ساز کردید؟',
   cafeCtaDescription:
-    'در منوی دیجیتال شوگاریستا جدیدترین نوشیدنی‌های تخصصی، کیک‌ها و دسرهای پخت روز را ببینید و همین الان آنلاین سفارش دهید.',
+    'در منوی دیجیتال شوگریستا جدیدترین نوشیدنی‌های تخصصی، کیک‌ها و دسرهای پخت روز را ببینید و همین الان آنلاین سفارش دهید.',
   cafeCtaButtonLabel: 'ورود به منوی دیجیتال و سفارش',
   cafeCtaButtonUrl: '/',
   cafeCtaImageUrl: '',
 
   footerDescription:
-    'مجله تخصصی طعم، قهوه و قنادی شوگاریستا؛ جایی برای کشف داستان دانه‌ها، رسپی‌های دقیق و لحظه‌های شیرین کافه‌نشینی.',
+    'مجله تخصصی طعم، قهوه و قنادی شوگریستا؛ جایی برای کشف داستان دانه‌ها، رسپی‌های دقیق و لحظه‌های شیرین کافه‌نشینی.',
   footerCategoriesHeading: 'موضوعات مجله',
   footerQuickLinksHeading: 'لینک‌های کاربردی',
-  footerCopyrightText: 'تمامی حقوق برای کافه و قنادی تخصصی شوگاریستا محفوظ است.',
+  footerCopyrightText: 'تمامی حقوق برای کافه و قنادی تخصصی شوگریستا محفوظ است.',
   homeMetaTitle: '',
   homeMetaDescription: '',
 

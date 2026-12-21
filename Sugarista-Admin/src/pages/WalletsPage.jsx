@@ -132,7 +132,7 @@ export function WalletsPage() {
           walletCashbackSmsMinOrderAmount: String(data.settings.walletCashbackSmsMinOrderAmount ?? 0),
           walletCashbackSmsTemplate:
             data.settings.walletCashbackSmsTemplate ||
-            'سلام {name} عزیز، از خریدتان در کافه شوگاریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.',
+            'سلام {name} عزیز، از خریدتان در کافه شوگریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.',
         })
       }
     } catch (err) {
@@ -1703,7 +1703,7 @@ export function WalletsPage() {
                   type="text"
                   required
                   maxLength={300}
-                  placeholder={bulkMode === 'credit' ? 'مثلاً: هدیه ویژه مشتریان شوگاریستا' : 'مثلاً: اصلاح گروهی اعتبار'}
+                  placeholder={bulkMode === 'credit' ? 'مثلاً: هدیه ویژه مشتریان شوگریستا' : 'مثلاً: اصلاح گروهی اعتبار'}
                   value={bulkDescription}
                   onChange={(e) => setBulkDescription(e.target.value)}
                 />

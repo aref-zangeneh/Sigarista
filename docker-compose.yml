@@ -61,14 +61,14 @@ services:
       Payment__AllowMockInProduction: ${Payment__AllowMockInProduction:-false}
       PrintAgent__ApiKey: ${PRINT_AGENT_KEY:-Sg-printagent-4f7c2a91e8b3d605-Aa1!}
       Sms__Provider: ${Sms__Provider:-Logging}
-      Sms__CafeName: ${Sms__CafeName:-شوگاریستا}
+      Sms__CafeName: ${Sms__CafeName:-شوگریستا}
       Sms__ApiKey: ${Sms__ApiKey:-}
       Sms__Sender: ${Sms__Sender:-}
       Email__Provider: ${Email__Provider:-Logging}
       Email__Host: ${Email__Host:-}
       Email__Port: ${Email__Port:-587}
       Email__FromAddress: ${Email__FromAddress:-maintenance@sugarista.local}
-      Email__FromName: ${Email__FromName:-شوگاریستا}
+      Email__FromName: ${Email__FromName:-شوگریستا}
       Email__Username: ${Email__Username:-}
       Email__Password: ${Email__Password:-}
       Email__UseSsl: ${Email__UseSsl:-true}

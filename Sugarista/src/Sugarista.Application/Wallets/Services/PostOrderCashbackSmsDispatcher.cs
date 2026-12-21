@@ -22,7 +22,7 @@ public record PostOrderCashbackSmsDispatchResultDto(
 public class PostOrderCashbackSmsDispatcher
 {
     public const string DefaultTemplate =
-        "سلام {name} عزیز، از خریدتان در کافه شوگاریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.";
+        "سلام {name} عزیز، از خریدتان در کافه شوگریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.";
 
     private static readonly TimeSpan TehranOffset = TimeSpan.FromHours(3.5);
     private static readonly TimeSpan MaxOrderAgeLookback = TimeSpan.FromDays(14);

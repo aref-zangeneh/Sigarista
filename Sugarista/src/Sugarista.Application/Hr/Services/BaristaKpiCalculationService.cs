@@ -393,7 +393,7 @@ public sealed class BaristaKpiCalculationService
             {
                 await _smsSender.SendAsync(
                     employee.PhoneNumber,
-                    $"شوگاریستا | {title}\n{message}",
+                    $"شوگریستا | {title}\n{message}",
                     ct);
                 smsSent = true;
             }

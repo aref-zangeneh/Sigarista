@@ -86,7 +86,7 @@ function ThemeBadgeEmblem({ themeKey }) {
 const SEASONAL_THEMES = [
   {
     key: 'default',
-    name: 'دیفالت شوگاریستا',
+    name: 'دیفالت شوگریستا',
     desc: 'تم اصلی و کلاسیک کافه (حالت پیش‌فرض)',
     gradient: 'linear-gradient(135deg, #241b15 0%, #a66c2e 100%)',
   },
@@ -234,7 +234,7 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
         ? 'زمان‌بندی‌شده (در انتظار زمان شروع)'
         : status?.scheduleState === 'Expired'
           ? 'موعد به پایان رسیده — منو خودکار به حالت دیفالت برگشته است'
-          : 'غیرفعال — منو روی حالت دیفالت شوگاریستا است'
+          : 'غیرفعال — منو روی حالت دیفالت شوگریستا است'
 
   return (
     <section id="settings-seasonal-theme" className="panel settings-section" style={{ marginTop: '1rem' }}>
@@ -371,7 +371,7 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
                 </span>
                 <input
                   maxLength={240}
-                  placeholder="مثلاً یلداتون مبارک؛ بلندترین شب سال در کافه شوگاریستا..."
+                  placeholder="مثلاً یلداتون مبارک؛ بلندترین شب سال در کافه شوگریستا..."
                   value={bannerText}
                   onChange={(e) => setBannerText(e.target.value)}
                 />

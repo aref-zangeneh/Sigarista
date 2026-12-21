@@ -139,7 +139,7 @@ public class ReceiptLayoutTests
                     Header: new CustomerHeaderPatch(
                         ShowAddress: true,
                         ShowPhone: true,
-                        CafeName: "کافه قنادی شوگاریستا",
+                        CafeName: "کافه قنادی شوگریستا",
                         Subtitle: "Specialty Coffee & Pastry",
                         CustomAddress: "تهران، جردن، پلاک ۵",
                         CustomPhone: "۰۲۱-۸۸۷۷۶۶۵۵",
@@ -154,7 +154,7 @@ public class ReceiptLayoutTests
                         ShowThanks: true,
                         ShowCafeName: true,
                         ThanksText: "از حضور گرم شما سپاسگزاریم ✨",
-                        CafeNameText: "کافه قنادی شوگاریستا — شعبه جردن",
+                        CafeNameText: "کافه قنادی شوگریستا — شعبه جردن",
                         ShowWifi: true,
                         WifiSsid: "Sugarista_Guest",
                         WifiPassword: "coffee2026",
@@ -171,7 +171,7 @@ public class ReceiptLayoutTests
         var json = ReceiptLayoutJsonParser.Serialize(resolved);
         var parsed = ReceiptLayoutJsonParser.Parse(json);
 
-        Assert.Equal("کافه قنادی شوگاریستا", parsed.Customer.Header.CafeName);
+        Assert.Equal("کافه قنادی شوگریستا", parsed.Customer.Header.CafeName);
         Assert.Equal("Specialty Coffee & Pastry", parsed.Customer.Header.Subtitle);
         Assert.Equal("۴۱۱۱۲۲۲۲۳۳۳۳", parsed.Customer.Header.TaxId);
         Assert.True(parsed.Customer.Totals.ShowItemCount);
@@ -180,7 +180,7 @@ public class ReceiptLayoutTests
         Assert.Equal("@sugarista.cafe", parsed.Customer.Footer.InstagramHandle);
         Assert.True(parsed.Customer.Footer.ShowQrCode);
         Assert.Equal("https://sugarista.ir", parsed.Customer.Footer.QrCodeUrl);
-        Assert.Equal("کافه قنادی شوگاریستا — شعبه جردن", parsed.Customer.Footer.CafeNameText);
+        Assert.Equal("کافه قنادی شوگریستا — شعبه جردن", parsed.Customer.Footer.CafeNameText);
         Assert.Equal(32, parsed.Customer.Fonts.TopPadding);
         Assert.Equal(110, parsed.Customer.Fonts.BottomPadding);
         Assert.Equal("dotted", parsed.Customer.Style?.DividerStyle);

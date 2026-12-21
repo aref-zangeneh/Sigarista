@@ -71,7 +71,7 @@ public class ContentPlanningTests
         var body = "یادآوری {CafeName}: {AssigneeName} عزیز، تا {OccasionTitle} ({EventDate}) فقط {DaysRemaining} روز باقی مانده. وظیفه: {TaskTitle} - {TaskDescription} | مهلت: {DueDate} | کمپین: {CampaignName}";
         var rendered = ContentPlanningHelpers.RenderSmsTemplate(body, new Dictionary<string, string?>
         {
-            ["CafeName"] = "شوگاریستا",
+            ["CafeName"] = "شوگریستا",
             ["AssigneeName"] = "سارا",
             ["OccasionTitle"] = "شب یلدا",
             ["EventDate"] = "1405/09/30",
@@ -82,7 +82,7 @@ public class ContentPlanningTests
             ["CampaignName"] = "کمپین یلدا"
         });
 
-        Assert.Contains("شوگاریستا", rendered);
+        Assert.Contains("شوگریستا", rendered);
         Assert.Contains("سارا", rendered);
         Assert.Contains("شب یلدا", rendered);
         Assert.Contains("1405/09/30", rendered);

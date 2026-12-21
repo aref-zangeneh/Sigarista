@@ -248,7 +248,7 @@ public class AdminCustomerDemandsController : ApiControllerBase
         }
 
         var smsBody = string.IsNullOrWhiteSpace(request.CustomMessage)
-            ? $"خبر خوب از کافه شوگاریستا! «{itemName}» که قبلاً درخواست کرده بودید، به منو اضافه شد. منتظر حضورتان هستیم!"
+            ? $"خبر خوب از کافه شوگریستا! «{itemName}» که قبلاً درخواست کرده بودید، به منو اضافه شد. منتظر حضورتان هستیم!"
             : request.CustomMessage.Trim();
 
         var sentCount = 0;

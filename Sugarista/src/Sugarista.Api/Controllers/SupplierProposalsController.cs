@@ -82,7 +82,7 @@ public sealed class SupplierProposalsController : ControllerBase
         return Ok(new
         {
             trackingCode = proposal.TrackingCode,
-            message = "پیشنهاد همکاری و معرفی محصول شما با موفقیت ثبت شد. تیم خرید شوگاریستا پس از بررسی با شما تماس می‌گیرد."
+            message = "پیشنهاد همکاری و معرفی محصول شما با موفقیت ثبت شد. تیم خرید شوگریستا پس از بررسی با شما تماس می‌گیرد."
         });
     }
 

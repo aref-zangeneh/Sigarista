@@ -32,7 +32,7 @@ public sealed class SmsGatewayRouter(
     {
         if (await UseGatewayAsync(cancellationToken))
         {
-            var defaultBody = $"سلام {customerName} عزیز، سفارش شما با کد {trackingCode} آماده شد. نوشیدنی‌های شوگاریستا در انتظار شماست.";
+            var defaultBody = $"سلام {customerName} عزیز، سفارش شما با کد {trackingCode} آماده شد. نوشیدنی‌های شوگریستا در انتظار شماست.";
             var body = await ResolveTemplateBodyAsync(
                 ["order-ready", "آماده شدن سفارش"],
                 defaultBody,
@@ -60,7 +60,7 @@ public sealed class SmsGatewayRouter(
         int estimatedMinutes,
         CancellationToken cancellationToken = default)
     {
-        var defaultBody = $"سلام {customerName} عزیز، آماده‌سازی سفارش {trackingCode} شما در کافه شوگاریستا شروع شد. زمان تقریبی آماده شدن: {estimatedMinutes} دقیقه.";
+        var defaultBody = $"سلام {customerName} عزیز، آماده‌سازی سفارش {trackingCode} شما در کافه شوگریستا شروع شد. زمان تقریبی آماده شدن: {estimatedMinutes} دقیقه.";
         var body = await ResolveTemplateBodyAsync(
             ["order-preparing", "شروع آماده‌سازی سفارش"],
             defaultBody,

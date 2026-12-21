@@ -144,7 +144,7 @@ public static class MagHtmlRenderer
         int totalCount)
     {
         var ui = site.Appearance;
-        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگاریستا" : site.CafeName;
+        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگریستا" : site.CafeName;
         var isMainHome = activeCategory is null &&
                          string.IsNullOrWhiteSpace(activeTag) &&
                          string.IsNullOrWhiteSpace(searchQuery) &&
@@ -365,7 +365,7 @@ public static class MagHtmlRenderer
     {
         var ui = site.Appearance;
         var post = vm.Post;
-        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگاریستا" : site.CafeName;
+        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگریستا" : site.CafeName;
         var pageTitle = !string.IsNullOrWhiteSpace(vm.MetaTitle)
             ? vm.MetaTitle
             : $"{post.Title} | مجله {cafe}";
@@ -711,7 +711,7 @@ public static class MagHtmlRenderer
 
     public static string RenderRssFeedXml(MagSiteContext site, IReadOnlyList<MagPostCard> posts)
     {
-        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگاریستا" : site.CafeName;
+        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگریستا" : site.CafeName;
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.AppendLine("<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">");
@@ -881,7 +881,7 @@ public static class MagHtmlRenderer
             var href = $"/mag/{Uri.EscapeDataString(heroPost.Slug)}";
             var media = !string.IsNullOrWhiteSpace(heroPost.CoverImageUrl)
                 ? $"<img src=\"{Enc(heroPost.CoverImageUrl)}\" alt=\"{Enc(heroPost.CoverImageAlt ?? heroPost.Title)}\" fetchpriority=\"high\" decoding=\"async\" />"
-                : RenderIllustratedArtwork(heroPost.CategoryName ?? "مجله شوگاریستا", heroPost.CategoryAccent, 0);
+                : RenderIllustratedArtwork(heroPost.CategoryName ?? "مجله شوگریستا", heroPost.CategoryAccent, 0);
 
             heroSpotlightCard = $"""
                 <a class="mag-hero-showcase-card" href="{href}">
@@ -1367,7 +1367,7 @@ public static class MagHtmlRenderer
         bool includeArticleScript)
     {
         var ui = site.Appearance;
-        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگاریستا" : site.CafeName;
+        var cafe = string.IsNullOrWhiteSpace(site.CafeName) ? "شوگریستا" : site.CafeName;
         var absImage = ResolveAbsoluteUrl(site.BaseUrl, ogImage);
         var robots = noIndex ? "noindex, follow" : "index, follow, max-image-preview:large, max-snippet:-1";
         var defaultMode = ui.DefaultColorMode == "dark" ? "dark" : "light";

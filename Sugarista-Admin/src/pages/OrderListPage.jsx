@@ -166,7 +166,7 @@ export function OrderListPage() {
       buildWhatsAppOrderMessage({
         items: exportItems,
         supplierName: exportSupplierName,
-        cafeName: 'کافه شوگاریستا',
+        cafeName: 'کافه شوگریستا',
         deliveryNote,
         generalNote,
       }),
@@ -563,7 +563,7 @@ export function OrderListPage() {
       items: exportItems,
       supplierName: exportSupplierName,
       supplierPhone: exportPhone,
-      cafeName: 'کافه شوگاریستا',
+      cafeName: 'کافه شوگریستا',
       deliveryNote,
       generalNote,
     })
@@ -1066,7 +1066,7 @@ export function OrderListPage() {
             <label>
               <span>نام تأمین‌کننده (در متن/PDF)</span>
               <input
-                placeholder="مثلاً قنادی شوگاریستا"
+                placeholder="مثلاً قنادی شوگریستا"
                 value={exportSupplierName}
                 onChange={(e) => {
                   setExportSupplierName(e.target.value)

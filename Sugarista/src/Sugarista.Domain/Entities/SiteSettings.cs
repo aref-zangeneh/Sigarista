@@ -340,7 +340,7 @@ public class SiteSettings : BaseAuditableEntity
     /// Editable Persian SMS template supporting {name}, {cashback}, {balance}, {orderTotal}, {code}.
     /// </summary>
     public string WalletCashbackSmsTemplate { get; set; } =
-        "سلام {name} عزیز، از خریدتان در کافه شوگاریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.";
+        "سلام {name} عزیز، از خریدتان در کافه شوگریستا سپاسگزاریم! مبلغ {cashback} تومان کش‌بک به کیف پول شما اضافه شد (موجودی فعلی: {balance} تومان). منتظر دیدار دوباره شما هستیم.";
 
     /// <summary>Master switch for the custom drink builder in the digital menu.</summary>
     public bool CustomDrinkBuilderEnabled { get; set; } = true;

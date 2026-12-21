@@ -128,7 +128,7 @@ function formatShamsiDateOnly(dateOnlyStr) {
 export function buildWarehouseVoucherHtml(voucher, siteSettings = {}) {
   const isReceipt = voucher.voucherType === 'Receipt'
   const isCancelled = voucher.status === 'Cancelled'
-  const cafeName = siteSettings?.cafeName || 'شوگاریستا'
+  const cafeName = siteSettings?.cafeName || 'شوگریستا'
   const title = isReceipt ? 'رسید ورود کالا به انبار' : 'سند / حواله خروج کالا از انبار'
   const counterpartyTitle = isReceipt ? 'تحویل‌دهنده' : 'تحویل‌گیرنده / واحد مقصد'
   const accent = isReceipt ? '#047857' : '#b45309'

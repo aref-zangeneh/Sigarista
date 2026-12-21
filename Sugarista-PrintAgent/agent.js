@@ -539,7 +539,7 @@ function startLocalHttpServer(config) {
       if (req.method === "POST" && urlPath === "/test") {
         const { payload, copies, trackingCode } = normalizePrintRequest({
           customer: {
-            cafeName: "شوگاریستا",
+            cafeName: "شوگریستا",
             address: "تهران",
             contactPhone: "021-00000000",
             trackingCode: "TEST-001",

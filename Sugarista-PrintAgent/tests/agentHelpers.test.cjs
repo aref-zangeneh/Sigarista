@@ -118,7 +118,7 @@ test("primer contains only print-safe bytes (NULs + ESC/@ pairs)", () => {
 test("normalizePrintRequest converts POS customer+barista bundle into render.py payload", () => {
   const { payload, copies, trackingCode } = normalizePrintRequest({
     customer: {
-      cafeName: "شوگاریستا",
+      cafeName: "شوگریستا",
       address: "تهران",
       contactPhone: "021-12345678",
       trackingCode: "SG-POS123",
@@ -155,7 +155,7 @@ test("normalizePrintRequest converts POS customer+barista bundle into render.py 
 
   assert.strictEqual(trackingCode, "SG-POS123");
   assert.deepStrictEqual(copies, ["customer", "barista"]);
-  assert.strictEqual(payload.header.cafeName, "شوگاریستا");
+  assert.strictEqual(payload.header.cafeName, "شوگریستا");
   assert.strictEqual(payload.order.code, "SG-POS123");
   assert.strictEqual(payload.order.tableLabel, "۴");
   assert.strictEqual(payload.items.length, 1);

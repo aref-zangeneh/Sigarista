@@ -29,7 +29,7 @@ public sealed record BlogAppearanceSettings
     public string BrandMonogram { get; init; } = "S";
     public string? BrandLogoImageUrl { get; init; }
     public string HeaderBrandTitle { get; init; } = "Sugarista";
-    public string HeaderBrandSubtitle { get; init; } = "کافه و قنادی تخصصی شوگاریستا";
+    public string HeaderBrandSubtitle { get; init; } = "کافه و قنادی تخصصی شوگریستا";
     public string HeaderHomeLinkLabel { get; init; } = "صفحه اول مجله";
     public string HeaderSearchPlaceholder { get; init; } = "جستجو در مقالات، قهوه، شیرینی...";
     public string HeaderCtaLabel { get; init; } = "مشاهده منوی کافه";
@@ -38,7 +38,7 @@ public sealed record BlogAppearanceSettings
     // 3. Main Hero Banner (/mag)
     public string HeroBadgeText { get; init; } = "داستان دانه‌های قهوه، شیرینی‌های دست‌ساز و لحظه‌های شیرین";
     public string HeroTitlePrefix { get; init; } = "مجله طعم و زندگی";
-    public string HeroTitleHighlight { get; init; } = "شوگاریستا";
+    public string HeroTitleHighlight { get; init; } = "شوگریستا";
     public string HeroTitleSuffix { get; init; } = string.Empty;
     public string HeroSubtitle { get; init; } = "اینجا درباره رازهای عصاره‌گیری اسپرسوی بی‌نقص، هنر قنادی، داستان‌های پشت بار کافه و سبک زندگی کافه‌نشینی می‌خوانید.";
     public string HeroPrimaryButtonLabel { get; init; } = "شروع مطالعه مقالات";
@@ -54,7 +54,7 @@ public sealed record BlogAppearanceSettings
     public string FeaturedBadgeLabel { get; init; } = "پیشنهاد سرآشپز و باریستا";
     public string FeaturedReadButtonLabel { get; init; } = "مطالعه کامل مقاله";
     public bool ShowHighlightsSection { get; init; } = true;
-    public string HighlightsSectionEyebrow { get; init; } = "پشت بار شوگاریستا";
+    public string HighlightsSectionEyebrow { get; init; } = "پشت بار شوگریستا";
     public string HighlightsSectionTitle { get; init; } = "نکات طلایی قهوه و شیرینی";
     public string ArchiveSectionEyebrow { get; init; } = "تازه‌ترین نوشته‌ها";
     public string ArchiveSectionTitle { get; init; } = "آرشیو مقالات مجله";
@@ -76,16 +76,16 @@ public sealed record BlogAppearanceSettings
     public bool ShowCafeCtaBanner { get; init; } = true;
     public string CafeCtaEyebrow { get; init; } = "تجربه حضوری و سفارش آنلاین";
     public string CafeCtaTitle { get; init; } = "هوس یک اسپرسوی تازه یا شیرینی دست‌ساز کردید؟";
-    public string CafeCtaDescription { get; init; } = "در منوی دیجیتال شوگاریستا جدیدترین نوشیدنی‌های تخصصی، کیک‌ها و دسرهای پخت روز را ببینید و همین الان آنلاین سفارش دهید.";
+    public string CafeCtaDescription { get; init; } = "در منوی دیجیتال شوگریستا جدیدترین نوشیدنی‌های تخصصی، کیک‌ها و دسرهای پخت روز را ببینید و همین الان آنلاین سفارش دهید.";
     public string CafeCtaButtonLabel { get; init; } = "ورود به منوی دیجیتال و سفارش";
     public string CafeCtaButtonUrl { get; init; } = "/";
     public string? CafeCtaImageUrl { get; init; }
 
     // 7. Footer & Base SEO
-    public string FooterDescription { get; init; } = "مجله تخصصی طعم، قهوه و قنادی شوگاریستا؛ جایی برای کشف داستان دانه‌ها، رسپی‌های دقیق و لحظه‌های شیرین کافه‌نشینی.";
+    public string FooterDescription { get; init; } = "مجله تخصصی طعم، قهوه و قنادی شوگریستا؛ جایی برای کشف داستان دانه‌ها، رسپی‌های دقیق و لحظه‌های شیرین کافه‌نشینی.";
     public string FooterCategoriesHeading { get; init; } = "موضوعات مجله";
     public string FooterQuickLinksHeading { get; init; } = "لینک‌های کاربردی";
-    public string FooterCopyrightText { get; init; } = "تمامی حقوق برای کافه و قنادی تخصصی شوگاریستا محفوظ است.";
+    public string FooterCopyrightText { get; init; } = "تمامی حقوق برای کافه و قنادی تخصصی شوگریستا محفوظ است.";
     public string HomeMetaTitle { get; init; } = string.Empty;
     public string HomeMetaDescription { get; init; } = string.Empty;
 

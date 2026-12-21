@@ -10,5 +10,5 @@ public class SmsOptions
 
     public string? Sender { get; set; }
 
-    public string CafeName { get; set; } = "شوگاریستا";
+    public string CafeName { get; set; } = "شوگریستا";
 }

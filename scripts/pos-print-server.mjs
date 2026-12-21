@@ -128,7 +128,7 @@ async function handleTestPrint() {
     customer: {
       type: 'customer',
       title: 'رسید مشتری',
-      cafeName: 'شوگاریستا',
+      cafeName: 'شوگریستا',
       address: 'تهران',
       contactPhone: '021-00000000',
       trackingCode: 'TEST-001',
@@ -153,7 +153,7 @@ async function handleTestPrint() {
     barista: {
       type: 'barista',
       title: 'رسید باریستا',
-      cafeName: 'شوگاریستا',
+      cafeName: 'شوگریستا',
       trackingCode: 'TEST-001',
       printedAt: new Date().toLocaleString('fa-IR'),
       guestName: 'مهمان',

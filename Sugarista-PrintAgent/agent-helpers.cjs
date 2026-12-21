@@ -165,7 +165,7 @@ function normalizePrintRequest(body = {}) {
   const payload = {
     copyType: "Customer",
     header: {
-      cafeName: String(customer.cafeName || barista.cafeName || "شوگاریستا"),
+      cafeName: String(customer.cafeName || barista.cafeName || "شوگریستا"),
       address: String(customer.address || "") || null,
       contactPhone: String(customer.contactPhone || "") || null,
     },

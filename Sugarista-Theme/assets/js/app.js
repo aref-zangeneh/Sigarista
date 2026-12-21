@@ -464,7 +464,7 @@ document.addEventListener("alpine:init", () => {
       const presets = {
         yalda: {
           crestLabel: "ویژه شب یلدا",
-          defaultText: "یلداتون مبارک؛ بلندترین شب سال با عطر قهوه و شیرینی‌های تازه شوگاریستا",
+          defaultText: "یلداتون مبارک؛ بلندترین شب سال با عطر قهوه و شیرینی‌های تازه شوگریستا",
           primarySvg: SVG.pomegranate,
           secondarySvg: SVG.watermelon,
           ornamentSvg: SVG.yaldaOrnament,
@@ -474,7 +474,7 @@ document.addEventListener("alpine:init", () => {
         },
         nowruz: {
           crestLabel: "ویژه بهار و نوروز",
-          defaultText: "نوروزتان پیروز؛ سالی سرشار از طراوت بهار، لبخند و قهوه‌های ناب در شوگاریستا",
+          defaultText: "نوروزتان پیروز؛ سالی سرشار از طراوت بهار، لبخند و قهوه‌های ناب در شوگریستا",
           primarySvg: SVG.sabzeh,
           secondarySvg: SVG.blossom,
           ornamentSvg: SVG.nowruzOrnament,
@@ -483,7 +483,7 @@ document.addEventListener("alpine:init", () => {
         },
         christmas: {
           crestLabel: "ویژه کریسمس و سال نو",
-          defaultText: "کریسمس و سال نو میلادی مبارک؛ لحظه‌های گرم زمستانی در کافه شوگاریستا",
+          defaultText: "کریسمس و سال نو میلادی مبارک؛ لحظه‌های گرم زمستانی در کافه شوگریستا",
           primarySvg: SVG.pine,
           secondarySvg: SVG.snowflake,
           ornamentSvg: SVG.christmasOrnament,
@@ -492,7 +492,7 @@ document.addEventListener("alpine:init", () => {
         },
         valentine: {
           crestLabel: "ویژه روز عشق",
-          defaultText: "روز عشق مبارک؛ طعم شیرین لحظه‌های دونفره در کافه شوگاریستا",
+          defaultText: "روز عشق مبارک؛ طعم شیرین لحظه‌های دونفره در کافه شوگریستا",
           primarySvg: SVG.heartLine,
           secondarySvg: SVG.roseStem,
           ornamentSvg: SVG.valentineOrnament,

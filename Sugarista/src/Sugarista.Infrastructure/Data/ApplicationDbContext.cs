@@ -336,6 +336,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<StaffNotification> StaffNotifications => Set<StaffNotification>();
 
+    public DbSet<PaymentGatewayConfig> PaymentGatewayConfigs => Set<PaymentGatewayConfig>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

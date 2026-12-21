@@ -328,10 +328,15 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
             .Select(entry => entry.ReceiptLayoutJson)
             .FirstOrDefaultAsync(cancellationToken);
 
+        var isOnlineOrderingAvailable = await PaymentAvailability.IsOnlinePaymentConfiguredAsync(
+            _paymentOptions,
+            _dbContext,
+            cancellationToken);
+
         return settings with
         {
             ActiveSeasonalThemeKey = activeSeasonalKey,
-            IsOnlineOrderingAvailable = PaymentAvailability.IsOnlinePaymentConfigured(_paymentOptions),
+            IsOnlineOrderingAvailable = isOnlineOrderingAvailable,
             ReceiptLayout = ReceiptLayoutJsonParser.Parse(receiptLayoutJson),
             MenuTooltips = menuTooltips
         };

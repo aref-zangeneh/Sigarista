@@ -178,7 +178,7 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
 
     public async Task<CreateOrderCheckoutResultDto> Handle(CreateOrderCheckoutCommand request, CancellationToken cancellationToken)
     {
-        PaymentAvailability.EnsureOnlinePaymentIsConfigured(_paymentOptions);
+        await PaymentAvailability.EnsureOnlinePaymentIsConfiguredAsync(_paymentOptions, _dbContext, cancellationToken);
 
         var siteSettings = await _dbContext.SiteSettings
             .AsNoTracking()

@@ -59,7 +59,7 @@ public class ConfirmSplitMockPaymentCommandHandler
         ConfirmSplitMockPaymentCommand request,
         CancellationToken cancellationToken)
     {
-        PaymentAvailability.EnsureOnlinePaymentIsConfigured(_paymentOptions);
+        await PaymentAvailability.EnsureOnlinePaymentIsConfiguredAsync(_paymentOptions, _dbContext, cancellationToken);
 
         var order = await _dbContext.Orders
             .Include(o => o.Lines)

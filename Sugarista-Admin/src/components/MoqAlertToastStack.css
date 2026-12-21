@@ -69,6 +69,7 @@
 }
 
 .moq-toast-header-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -86,8 +87,77 @@
   transition: background 0.15s ease;
 }
 
-.moq-toast-pill-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+.moq-toast-pill-btn:hover,
+.moq-toast-pill-btn.is-open {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.moq-snooze-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  width: 224px;
+  padding: 0.6rem;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  animation: moq-slide-in 0.16s ease-out;
+}
+
+.moq-snooze-menu-title {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  padding: 0 0.15rem;
+}
+
+.moq-snooze-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.moq-snooze-opt {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  border-radius: 9px;
+  padding: 0.38rem 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.moq-snooze-opt:hover {
+  background: rgba(99, 102, 241, 0.35);
+  border-color: rgba(129, 140, 248, 0.6);
+}
+
+.moq-snooze-dismiss-once {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 0.1rem;
+  padding: 0.42rem 0.35rem 0.18rem;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.14s ease;
+}
+
+.moq-snooze-dismiss-once:hover {
+  color: #f8fafc;
 }
 
 .moq-toast-card {

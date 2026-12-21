@@ -352,6 +352,71 @@
   background: rgba(16, 185, 129, 0.18);
 }
 
+.moq-btn-xs--mute {
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+}
+
+.moq-btn-xs--mute:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.moq-btn-xs--enable {
+  border-color: rgba(99, 102, 241, 0.35);
+  background: rgba(99, 102, 241, 0.09);
+  color: #4f46e5;
+}
+
+.moq-btn-xs--enable:hover {
+  background: rgba(99, 102, 241, 0.18);
+}
+
+.moq-sev-badge--muted {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--muted, #64748b);
+}
+
+.moq-snooze-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.moq-snooze-pill-btn {
+  border: none;
+  background: rgba(245, 158, 11, 0.22);
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.moq-snooze-pill-btn:hover {
+  background: rgba(245, 158, 11, 0.34);
+}
+
+.moq-snooze-select {
+  min-height: 34px;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface, #fff);
+  color: var(--text, #0f172a);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .moq-empty {
   text-align: center;
   padding: 2.2rem 1rem;

@@ -131,3 +131,67 @@ export function parseSseChunk(buffer) {
 
   return { events, remainder }
 }
+
+export const MOQ_SNOOZE_STORAGE_KEY = 'sugarista.admin.moqToastSnoozeUntil'
+export const MOQ_SNOOZE_EVENT = 'sugarista:moq-snooze-changed'
+
+export const MOQ_SNOOZE_OPTIONS = [
+  { hours: 6, label: '۶ ساعت' },
+  { hours: 12, label: '۱۲ ساعت' },
+  { hours: 24, label: '۲۴ ساعت' },
+  { hours: 48, label: '۴۸ ساعت' },
+]
+
+export function getMoqSnoozeUntil() {
+  try {
+    const raw = window.localStorage.getItem(MOQ_SNOOZE_STORAGE_KEY)
+    const ts = Number(raw)
+    if (!Number.isFinite(ts) || ts <= Date.now()) {
+      if (raw) window.localStorage.removeItem(MOQ_SNOOZE_STORAGE_KEY)
+      return 0
+    }
+    return ts
+  } catch {
+    return 0
+  }
+}
+
+export function setMoqSnoozeHours(hours) {
+  const numericHours = Number(hours)
+  if (!Number.isFinite(numericHours) || numericHours <= 0) {
+    clearMoqSnooze()
+    return 0
+  }
+  const until = Date.now() + Math.round(numericHours * 60 * 60 * 1000)
+  try {
+    window.localStorage.setItem(MOQ_SNOOZE_STORAGE_KEY, String(until))
+  } catch {
+    // Ignore storage quota / private mode
+  }
+  window.dispatchEvent(new CustomEvent(MOQ_SNOOZE_EVENT, { detail: { until } }))
+  return until
+}
+
+export function clearMoqSnooze() {
+  try {
+    window.localStorage.removeItem(MOQ_SNOOZE_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(new CustomEvent(MOQ_SNOOZE_EVENT, { detail: { until: 0 } }))
+}
+
+export function formatMoqSnoozeRemaining(untilMs) {
+  const diffMs = Math.max(0, Number(untilMs || 0) - Date.now())
+  if (diffMs <= 0) return ''
+  const totalMinutes = Math.ceil(diffMs / 60000)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours > 0 && minutes > 0) {
+    return `${hours} ساعت و ${minutes} دقیقه`
+  }
+  if (hours > 0) {
+    return `${hours} ساعت`
+  }
+  return `${minutes} دقیقه`
+}

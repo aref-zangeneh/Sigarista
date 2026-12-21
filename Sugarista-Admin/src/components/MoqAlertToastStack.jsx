@@ -6,8 +6,12 @@ import {
   detectNewOrEscalatedAlerts,
   filterVisibleToasts,
   getMoqSeverityMeta,
+  getMoqSnoozeUntil,
   getMoqSourceMeta,
+  MOQ_SNOOZE_EVENT,
+  MOQ_SNOOZE_OPTIONS,
   parseSseChunk,
+  setMoqSnoozeHours,
 } from '../utils/moqHelpers.js'
 import './MoqAlertToastStack.css'
 
@@ -43,11 +47,55 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
   const [snapshot, setSnapshot] = useState(null)
   const [dismissed, setDismissed] = useState({})
   const [collapsed, setCollapsed] = useState(false)
+  const [snoozeUntil, setSnoozeUntil] = useState(() => getMoqSnoozeUntil())
+  const [snoozeMenuOpen, setSnoozeMenuOpen] = useState(false)
 
   const prevMapRef = useRef(new Map())
   const initializedRef = useRef(false)
+  const snoozeUntilRef = useRef(snoozeUntil)
+  snoozeUntilRef.current = snoozeUntil
+  const snoozeWrapRef = useRef(null)
   const onSnapshotChangeRef = useRef(onSnapshotChange)
   onSnapshotChangeRef.current = onSnapshotChange
+
+  // Keep snooze state synced across components/tabs and wake up automatically when expired
+  useEffect(() => {
+    const syncSnooze = () => setSnoozeUntil(getMoqSnoozeUntil())
+    window.addEventListener(MOQ_SNOOZE_EVENT, syncSnooze)
+    window.addEventListener('storage', syncSnooze)
+    return () => {
+      window.removeEventListener(MOQ_SNOOZE_EVENT, syncSnooze)
+      window.removeEventListener('storage', syncSnooze)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!snoozeUntil || snoozeUntil <= Date.now()) return undefined
+    const remaining = Math.min(snoozeUntil - Date.now(), 2_147_000_000)
+    const timer = window.setTimeout(() => {
+      setSnoozeUntil(getMoqSnoozeUntil())
+    }, remaining + 500)
+    return () => window.clearTimeout(timer)
+  }, [snoozeUntil])
+
+  // Close snooze popover on outside click or Escape
+  useEffect(() => {
+    if (!snoozeMenuOpen) return undefined
+    const onPointerDown = (e) => {
+      if (snoozeWrapRef.current && !snoozeWrapRef.current.contains(e.target)) {
+        setSnoozeMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSnoozeMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [snoozeMenuOpen])
 
   useEffect(() => {
     if (!token || !enabled) {
@@ -68,7 +116,8 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
       const items = Array.isArray(nextSnapshot.items) ? nextSnapshot.items : []
       if (initializedRef.current) {
         const newlyTriggered = detectNewOrEscalatedAlerts(prevMapRef.current, items)
-        if (newlyTriggered.length > 0) {
+        const isCurrentlySnoozed = snoozeUntilRef.current > Date.now()
+        if (newlyTriggered.length > 0 && !isCurrentlySnoozed) {
           const hasUrgent = newlyTriggered.some(
             (it) => getMoqSeverityMeta(it.severity).rank >= 2,
           )
@@ -168,7 +217,9 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
     [snapshot, dismissed],
   )
 
-  if (!enabled || visibleItems.length === 0) {
+  const isSnoozed = snoozeUntil > Date.now()
+
+  if (!enabled || isSnoozed || visibleItems.length === 0) {
     return null
   }
 
@@ -184,6 +235,7 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
   }
 
   const handleDismissAll = () => {
+    setSnoozeMenuOpen(false)
     setDismissed((prev) => {
       const next = { ...prev }
       for (const item of visibleItems) {
@@ -191,6 +243,12 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
       }
       return next
     })
+  }
+
+  const handleSnooze = (hours) => {
+    const until = setMoqSnoozeHours(hours)
+    setSnoozeUntil(until)
+    setSnoozeMenuOpen(false)
   }
 
   return (
@@ -210,7 +268,7 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
             {toPersianNumber(visibleItems.length)} هشدار کمبود موجودی
           </span>
         </div>
-        <div className="moq-toast-header-actions">
+        <div className="moq-toast-header-actions" ref={snoozeWrapRef}>
           <button
             type="button"
             className="moq-toast-pill-btn"
@@ -227,12 +285,41 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
           </button>
           <button
             type="button"
-            className="moq-toast-pill-btn"
-            aria-label="بستن همه هشدارها"
-            onClick={handleDismissAll}
+            className={`moq-toast-pill-btn moq-toast-pill-btn--snooze ${snoozeMenuOpen ? 'is-open' : ''}`}
+            aria-label="دیگر نمایش نده یا بستن هشدارها"
+            aria-expanded={snoozeMenuOpen}
+            title="دیگر نمایش نده (۶، ۱۲، ۲۴ یا ۴۸ ساعت)"
+            onClick={() => setSnoozeMenuOpen((open) => !open)}
           >
             ×
           </button>
+
+          {snoozeMenuOpen && (
+            <div className="moq-snooze-menu" role="menu" aria-label="مدت عدم نمایش هشدار MOQ">
+              <div className="moq-snooze-menu-title">دیگر نمایش نده برای:</div>
+              <div className="moq-snooze-grid">
+                {MOQ_SNOOZE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.hours}
+                    type="button"
+                    role="menuitem"
+                    className="moq-snooze-opt"
+                    onClick={() => handleSnooze(opt.hours)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                className="moq-snooze-dismiss-once"
+                onClick={handleDismissAll}
+              >
+                بستن موقت (تا تغییر بعدی)
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

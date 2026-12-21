@@ -4,10 +4,16 @@ import { apiRequest } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import {
+  clearMoqSnooze,
+  formatMoqSnoozeRemaining,
   getMoqSeverityMeta,
+  getMoqSnoozeUntil,
   getMoqSourceMeta,
+  MOQ_SNOOZE_EVENT,
+  MOQ_SNOOZE_OPTIONS,
   normalizeMoqDigits,
   parseMoqNumber,
+  setMoqSnoozeHours,
 } from '../utils/moqHelpers.js'
 import './MoqAlertsPage.css'
 
@@ -15,7 +21,9 @@ export function MoqAlertsPage() {
   const { session, setMessage, setError } = useAdmin()
   const canUpdate = hasPermission(session, PERMISSIONS['moq-alerts'].update)
 
-  const [includeHealthy, setIncludeHealthy] = useState(false)
+  // viewMode: 'active' | 'all' | 'disabled'
+  const [viewMode, setViewMode] = useState('active')
+  const includeHealthy = viewMode !== 'active'
   const [sourceFilter, setSourceFilter] = useState('')
   const [severityFilter, setSeverityFilter] = useState('')
   const [search, setSearch] = useState('')
@@ -23,6 +31,8 @@ export function MoqAlertsPage() {
   const [snapshot, setSnapshot] = useState(null)
   const [loading, setLoading] = useState(false)
   const [liveConnected, setLiveConnected] = useState(false)
+  const [disablingKey, setDisablingKey] = useState('')
+  const [snoozeUntil, setSnoozeUntil] = useState(() => getMoqSnoozeUntil())
 
   // Modals
   const [thresholdModal, setThresholdModal] = useState(null)
@@ -33,6 +43,16 @@ export function MoqAlertsPage() {
   const [restockInput, setRestockInput] = useState('')
   const [restockNote, setRestockNote] = useState('')
   const [restockSaving, setRestockSaving] = useState(false)
+
+  useEffect(() => {
+    const syncSnooze = () => setSnoozeUntil(getMoqSnoozeUntil())
+    window.addEventListener(MOQ_SNOOZE_EVENT, syncSnooze)
+    window.addEventListener('storage', syncSnooze)
+    return () => {
+      window.removeEventListener(MOQ_SNOOZE_EVENT, syncSnooze)
+      window.removeEventListener('storage', syncSnooze)
+    }
+  }, [])
 
   const loadSnapshot = useCallback(async (withHealthy = includeHealthy) => {
     if (!session?.token) return
@@ -80,6 +100,7 @@ export function MoqAlertsPage() {
     const cleanSearch = normalizeMoqDigits(search).trim().toLowerCase()
 
     return list.filter((item) => {
+      if (viewMode === 'disabled' && Number(item.moqQuantity) > 0) return false
       if (sourceFilter && String(item.sourceType) !== sourceFilter) return false
       if (severityFilter && String(item.severity) !== severityFilter) return false
       if (cleanSearch) {
@@ -88,11 +109,36 @@ export function MoqAlertsPage() {
       }
       return true
     })
-  }, [snapshot, sourceFilter, severityFilter, search])
+  }, [snapshot, viewMode, sourceFilter, severityFilter, search])
 
-  const openThresholdModal = (item) => {
+  const openThresholdModal = (item, suggestedWhenZero = null) => {
     setThresholdModal(item)
-    setThresholdInput(String(item.moqQuantity ?? 0))
+    const current = Number(item.moqQuantity ?? 0)
+    setThresholdInput(String(current > 0 ? current : (suggestedWhenZero ?? 0)))
+  }
+
+  const handleDisableMoqForItem = async (item) => {
+    if (!canUpdate || !session?.token || disablingKey) return
+    setDisablingKey(item.alertKey)
+    setError('')
+    try {
+      await apiRequest('/admin/moq-alerts/threshold', {
+        method: 'PUT',
+        token: session.token,
+        body: {
+          sourceType: item.sourceType,
+          itemId: item.itemId,
+          warehouseId: item.warehouseId ?? null,
+          moqQuantity: 0,
+        },
+      })
+      setMessage(`هشدار کمبود موجودی برای «${item.name}» غیرفعال شد و دیگر در لیست کمبودها نمایش داده نمی‌شود.`)
+      await loadSnapshot(includeHealthy)
+    } catch (err) {
+      setError(err.message || 'خطا در غیرفعال‌سازی هشدار MOQ.')
+    } finally {
+      setDisablingKey('')
+    }
   }
 
   const openRestockModal = (item) => {
@@ -175,6 +221,42 @@ export function MoqAlertsPage() {
           <p>پایش زندهٔ نقطه سفارش (Minimum Order Quantity) مواد اولیه، آیتم‌های منو و انبارها بدون نیاز به رفرش</p>
         </div>
         <div className="moq-header-actions">
+          {snoozeUntil > Date.now() ? (
+            <span className="moq-snooze-pill">
+              <span>🔕 اعلان شناور متوقف ({toPersianNumber(formatMoqSnoozeRemaining(snoozeUntil))} مانده)</span>
+              <button
+                type="button"
+                className="moq-snooze-pill-btn"
+                onClick={() => {
+                  clearMoqSnooze()
+                  setSnoozeUntil(0)
+                  setMessage('نمایش اعلان شناور MOQ دوباره فعال شد.')
+                }}
+              >
+                فعال‌سازی
+              </button>
+            </span>
+          ) : (
+            <select
+              className="moq-snooze-select"
+              aria-label="توقف موقت نمایش اعلان شناور MOQ"
+              value=""
+              onChange={(e) => {
+                const hrs = Number(e.target.value)
+                if (!hrs) return
+                const until = setMoqSnoozeHours(hrs)
+                setSnoozeUntil(until)
+                setMessage(`نمایش اعلان شناور MOQ به مدت ${toPersianNumber(hrs)} ساعت متوقف شد.`)
+              }}
+            >
+              <option value="">🔕 توقف اعلان شناور...</option>
+              {MOQ_SNOOZE_OPTIONS.map((opt) => (
+                <option key={opt.hours} value={opt.hours}>
+                  دیگر نمایش نده ({opt.label})
+                </option>
+              ))}
+            </select>
+          )}
           <span className={`moq-live-pill ${liveConnected ? '' : 'moq-live-pill--offline'}`}>
             <span className="moq-live-dot" aria-hidden="true" />
             {liveConnected ? 'متصل • بروزرسانی زنده (Real-time)' : 'در حال همگام‌سازی...'}
@@ -219,9 +301,9 @@ export function MoqAlertsPage() {
         <div className="moq-mode-tabs">
           <button
             type="button"
-            className={`moq-mode-tab ${!includeHealthy ? 'moq-mode-tab--active' : ''}`}
+            className={`moq-mode-tab ${viewMode === 'active' ? 'moq-mode-tab--active' : ''}`}
             onClick={() => {
-              setIncludeHealthy(false)
+              setViewMode('active')
               setSeverityFilter('')
             }}
           >
@@ -229,10 +311,20 @@ export function MoqAlertsPage() {
           </button>
           <button
             type="button"
-            className={`moq-mode-tab ${includeHealthy ? 'moq-mode-tab--active' : ''}`}
-            onClick={() => setIncludeHealthy(true)}
+            className={`moq-mode-tab ${viewMode === 'all' ? 'moq-mode-tab--active' : ''}`}
+            onClick={() => setViewMode('all')}
           >
             همه اقلام و تنظیم MOQ
+          </button>
+          <button
+            type="button"
+            className={`moq-mode-tab ${viewMode === 'disabled' ? 'moq-mode-tab--active' : ''}`}
+            onClick={() => {
+              setViewMode('disabled')
+              setSeverityFilter('')
+            }}
+          >
+            هشدار غیرفعال‌شده
           </button>
         </div>
 
@@ -317,9 +409,15 @@ export function MoqAlertsPage() {
                         </div>
                       </td>
                       <td>
-                        <span className={`moq-sev-badge moq-sev-badge--${sev.tone}`}>
-                          {sev.label}
-                        </span>
+                        {Number(item.moqQuantity) <= 0 ? (
+                          <span className="moq-sev-badge moq-sev-badge--muted">
+                            هشدار غیرفعال
+                          </span>
+                        ) : (
+                          <span className={`moq-sev-badge moq-sev-badge--${sev.tone}`}>
+                            {sev.label}
+                          </span>
+                        )}
                       </td>
                       <td style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>
                         {toPersianNumber(item.currentQuantity)} {item.unit}
@@ -327,7 +425,7 @@ export function MoqAlertsPage() {
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {item.moqQuantity > 0
                           ? `${toPersianNumber(item.moqQuantity)} ${item.unit}`
-                          : 'تنظیم‌نشده'}
+                          : 'غیرفعال (۰)'}
                       </td>
                       <td style={{ whiteSpace: 'nowrap', color: item.deficitQuantity > 0 ? '#dc2626' : 'var(--muted, #64748b)', fontWeight: item.deficitQuantity > 0 ? 700 : 400 }}>
                         {item.deficitQuantity > 0
@@ -360,13 +458,34 @@ export function MoqAlertsPage() {
                             >
                               + شارژ
                             </button>
-                            <button
-                              type="button"
-                              className="moq-btn-xs"
-                              onClick={() => openThresholdModal(item)}
-                            >
-                              تنظیم MOQ
-                            </button>
+                            {Number(item.moqQuantity) > 0 ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="moq-btn-xs"
+                                  onClick={() => openThresholdModal(item)}
+                                >
+                                  تنظیم MOQ
+                                </button>
+                                <button
+                                  type="button"
+                                  className="moq-btn-xs moq-btn-xs--mute"
+                                  disabled={disablingKey === item.alertKey}
+                                  title="غیرفعال کردن هشدار MOQ برای این قلم (دیگر در لیست کمبودها نمی‌آید)"
+                                  onClick={() => handleDisableMoqForItem(item)}
+                                >
+                                  {disablingKey === item.alertKey ? '...' : 'غیرفعال‌سازی'}
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="moq-btn-xs moq-btn-xs--enable"
+                                onClick={() => openThresholdModal(item, 1)}
+                              >
+                                فعال‌سازی MOQ
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}

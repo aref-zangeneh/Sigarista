@@ -447,9 +447,10 @@ document.addEventListener("alpine:init", () => {
         snowflake: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke="#e0f2fe" stroke-width="1.45" stroke-linecap="round"><path d="M14 4v20M5.3 9l17.4 10M22.7 9 5.3 19"/><path d="M11.8 6.4 14 8.4l2.2-2M11.8 21.6 14 19.6l2.2 2"/></g><circle cx="14" cy="14" r="2" fill="#fbbf24"/></svg>`,
         heartLine: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 22.8s-8-4.9-8-10.6C6 8.8 8.5 6.5 11.2 6.5c1.6 0 2.8.9 2.8 2.1 0-1.2 1.2-2.1 2.8-2.1 2.7 0 5.2 2.3 5.2 5.7 0 5.7-8 10.6-8 10.6Z" fill="rgba(251,113,133,0.28)" stroke="#fecdd3" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
         roseStem: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="14" cy="10.2" r="4.8" fill="rgba(225,29,72,0.35)" stroke="#fda4af" stroke-width="1.4"/><path d="M12.2 10.2c0-1.3 1.2-2.2 2.3-1.7 1 .4 1.2 1.9.1 2.6-1 .6-2.8.1-3-1.4" stroke="#fef2f2" stroke-width="1.2" stroke-linecap="round"/><path d="M14 15v8.5M14 19c-2.6-.2-4.3-1.4-4.8-3.1 2-.2 3.8.7 4.8 3.1Z" stroke="#86efac" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        // Particle micro-SVGs
-        pSeed: `<svg viewBox="0 0 14 14" width="11" height="11"><path d="M7 1.5C9.4 4.2 10.5 6.8 10.5 8.8a3.5 3.5 0 1 1-7 0C3.5 6.8 4.6 4.2 7 1.5Z" fill="currentColor"/></svg>`,
-        pStar8: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 1l1.7 4.2L14 3.5l-1.7 4.3L16 9.5l-4.2 1.7L13.5 15 9.2 13.3 8 16l-1.2-2.7L2.5 15l1.7-3.8L0 9.5l3.7-1.7L2 3.5l4.3 1.7L8 1Z" fill="currentColor"/></svg>`,
+        // Realistic glossy ruby pomegranate arils (3 natural faceted shapes for Yalda one-shot cascade)
+        pArilA: `<svg viewBox="0 0 32 34" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilA" cx="38%" cy="32%" r="66%"><stop offset="0%" stop-color="#ff85a1"/><stop offset="28%" stop-color="#e11d48"/><stop offset="68%" stop-color="#9b0d30"/><stop offset="100%" stop-color="#4c0416"/></radialGradient><radialGradient id="ygCoreA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff1f2" stop-opacity="0.58"/><stop offset="100%" stop-color="#fda4af" stop-opacity="0"/></radialGradient></defs><path d="M16 2.2C21.8 5.2 27.2 11.4 26.8 18.8C26.4 25.6 21.8 31.2 15.6 31.4C9.5 31.6 4.8 26.2 4.6 19.2C4.4 11.8 10.2 5.4 16 2.2Z" fill="url(#ygArilA)" stroke="#ff9ebb" stroke-opacity="0.35" stroke-width="0.7"/><ellipse cx="15.8" cy="19.2" rx="4.2" ry="6.2" transform="rotate(-10 15.8 19.2)" fill="url(#ygCoreA)"/><path d="M10.4 11.6C11.6 8.5 14 6.6 16.2 5.9C14.2 8.2 12.6 10.8 11.8 13.8C11.2 14.3 10.1 13.4 10.4 11.6Z" fill="#ffffff" fill-opacity="0.78"/><circle cx="11.4" cy="16.5" r="1.15" fill="#ffffff" fill-opacity="0.62"/><path d="M11.8 27.6C15 29.3 19.4 28.6 22.1 25.8" stroke="#fda4af" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+        pArilB: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilB" cx="35%" cy="30%" r="68%"><stop offset="0%" stop-color="#ff6b8b"/><stop offset="32%" stop-color="#be123c"/><stop offset="72%" stop-color="#830a27"/><stop offset="100%" stop-color="#3f0312"/></radialGradient><radialGradient id="ygCoreB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe4e6" stop-opacity="0.52"/><stop offset="100%" stop-color="#fb7185" stop-opacity="0"/></radialGradient></defs><path d="M14.6 3.2C20.4 2.6 27.4 7.4 28.2 14.4C29 21.6 23.6 28.6 16.4 29C9.4 29.4 3.4 23.8 3.2 16.6C3 9.8 8.4 3.8 14.6 3.2Z" fill="url(#ygArilB)" stroke="#fda4af" stroke-opacity="0.32" stroke-width="0.7"/><ellipse cx="16.2" cy="17" rx="4.8" ry="5.5" transform="rotate(14 16.2 17)" fill="url(#ygCoreB)"/><path d="M9.6 10.4C11.5 7.7 14.6 6.2 17.5 6.3C14.8 7.8 12.6 9.8 11.2 12.4C10.2 12.8 9.1 11.6 9.6 10.4Z" fill="#ffffff" fill-opacity="0.74"/><circle cx="21.4" cy="11.2" r="1.05" fill="#fff1f2" fill-opacity="0.48"/><path d="M10.8 25.4C14.2 27.4 19.2 27.2 22.8 24.1" stroke="#fecdd3" stroke-opacity="0.38" stroke-width="1.15" stroke-linecap="round"/></svg>`,
+        pArilC: `<svg viewBox="0 0 30 34" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilC" cx="40%" cy="28%" r="70%"><stop offset="0%" stop-color="#ffa3b8"/><stop offset="26%" stop-color="#f43f5e"/><stop offset="65%" stop-color="#9f1239"/><stop offset="100%" stop-color="#500518"/></radialGradient><radialGradient id="ygCoreC" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.54"/><stop offset="100%" stop-color="#fda4af" stop-opacity="0"/></radialGradient></defs><path d="M17.2 2.4C22.4 5.8 26.2 13.2 24.8 20.6C23.5 27.4 18.2 31.6 12.6 30.8C7.2 30 3.8 24.4 4.8 17.2C5.8 10.2 11.8 4.4 17.2 2.4Z" fill="url(#ygArilC)" stroke="#fecdd3" stroke-opacity="0.36" stroke-width="0.7"/><ellipse cx="14.6" cy="18.2" rx="3.8" ry="6" transform="rotate(12 14.6 18.2)" fill="url(#ygCoreC)"/><path d="M10.8 11.2C12.2 8.2 14.5 6.4 16.8 5.8C14.8 8 13.2 10.6 12.2 13.4C11.4 13.8 10.4 12.6 10.8 11.2Z" fill="#ffffff" fill-opacity="0.82"/><circle cx="11.2" cy="15.8" r="1.0" fill="#ffffff" fill-opacity="0.6"/></svg>`,
         pPetal: `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2c3.2 1.6 5.2 4.6 4.2 7.8-.9 2.7-3.4 4.2-4.2 4.2s-3.3-1.5-4.2-4.2C2.8 6.6 4.8 3.6 8 2Z" fill="currentColor" opacity="0.85"/></svg>`,
         pLeaf: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 13C3 6.5 7.5 3 13 3c0 5.5-3.5 10-10 10Z" fill="#10b981" opacity="0.72"/></svg>`,
         pSnow: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.8l11.2 6.4M13.6 4.8 2.4 11.2"/></svg>`,
@@ -468,8 +469,9 @@ document.addEventListener("alpine:init", () => {
           primarySvg: SVG.pomegranate,
           secondarySvg: SVG.watermelon,
           ornamentSvg: SVG.yaldaOrnament,
-          particleSvgs: [SVG.pSeed, SVG.pStar8],
-          count: 10,
+          particleSvgs: [SVG.pArilA, SVG.pArilB, SVG.pArilC],
+          count: 26,
+          oneShotCascade: true,
         },
         nowruz: {
           crestLabel: "ویژه بهار و نوروز",
@@ -526,6 +528,48 @@ document.addEventListener("alpine:init", () => {
 
       if (!this.seasonalParticlesEnabled) {
         this.seasonalParticles = [];
+        return;
+      }
+
+      if (preset.oneShotCascade) {
+        // Play the dynamic pomegranate aril cascade strictly ONCE per page load
+        if (this._yaldaShowerPlayed) {
+          return;
+        }
+        this._yaldaShowerPlayed = true;
+
+        const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+        const count = isMobile ? 18 : preset.count;
+        this.seasonalParticles = Array.from({ length: count }, (_, idx) => {
+          // Organic, non-grid horizontal spread across the full viewport
+          const lane = (idx + 0.5) / count;
+          const jitter = (((idx * 37) % 11) - 5) * 0.9;
+          const left = Math.min(96, Math.max(3, lane * 94 + 3 + jitter)).toFixed(1);
+          const delay = ((idx * 0.085) % 1.45 + ((idx % 4) * 0.07)).toFixed(2);
+          const depth = idx % 3; // 0: distant smaller, 1: mid, 2: foreground crisp
+          const size = depth === 2 ? 22 + (idx % 6) : depth === 1 ? 17 + (idx % 4) : 13 + (idx % 3);
+          const duration = (depth === 2 ? 2.5 + (idx % 4) * 0.28 : depth === 1 ? 3.1 + (idx % 4) * 0.3 : 3.7 + (idx % 4) * 0.32).toFixed(2);
+          const dir = idx % 2 === 0 ? 1 : -1;
+          const swayMid = Math.round(dir * (14 + (idx % 5) * 7));
+          const swayEnd = Math.round(-dir * (10 + (idx % 4) * 9) + swayMid * 0.5);
+          const rotStart = Math.round(((idx * 43) % 90) - 45);
+          const rotEnd = Math.round(rotStart + dir * (220 + (idx % 5) * 55));
+          const blur = depth === 0 ? "0.6px" : "0px";
+          const opacity = depth === 0 ? "0.78" : depth === 1 ? "0.92" : "1";
+          return {
+            id: `${key}-aril-${idx}`,
+            svg: preset.particleSvgs[idx % preset.particleSvgs.length],
+            style: `left:${left}%;width:${size}px;height:${size}px;--sp-opacity:${opacity};--sp-sway-mid:${swayMid}px;--sp-sway-end:${swayEnd}px;--sp-rot-start:${rotStart}deg;--sp-rot-end:${rotEnd}deg;--sp-blur:${blur};animation-delay:${delay}s;animation-duration:${duration}s;`,
+          };
+        });
+
+        // Remove DOM nodes cleanly after the one-shot cascade finishes
+        if (this._yaldaShowerTimer) clearTimeout(this._yaldaShowerTimer);
+        this._yaldaShowerTimer = setTimeout(() => {
+          if (this.seasonalThemeKey === key) {
+            this.seasonalParticles = [];
+          }
+        }, 6800);
         return;
       }
 

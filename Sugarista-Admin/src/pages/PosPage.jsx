@@ -2157,6 +2157,15 @@ export function PosPage() {
 
             <div className="pos-header-actions">
               <HeaderAttendancePill />
+              {hasPermission(session, PERMISSIONS.hr.myPortal) ? (
+                <Link
+                  to="/my-portal"
+                  className="pos-secondary-button pos-btn-sm"
+                  title="پورتال شخصی من — حقوق، اضافه‌کاری، KPI و جریمه‌ها"
+                >
+                  👤 پورتال من
+                </Link>
+              ) : null}
               <button
                 type="button"
                 className="pos-secondary-button pos-btn-sm"

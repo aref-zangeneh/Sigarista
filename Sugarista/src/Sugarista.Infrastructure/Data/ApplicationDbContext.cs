@@ -324,6 +324,18 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<MenuItemSideComponent> MenuItemSideComponents => Set<MenuItemSideComponent>();
 
+    public DbSet<KpiRule> KpiRules => Set<KpiRule>();
+
+    public DbSet<KpiSettings> KpiSettings => Set<KpiSettings>();
+
+    public DbSet<KpiLogEntry> KpiLogEntries => Set<KpiLogEntry>();
+
+    public DbSet<ShiftChecklistLog> ShiftChecklistLogs => Set<ShiftChecklistLog>();
+
+    public DbSet<DailyWasteLog> DailyWasteLogs => Set<DailyWasteLog>();
+
+    public DbSet<StaffNotification> StaffNotifications => Set<StaffNotification>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);

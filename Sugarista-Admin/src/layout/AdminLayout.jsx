@@ -315,6 +315,17 @@ const ROUTE_ICONS = {
       <path d="M12 22V12" />
     </>,
   ),
+  'barista-kpi': icon(
+    <>
+      <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+    </>,
+  ),
+  'my-portal': icon(
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20a8 8 0 0 1 16 0" />
+    </>,
+  ),
 }
 
 /* ── Sidebar groups (world-class admin nav pattern) ─────── */
@@ -324,7 +335,7 @@ const NAV_GROUPS = [
   { title: 'آشپزخانه و تولید', routes: ['ingredients', 'recipes', 'production', 'product-wiki'] },
   { title: 'انبار', routes: ['warehouses', 'warehouse-vouchers', 'inventory', 'moq-alerts', 'inventory-purchases', 'suppliers', 'assets', 'maintenance'] },
   { title: 'فروش و مالی', routes: ['record-sale', 'accounting', 'exports', 'affiliates'] },
-  { title: 'منابع انسانی', routes: ['hr', 'staff-tasks'] },
+  { title: 'منابع انسانی', routes: ['hr', 'barista-kpi', 'my-portal', 'staff-tasks'] },
   { title: 'مدیریت پیامک', routes: ['sms-dashboard', 'sms-send', 'sms-bulk', 'sms-contacts', 'sms-groups', 'sms-templates', 'sms-history', 'sms-providers', 'sms-settings'] },
   { title: 'سیستم', routes: ['monitoring', 'backups', 'site-settings', 'landing', 'special-routes', 'admin-users', 'activity-log'] },
 ]
@@ -368,6 +379,7 @@ export function AdminLayout() {
   const canViewOrders = hasPermission(session, PERMISSIONS.orders.view)
   const canViewInventory = hasPermission(session, PERMISSIONS.inventory.view)
   const canViewMoqAlerts = hasPermission(session, PERMISSIONS['moq-alerts']?.view)
+  const canViewMyPortal = hasPermission(session, PERMISSIONS.hr.myPortal)
   const currentRoute = routeForPath(location.pathname)
   const isPosRoute = location.pathname.includes('/pos')
 
@@ -624,6 +636,31 @@ export function AdminLayout() {
 
           <div className="topbar-end">
             <HeaderAttendancePill />
+            {canViewMyPortal ? (
+              <NavLink
+                to="/my-portal"
+                className={({ isActive }) =>
+                  `topbar-portal-pill${isActive ? ' active' : ''}`
+                }
+                title="پورتال شخصی من — حقوق، اضافه‌کاری، KPI و جریمه‌ها"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20a8 8 0 0 1 16 0" />
+                </svg>
+                <span>پورتال من</span>
+              </NavLink>
+            ) : null}
             <code className="topbar-chip ltr-text">{API_BASE_URL}</code>
             {canViewOrders ? (
               <button

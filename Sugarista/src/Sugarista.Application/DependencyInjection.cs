@@ -5,6 +5,7 @@ using Sugarista.Application.Orders.Commands.ConfirmMockPayment;
 using Sugarista.Application.Discounts.Engine;
 using Sugarista.Application.Discounts.Engine.Evaluators;
 using Sugarista.Application.Discounts.Reports;
+using Sugarista.Application.Hr.Services;
 using Sugarista.Application.Pickup;
 
 namespace Sugarista.Application;
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<DiscountReportBuilder>();
         services.AddScoped<ReportScheduleDispatcher>();
         services.AddScoped<PickupSlotService>();
+        services.AddScoped<BaristaKpiCalculationService>();
 
         services.AddMediatR(cfg =>
         {

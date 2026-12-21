@@ -395,6 +395,7 @@ public class AdminHrController : ApiControllerBase
     [RequirePermission(SelfAttendance)]
     public async Task<ActionResult<SelfPunchStatusDto>> SelfPunchIn(
         [FromBody] SelfPunchInRequest? request,
+        [FromServices] Sugarista.Application.Hr.Services.BaristaKpiCalculationService kpiService,
         CancellationToken cancellationToken)
     {
         var employee = await ResolveCurrentUserEmployeeAsync(cancellationToken)
@@ -420,6 +421,17 @@ public class AdminHrController : ApiControllerBase
 
         _dbContext.PunchAttendances.Add(punch);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        // Auto-evaluate lateness against shift plan + grace period (non-blocking)
+        try
+        {
+            await kpiService.EvaluatePunchInLatenessAsync(employee, punch, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Never block clock-in if KPI evaluation fails
+        }
 
         return Ok(await BuildSelfPunchStatusAsync(employee, cancellationToken));
     }

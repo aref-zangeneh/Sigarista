@@ -45,6 +45,8 @@ import { ExportsPage } from './pages/ExportsPage'
 import { AffiliatesPage } from './pages/AffiliatesPage.jsx'
 import { HrPage } from './pages/HrPage'
 import { MyHrPage } from './pages/MyHrPage'
+import { MyStaffPortalPage } from './pages/MyStaffPortalPage.jsx'
+import { BaristaKpiPage } from './pages/BaristaKpiPage.jsx'
 import { StaffTasksPage } from './pages/StaffTasksPage.jsx'
 import { AssetsPage } from './pages/AssetsPage'
 import { EquipmentMaintenancePage } from './pages/EquipmentMaintenancePage'
@@ -121,6 +123,8 @@ const pageComponents = {
   assets: AssetsPage,
   maintenance: EquipmentMaintenancePage,
   hr: HrPage,
+  'barista-kpi': BaristaKpiPage,
+  'my-portal': MyStaffPortalPage,
   'my-hr': MyHrPage,
   'staff-tasks': StaffTasksPage,
   'site-settings': SiteSettingsPage,

@@ -315,5 +315,17 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.MenuItemSideComponent> MenuItemSideComponents { get; }
 
+    DbSet<Sugarista.Domain.Entities.KpiRule> KpiRules { get; }
+
+    DbSet<Sugarista.Domain.Entities.KpiSettings> KpiSettings { get; }
+
+    DbSet<Sugarista.Domain.Entities.KpiLogEntry> KpiLogEntries { get; }
+
+    DbSet<Sugarista.Domain.Entities.ShiftChecklistLog> ShiftChecklistLogs { get; }
+
+    DbSet<Sugarista.Domain.Entities.DailyWasteLog> DailyWasteLogs { get; }
+
+    DbSet<Sugarista.Domain.Entities.StaffNotification> StaffNotifications { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

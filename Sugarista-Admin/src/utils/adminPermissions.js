@@ -64,9 +64,19 @@ export const PERMISSIONS = {
     delete: 'admin.hr.delete',
     selfAttendance: 'admin.hr.self-attendance',
     selfView: 'admin.hr.self-view',
+    myPortal: 'admin.hr.my-portal',
+    kpiView: 'admin.hr.kpi-view',
+    kpiManage: 'admin.hr.kpi-manage',
   },
   'my-hr': {
     view: 'admin.hr.self-view',
+  },
+  'my-portal': {
+    view: 'admin.hr.my-portal',
+  },
+  'barista-kpi': {
+    view: 'admin.hr.kpi-view',
+    manage: 'admin.hr.kpi-manage',
   },
   'staff-tasks': {
     view: 'admin.staff-tasks.view',

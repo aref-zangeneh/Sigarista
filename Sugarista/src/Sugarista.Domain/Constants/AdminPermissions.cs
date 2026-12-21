@@ -238,6 +238,9 @@ public static class AdminPermissions
         public const string Update = "admin.hr.update";
         public const string Delete = "admin.hr.delete";
         public const string SelfAttendance = "admin.hr.self-attendance";
+        public const string MyPortal = "admin.hr.my-portal";
+        public const string KpiView = "admin.hr.kpi-view";
+        public const string KpiManage = "admin.hr.kpi-manage";
         public const string SelfView = "admin.hr.self-view";
     }
 
@@ -507,6 +510,9 @@ public static class AdminPermissions
         new(Hr.Update, "hr", "update", "منابع انسانی", "ویرایش / حضور و پرداخت حقوق", "hr", "منابع انسانی و پرسنل"),
         new(Hr.Delete, "hr", "delete", "منابع انسانی", "حذف / غیرفعال‌سازی", "hr", "منابع انسانی و پرسنل"),
         new(Hr.SelfAttendance, "hr", "self-attendance", "منابع انسانی", "اعلام حضور و ثبت ورود/خروج شخصی در هدر (مناسب باریستا)", "hr", "منابع انسانی و پرسنل"),
+        new(Hr.MyPortal, "hr", "my-portal", "منابع انسانی", "پورتال شخصی پرسنل/باریستا (مشاهده حقوق، اضافه‌کاری، جریمه و امتیاز — فقط خواندنی)", "hr", "منابع انسانی و پرسنل"),
+        new(Hr.KpiView, "hr", "kpi-view", "منابع انسانی", "مشاهده داشبورد و گزارش عملکرد باریستاها (KPI)", "hr", "منابع انسانی و پرسنل"),
+        new(Hr.KpiManage, "hr", "kpi-manage", "منابع انسانی", "مدیریت قوانین، جریمه و پاداش عملکرد باریستاها (KPI)", "hr", "منابع انسانی و پرسنل"),
         new(Hr.SelfView, "hr", "self-view", "منابع انسانی", "مشاهده پرونده HR شخصی (KPI، جریمه، پاداش و اطلاعات پرسنلی خود)", "hr", "منابع انسانی و پرسنل"),
         new(StaffTasks.View, "staff-tasks", "view", "تسک‌های پرسنل", "مشاهده و انجام تسک‌های خود", "hr", "منابع انسانی و پرسنل"),
         new(StaffTasks.ViewAll, "staff-tasks", "view-all", "تسک‌های پرسنل", "مشاهده تسک‌های تمام پرسنل", "hr", "منابع انسانی و پرسنل"),

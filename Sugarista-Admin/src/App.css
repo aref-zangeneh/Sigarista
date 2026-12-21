@@ -4614,3 +4614,41 @@ select:focus-visible {
 .recipe-hidden {
   color: var(--danger, #c0392b);
 }
+
+/* ── Topbar Personal Staff Portal Pill ── */
+.topbar-portal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.topbar-portal-pill:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.topbar-portal-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+@media (max-width: 520px) {
+  .topbar-portal-pill span {
+    display: none;
+  }
+  .topbar-portal-pill {
+    padding: 7px 9px;
+  }
+}

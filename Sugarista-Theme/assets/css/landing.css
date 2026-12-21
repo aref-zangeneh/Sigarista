@@ -1177,3 +1177,34 @@ body.story-open {
     font-size: 0.82rem;
   }
 }
+
+/* ── eNamad Trust Seal in Footer ───────────────────────────── */
+.footer-enamad {
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-soft);
+  box-shadow: 0 4px 14px rgba(12, 52, 79, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.footer-enamad:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(12, 52, 79, 0.14);
+}
+
+.footer-enamad a {
+  display: inline-flex;
+  line-height: 0;
+}
+
+.footer-enamad img {
+  display: block;
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+}

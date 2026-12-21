@@ -6,5 +6,6 @@ public enum FulfillmentStatus
     Registered,
     Preparing,
     Ready,
+    OutForDelivery,
     Completed,
 }

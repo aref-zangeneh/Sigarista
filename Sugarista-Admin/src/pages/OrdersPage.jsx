@@ -93,7 +93,7 @@ export function OrdersPage() {
         } else if (order.status === 'Paid') {
           if (order.fulfillmentStatus === 'Registered' || order.fulfillmentStatus === 'Preparing') {
             next.processing.push(order)
-          } else if (order.fulfillmentStatus === 'Ready') {
+          } else if (order.fulfillmentStatus === 'Ready' || order.fulfillmentStatus === 'OutForDelivery') {
             next.ready.push(order)
           }
         }
@@ -149,6 +149,7 @@ export function OrdersPage() {
           preparing: 'Preparing',
           ready: 'Ready',
           'ready-no-sms': 'Ready',
+          'out-for-delivery': 'OutForDelivery',
           complete: 'Completed',
         }
         const sendSms = action === 'ready-no-sms' ? false : (options.sendSms ?? true)
@@ -390,6 +391,26 @@ export function OrdersPage() {
                       </>
                     ) : null}
                     {order.status === 'Paid' && order.fulfillmentStatus === 'Ready' && String(order.channel || '').toLowerCase() !== 'pos' ? (
+                      <>
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          disabled={actingOrderId === order.id}
+                          onClick={() => runOrderAction(order, 'out-for-delivery', { sendSms: false })}
+                        >
+                          تحویل به پیک (ارسال شد)
+                        </button>
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          disabled={actingOrderId === order.id}
+                          onClick={() => runOrderAction(order, 'complete')}
+                        >
+                          تحویل داده شد
+                        </button>
+                      </>
+                    ) : null}
+                    {order.status === 'Paid' && order.fulfillmentStatus === 'OutForDelivery' ? (
                       <button
                         type="button"
                         className="ghost-button"

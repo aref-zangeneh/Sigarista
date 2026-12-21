@@ -22,6 +22,7 @@ public class UpdateOrderFulfillmentCommandValidator : AbstractValidator<UpdateOr
             .Must(status => status is FulfillmentStatus.Registered
                 or FulfillmentStatus.Preparing
                 or FulfillmentStatus.Ready
+                or FulfillmentStatus.OutForDelivery
                 or FulfillmentStatus.Completed)
             .WithMessage("Invalid fulfillment status.");
     }

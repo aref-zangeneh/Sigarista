@@ -27,8 +27,7 @@
     etaPill: document.getElementById('trk-eta-pill'),
     progressWrap: document.getElementById('trk-progress-wrap'),
     progressFill: document.getElementById('trk-progress-fill'),
-    steps: document.querySelectorAll('#trk-steps .trk-step'),
-    stepTimes: [0, 1, 2, 3].map((i) => document.getElementById(`trk-step-time-${i}`)),
+    stepsList: document.getElementById('trk-steps'),
     serviceType: document.getElementById('trk-service-type'),
     createdAt: document.getElementById('trk-created-at'),
     paymentStatus: document.getElementById('trk-payment-status'),
@@ -234,12 +233,27 @@
     els.etaPill.hidden = true;
   }
 
+  const STEP_ICONS = {
+    check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    brew: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>',
+    package: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+    scooter: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h7l2.5-6.5h-4l-1-3H9"/><path d="M15 6h3l1.5 5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    card: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
+    star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 5.2L20 8l-4 3.9.9 5.6L12 14.8 7.1 17.5 8 11.9 4 8l5.6-.8Z"/></svg>',
+  };
+
   function renderOrder(order) {
     const prevStage = lastFulfillmentStatus;
     lastFulfillmentStatus = order.fulfillmentStatus;
-    if (prevStage && prevStage !== 'Ready' && order.fulfillmentStatus === 'Ready') {
-      playReadyChime();
-      showToast('سفارش شما آماده تحویل است!');
+    if (prevStage && prevStage !== order.fulfillmentStatus) {
+      if (order.fulfillmentStatus === 'Ready') {
+        playReadyChime();
+        showToast(order.trackingFlow === 'Delivery' ? 'سفارش شما آماده ارسال است!' : 'سفارش شما آماده تحویل است!');
+      } else if (order.fulfillmentStatus === 'OutForDelivery') {
+        playReadyChime();
+        showToast('سفارش شما تحویل پیک شد و در راه است!');
+      }
     }
 
     currentOrder = order;
@@ -257,13 +271,12 @@
     els.codeDisplay.textContent = `#${order.trackingCode}`;
 
     // Status banner
-    const stepIdx = resolveStepIndex(order);
     const isTerminal = order.fulfillmentStatus === 'Completed' || order.status === 'Cancelled' || order.status === 'Failed';
     els.liveBadge.classList.toggle('is-done', isTerminal);
     els.liveLabel.textContent = isTerminal ? 'وضعیت نهایی' : 'بروزرسانی زنده';
 
     els.statusBanner.className = 'trk-status-banner';
-    if (order.fulfillmentStatus === 'Ready' || order.fulfillmentStatus === 'Completed') {
+    if (order.fulfillmentStatus === 'Ready' || order.fulfillmentStatus === 'OutForDelivery' || order.fulfillmentStatus === 'Completed') {
       els.statusBanner.classList.add('is-ready');
     } else if (order.status === 'Cancelled' || order.status === 'Failed') {
       els.statusBanner.classList.add('is-bad');
@@ -272,50 +285,48 @@
     }
 
     els.statusTitle.textContent = order.fulfillmentStatusLabel || 'در حال بررسی';
-    const subCopy = {
-      Registered: 'سفارش شما با موفقیت دریافت شد و در صف آماده‌سازی باریستا قرار گرفت.',
-      Preparing: 'باریستا در حال آماده‌سازی تازه سفارش شما با عشق است.',
-      Ready: 'لطفاً با ارائه کد پیگیری به پیشخوان مراجعه کنید.',
-      Completed: 'نوش جان! ممنون که کافه شوگریستا را انتخاب کردید.',
-    };
-    if (order.status === 'Cancelled') {
-      els.statusSub.textContent = order.amountPaid > 0
-        ? `این سفارش لغو شده است. بازپرداخت از طریق ${order.refundMethodLabel || 'کافه'} انجام می‌شود.`
-        : 'این سفارش لغو شده است.';
-    } else if (order.status === 'PendingPayment') {
-      els.statusSub.textContent = 'پرداخت این سفارش هنوز تکمیل نشده است.';
-    } else if (order.status === 'Failed') {
-      els.statusSub.textContent = 'تراکنش پرداخت ناموفق بوده است؛ می‌توانید مجدداً از منو سفارش دهید.';
-    } else {
-      els.statusSub.textContent = subCopy[order.fulfillmentStatus] || 'وضعیت سفارش شما به‌صورت زنده بروزرسانی می‌شود.';
-    }
+    els.statusSub.textContent = order.statusDescription || 'وضعیت سفارش شما به‌صورت زنده بروزرسانی می‌شود.';
 
     updateEta(order);
 
-    // 4-step progress bar
-    if (stepIdx < 0) {
+    // Dynamic flow-aware progress stepper (4 or 5 stages depending on Delivery / DineIn / TakeAway / Pickup)
+    const steps = Array.isArray(order.trackingSteps) ? order.trackingSteps : [];
+    if (steps.length === 0) {
       els.progressWrap.hidden = true;
     } else {
       els.progressWrap.hidden = false;
-      const pct = [6, 36, 70, 100][stepIdx] ?? 0;
-      els.progressFill.style.width = `${pct}%`;
-      els.steps.forEach((li, idx) => {
-        li.classList.toggle('is-done', idx < stepIdx || (stepIdx === 3 && idx === 3));
-        li.classList.toggle('is-current', idx === stepIdx && stepIdx < 3);
+      els.stepsList.style.setProperty('--step-count', String(steps.length));
+
+      let activeOrDoneCount = 0;
+      let currentIdx = -1;
+      steps.forEach((s, idx) => {
+        if (s.state === 'done') activeOrDoneCount = idx;
+        if (s.state === 'current') currentIdx = idx;
       });
-      els.stepTimes[0].textContent = formatTime(order.paidAt || order.createdAt);
-      els.stepTimes[1].textContent = stepIdx >= 1 ? formatTime(order.fulfillmentUpdatedAt) : '';
-      els.stepTimes[2].textContent = order.readyAt ? formatTime(order.readyAt) : '';
-      els.stepTimes[3].textContent = stepIdx === 3 ? formatTime(order.fulfillmentUpdatedAt) : '';
+      const progressIdx = currentIdx >= 0 ? currentIdx : activeOrDoneCount;
+      const pct = steps.length <= 1
+        ? 100
+        : progressIdx === 0
+          ? 6
+          : Math.round((progressIdx / (steps.length - 1)) * 100);
+      els.progressFill.style.width = `${Math.min(100, Math.max(6, pct))}%`;
+
+      els.stepsList.innerHTML = steps.map((step) => `
+        <li class="trk-step ${step.state === 'done' ? 'is-done' : step.state === 'current' ? 'is-current' : ''}">
+          <span class="trk-step-dot">${STEP_ICONS[step.icon] || STEP_ICONS.check}</span>
+          <span class="trk-step-label">${escapeHtml(step.label)}</span>
+          <small class="trk-step-time">${formatTime(step.timestamp)}</small>
+        </li>
+      `).join('');
     }
 
     // Meta strip
     els.serviceType.textContent = order.serviceTypeLabel || 'تحویل در کافه';
     els.createdAt.textContent = formatDateTime(order.createdAt);
     const payLabels = {
-      Paid: 'پرداخت‌شده ✓',
+      Paid: order.paymentMethodLabel ? `پرداخت‌شده (${order.paymentMethodLabel})` : 'پرداخت‌شده ✓',
       PartiallyPaid: 'پرداخت بخشی',
-      PendingPayment: 'در انتظار پرداخت',
+      PendingPayment: order.paymentMethodLabel ? `در انتظار (${order.paymentMethodLabel})` : 'در انتظار پرداخت',
       Cancelled: 'لغو شده',
       Failed: 'ناموفق',
     };

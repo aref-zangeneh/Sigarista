@@ -17,7 +17,9 @@ export function fulfillmentStatusLabel(status) {
     case 'Preparing':
       return 'در حال آماده‌سازی'
     case 'Ready':
-      return 'آماده تحویل'
+      return 'آماده تحویل / ارسال'
+    case 'OutForDelivery':
+      return 'ارسال شد (در دست پیک)'
     case 'Completed':
       return 'تحویل داده شد'
     default:

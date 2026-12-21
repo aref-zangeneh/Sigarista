@@ -3154,6 +3154,15 @@
                       <span>مبلغ نهایی</span>
                       <strong x-text="formatPrice(ord.totalAmount)"></strong>
                     </div>
+                    <div class="mt-2 pt-2" style="border-top: 1px dashed var(--line, rgba(0,0,0,0.1)); text-align: left;" x-show="ord.trackingCode">
+                      <a
+                        class="btn btn-outline-dark btn-sm rounded-pill px-3"
+                        :href="'/track?code=' + encodeURIComponent(ord.trackingCode)"
+                      >
+                        <i class="bi bi-broadcast ms-1" aria-hidden="true"></i>
+                        پیگیری زنده وضعیت سفارش ←
+                      </a>
+                    </div>
                   </div>
                 </div>
               </article>

@@ -21,9 +21,9 @@ export function DeliveryMethodsPage() {
   const canCreate = hasPermission(session, PERMISSIONS['delivery-methods'].create)
   const canUpdate = hasPermission(session, PERMISSIONS['delivery-methods'].update)
   const canDelete = hasPermission(session, PERMISSIONS['delivery-methods'].delete)
-  const canSaveForm = methodForm.id ? canUpdate : canCreate
 
   const [methodForm, setMethodForm] = useState(emptyMethodForm)
+  const canSaveForm = methodForm.id ? canUpdate : canCreate
   const [packagingRow, setPackagingRow] = useState(emptyPackagingRow)
   const [methods, setMethods] = useState([])
   const [loading, setLoading] = useState(true)

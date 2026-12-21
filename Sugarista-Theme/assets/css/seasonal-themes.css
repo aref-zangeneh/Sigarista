@@ -236,22 +236,24 @@ html[data-seasonal-theme="yalda"] .menu-page-header {
 }
 
 html[data-seasonal-theme="yalda"] .seasonal-ambient-layer {
-  z-index: 45;
+  z-index: 6;
 }
 
+/* Continuous animated winter snowflakes for Yalda theme */
 html[data-seasonal-theme="yalda"] .seasonal-particle {
-  top: -48px;
+  top: -8%;
+  color: rgba(148, 163, 184, 0.78);
   opacity: 0;
-  filter: drop-shadow(0 6px 10px rgba(107, 18, 38, 0.34)) blur(var(--sp-blur, 0px));
-  animation-name: yaldaArilCascade;
-  animation-timing-function: cubic-bezier(0.24, 0.04, 0.72, 1);
-  animation-iteration-count: 1;
-  animation-fill-mode: forwards;
+  animation-name: yaldaSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7));
   will-change: transform, opacity;
 }
 
 html[data-seasonal-theme="yalda"][data-theme="dark"] .seasonal-particle {
-  filter: drop-shadow(0 6px 14px rgba(244, 63, 94, 0.38)) blur(var(--sp-blur, 0px));
+  color: rgba(255, 255, 255, 0.88);
+  filter: drop-shadow(0 0 5px rgba(226, 232, 240, 0.55));
 }
 
 html[data-seasonal-theme="yalda"] .seasonal-particle svg {
@@ -260,24 +262,55 @@ html[data-seasonal-theme="yalda"] .seasonal-particle svg {
   height: 100%;
 }
 
-@keyframes yaldaArilCascade {
+@keyframes yaldaSnowFall {
   0% {
-    transform: translate3d(0, -10vh, 0) rotate(var(--sp-rot-start, 0deg)) scale(0.82);
+    transform: translate3d(0, -6vh, 0) rotate(0deg);
     opacity: 0;
   }
-  7% {
-    opacity: var(--sp-opacity, 0.96);
+  10% {
+    opacity: var(--sp-opacity, 0.75);
   }
-  46% {
-    transform: translate3d(var(--sp-sway-mid, 20px), 46vh, 0) rotate(calc((var(--sp-rot-start, 0deg) + var(--sp-rot-end, 280deg)) * 0.48)) scale(1.04);
-    opacity: var(--sp-opacity, 0.96);
+  50% {
+    transform: translate3d(var(--sp-sway, 22px), 52vh, 0) rotate(140deg);
+    opacity: var(--sp-opacity, 0.72);
   }
-  84% {
-    opacity: var(--sp-opacity, 0.9);
+  88% {
+    opacity: var(--sp-opacity, 0.6);
   }
   100% {
-    transform: translate3d(var(--sp-sway-end, -14px), 114vh, 0) rotate(var(--sp-rot-end, 300deg)) scale(0.92);
+    transform: translate3d(calc(var(--sp-sway, 22px) * -0.6), 110vh, 0) rotate(280deg);
     opacity: 0;
+  }
+}
+
+/* ── Real Photographic Pomegranate Arils Cascade & Scroll-Reactive Bottom Pile ── */
+.yalda-arils-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.yalda-aril-sprite {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+  filter: drop-shadow(0 5px 8px rgba(76, 4, 22, 0.32));
+}
+
+html[data-theme="dark"] .yalda-aril-sprite {
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yalda-arils-layer {
+    display: none !important;
   }
 }
 

@@ -447,10 +447,9 @@ document.addEventListener("alpine:init", () => {
         snowflake: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke="#e0f2fe" stroke-width="1.45" stroke-linecap="round"><path d="M14 4v20M5.3 9l17.4 10M22.7 9 5.3 19"/><path d="M11.8 6.4 14 8.4l2.2-2M11.8 21.6 14 19.6l2.2 2"/></g><circle cx="14" cy="14" r="2" fill="#fbbf24"/></svg>`,
         heartLine: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 22.8s-8-4.9-8-10.6C6 8.8 8.5 6.5 11.2 6.5c1.6 0 2.8.9 2.8 2.1 0-1.2 1.2-2.1 2.8-2.1 2.7 0 5.2 2.3 5.2 5.7 0 5.7-8 10.6-8 10.6Z" fill="rgba(251,113,133,0.28)" stroke="#fecdd3" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
         roseStem: `<svg viewBox="0 0 28 28" width="19" height="19" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="14" cy="10.2" r="4.8" fill="rgba(225,29,72,0.35)" stroke="#fda4af" stroke-width="1.4"/><path d="M12.2 10.2c0-1.3 1.2-2.2 2.3-1.7 1 .4 1.2 1.9.1 2.6-1 .6-2.8.1-3-1.4" stroke="#fef2f2" stroke-width="1.2" stroke-linecap="round"/><path d="M14 15v8.5M14 19c-2.6-.2-4.3-1.4-4.8-3.1 2-.2 3.8.7 4.8 3.1Z" stroke="#86efac" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-        // Realistic glossy ruby pomegranate arils (3 natural faceted shapes for Yalda one-shot cascade)
-        pArilA: `<svg viewBox="0 0 32 34" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilA" cx="38%" cy="32%" r="66%"><stop offset="0%" stop-color="#ff85a1"/><stop offset="28%" stop-color="#e11d48"/><stop offset="68%" stop-color="#9b0d30"/><stop offset="100%" stop-color="#4c0416"/></radialGradient><radialGradient id="ygCoreA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff1f2" stop-opacity="0.58"/><stop offset="100%" stop-color="#fda4af" stop-opacity="0"/></radialGradient></defs><path d="M16 2.2C21.8 5.2 27.2 11.4 26.8 18.8C26.4 25.6 21.8 31.2 15.6 31.4C9.5 31.6 4.8 26.2 4.6 19.2C4.4 11.8 10.2 5.4 16 2.2Z" fill="url(#ygArilA)" stroke="#ff9ebb" stroke-opacity="0.35" stroke-width="0.7"/><ellipse cx="15.8" cy="19.2" rx="4.2" ry="6.2" transform="rotate(-10 15.8 19.2)" fill="url(#ygCoreA)"/><path d="M10.4 11.6C11.6 8.5 14 6.6 16.2 5.9C14.2 8.2 12.6 10.8 11.8 13.8C11.2 14.3 10.1 13.4 10.4 11.6Z" fill="#ffffff" fill-opacity="0.78"/><circle cx="11.4" cy="16.5" r="1.15" fill="#ffffff" fill-opacity="0.62"/><path d="M11.8 27.6C15 29.3 19.4 28.6 22.1 25.8" stroke="#fda4af" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/></svg>`,
-        pArilB: `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilB" cx="35%" cy="30%" r="68%"><stop offset="0%" stop-color="#ff6b8b"/><stop offset="32%" stop-color="#be123c"/><stop offset="72%" stop-color="#830a27"/><stop offset="100%" stop-color="#3f0312"/></radialGradient><radialGradient id="ygCoreB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe4e6" stop-opacity="0.52"/><stop offset="100%" stop-color="#fb7185" stop-opacity="0"/></radialGradient></defs><path d="M14.6 3.2C20.4 2.6 27.4 7.4 28.2 14.4C29 21.6 23.6 28.6 16.4 29C9.4 29.4 3.4 23.8 3.2 16.6C3 9.8 8.4 3.8 14.6 3.2Z" fill="url(#ygArilB)" stroke="#fda4af" stroke-opacity="0.32" stroke-width="0.7"/><ellipse cx="16.2" cy="17" rx="4.8" ry="5.5" transform="rotate(14 16.2 17)" fill="url(#ygCoreB)"/><path d="M9.6 10.4C11.5 7.7 14.6 6.2 17.5 6.3C14.8 7.8 12.6 9.8 11.2 12.4C10.2 12.8 9.1 11.6 9.6 10.4Z" fill="#ffffff" fill-opacity="0.74"/><circle cx="21.4" cy="11.2" r="1.05" fill="#fff1f2" fill-opacity="0.48"/><path d="M10.8 25.4C14.2 27.4 19.2 27.2 22.8 24.1" stroke="#fecdd3" stroke-opacity="0.38" stroke-width="1.15" stroke-linecap="round"/></svg>`,
-        pArilC: `<svg viewBox="0 0 30 34" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ygArilC" cx="40%" cy="28%" r="70%"><stop offset="0%" stop-color="#ffa3b8"/><stop offset="26%" stop-color="#f43f5e"/><stop offset="65%" stop-color="#9f1239"/><stop offset="100%" stop-color="#500518"/></radialGradient><radialGradient id="ygCoreC" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.54"/><stop offset="100%" stop-color="#fda4af" stop-opacity="0"/></radialGradient></defs><path d="M17.2 2.4C22.4 5.8 26.2 13.2 24.8 20.6C23.5 27.4 18.2 31.6 12.6 30.8C7.2 30 3.8 24.4 4.8 17.2C5.8 10.2 11.8 4.4 17.2 2.4Z" fill="url(#ygArilC)" stroke="#fecdd3" stroke-opacity="0.36" stroke-width="0.7"/><ellipse cx="14.6" cy="18.2" rx="3.8" ry="6" transform="rotate(12 14.6 18.2)" fill="url(#ygCoreC)"/><path d="M10.8 11.2C12.2 8.2 14.5 6.4 16.8 5.8C14.8 8 13.2 10.6 12.2 13.4C11.4 13.8 10.4 12.6 10.8 11.2Z" fill="#ffffff" fill-opacity="0.82"/><circle cx="11.2" cy="15.8" r="1.0" fill="#ffffff" fill-opacity="0.6"/></svg>`,
+        // Delicate winter snowflakes for Yalda & Christmas
+        pSnowSoft: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="4.2" fill="currentColor" opacity="0.85"/></svg>`,
+        pSnowCrystal: `<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><path d="M10 2v16M3.1 6l13.8 8M16.9 6 3.1 14"/><path d="M8.1 4.2 10 6l1.9-1.8M8.1 15.8 10 14l1.9 1.8M4.6 9.1 6.7 8.1l-.4-2.3M15.4 10.9l-2.1 1 .4 2.3"/></svg>`,
         pPetal: `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2c3.2 1.6 5.2 4.6 4.2 7.8-.9 2.7-3.4 4.2-4.2 4.2s-3.3-1.5-4.2-4.2C2.8 6.6 4.8 3.6 8 2Z" fill="currentColor" opacity="0.85"/></svg>`,
         pLeaf: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 13C3 6.5 7.5 3 13 3c0 5.5-3.5 10-10 10Z" fill="#10b981" opacity="0.72"/></svg>`,
         pSnow: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.8l11.2 6.4M13.6 4.8 2.4 11.2"/></svg>`,
@@ -469,9 +468,9 @@ document.addEventListener("alpine:init", () => {
           primarySvg: SVG.pomegranate,
           secondarySvg: SVG.watermelon,
           ornamentSvg: SVG.yaldaOrnament,
-          particleSvgs: [SVG.pArilA, SVG.pArilB, SVG.pArilC],
-          count: 26,
-          oneShotCascade: true,
+          particleSvgs: [SVG.pSnowCrystal, SVG.pSnowSoft, SVG.pSnowSoft],
+          count: 18,
+          hasYaldaArils: true,
         },
         nowruz: {
           crestLabel: "ویژه بهار و نوروز",
@@ -513,6 +512,7 @@ document.addEventListener("alpine:init", () => {
         this.seasonalSecondarySvg = "";
         this.seasonalOrnamentSvg = "";
         this.seasonalParticles = [];
+        this.stopYaldaArilPhysics();
         delete document.documentElement.dataset.seasonalTheme;
         return;
       }
@@ -528,65 +528,246 @@ document.addEventListener("alpine:init", () => {
 
       if (!this.seasonalParticlesEnabled) {
         this.seasonalParticles = [];
+        this.stopYaldaArilPhysics();
         return;
       }
 
-      if (preset.oneShotCascade) {
-        // Play the dynamic pomegranate aril cascade strictly ONCE per page load
-        if (this._yaldaShowerPlayed) {
-          return;
-        }
-        this._yaldaShowerPlayed = true;
-
-        const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
-        const count = isMobile ? 18 : preset.count;
-        this.seasonalParticles = Array.from({ length: count }, (_, idx) => {
-          // Organic, non-grid horizontal spread across the full viewport
-          const lane = (idx + 0.5) / count;
-          const jitter = (((idx * 37) % 11) - 5) * 0.9;
-          const left = Math.min(96, Math.max(3, lane * 94 + 3 + jitter)).toFixed(1);
-          const delay = ((idx * 0.085) % 1.45 + ((idx % 4) * 0.07)).toFixed(2);
-          const depth = idx % 3; // 0: distant smaller, 1: mid, 2: foreground crisp
-          const size = depth === 2 ? 22 + (idx % 6) : depth === 1 ? 17 + (idx % 4) : 13 + (idx % 3);
-          const duration = (depth === 2 ? 2.5 + (idx % 4) * 0.28 : depth === 1 ? 3.1 + (idx % 4) * 0.3 : 3.7 + (idx % 4) * 0.32).toFixed(2);
-          const dir = idx % 2 === 0 ? 1 : -1;
-          const swayMid = Math.round(dir * (14 + (idx % 5) * 7));
-          const swayEnd = Math.round(-dir * (10 + (idx % 4) * 9) + swayMid * 0.5);
-          const rotStart = Math.round(((idx * 43) % 90) - 45);
-          const rotEnd = Math.round(rotStart + dir * (220 + (idx % 5) * 55));
-          const blur = depth === 0 ? "0.6px" : "0px";
-          const opacity = depth === 0 ? "0.78" : depth === 1 ? "0.92" : "1";
-          return {
-            id: `${key}-aril-${idx}`,
-            svg: preset.particleSvgs[idx % preset.particleSvgs.length],
-            style: `left:${left}%;width:${size}px;height:${size}px;--sp-opacity:${opacity};--sp-sway-mid:${swayMid}px;--sp-sway-end:${swayEnd}px;--sp-rot-start:${rotStart}deg;--sp-rot-end:${rotEnd}deg;--sp-blur:${blur};animation-delay:${delay}s;animation-duration:${duration}s;`,
-          };
-        });
-
-        // Remove DOM nodes cleanly after the one-shot cascade finishes
-        if (this._yaldaShowerTimer) clearTimeout(this._yaldaShowerTimer);
-        this._yaldaShowerTimer = setTimeout(() => {
-          if (this.seasonalThemeKey === key) {
-            this.seasonalParticles = [];
-          }
-        }, 6800);
-        return;
+      if (preset.hasYaldaArils) {
+        this.startYaldaArilPhysics();
+      } else {
+        this.stopYaldaArilPhysics();
       }
 
-      // Deterministic lightweight CSS-only vector particles (zero JS animation frame cost)
+      // Deterministic lightweight CSS-only vector particles (continuous animated snow / petals / hearts)
       this.seasonalParticles = Array.from({ length: preset.count }, (_, idx) => {
-        const left = ((idx * 17 + 7) % 92) + 4;
-        const delay = ((idx * 1.35) % 9).toFixed(2);
-        const duration = (11 + (idx % 5) * 2.4).toFixed(1);
-        const opacity = (0.28 + (idx % 3) * 0.12).toFixed(2);
-        const sway = (idx % 2 === 0 ? 1 : -1) * (14 + (idx % 4) * 7);
+        const left = ((idx * 17 + 5) % 94) + 3;
+        const delay = ((idx * 0.95) % 10).toFixed(2);
+        const duration = (8.5 + (idx % 5) * 2.1).toFixed(1);
+        const opacity = (0.42 + (idx % 4) * 0.14).toFixed(2);
+        const sway = (idx % 2 === 0 ? 1 : -1) * (16 + (idx % 4) * 8);
+        const size = key === "yalda" ? (idx % 3 === 0 ? 15 : 8 + (idx % 5)) : 12;
         const top = 6 + ((idx * 13) % 34);
         return {
           id: `${key}-${idx}`,
           svg: preset.particleSvgs[idx % preset.particleSvgs.length],
-          style: `left:${left}%;--sp-top:${top}%;--sp-opacity:${opacity};--sp-sway:${sway}px;animation-delay:${delay}s;animation-duration:${duration}s;`,
+          style: `left:${left}%;width:${size}px;height:${size}px;--sp-top:${top}%;--sp-opacity:${opacity};--sp-sway:${sway}px;animation-delay:${delay}s;animation-duration:${duration}s;`,
         };
       });
+    },
+    stopYaldaArilPhysics() {
+      if (this._yaldaArilCtrl) {
+        this._yaldaArilCtrl.destroy();
+        this._yaldaArilCtrl = null;
+      }
+    },
+    /**
+     * Real photographic pomegranate arils (6 macro PNG cutouts):
+     * - Falls dynamically ONCE on page load and collects along the bottom edge of the initial viewport
+     * - Reacts with silky 60fps spring-inertia & rolling physics as the user scrolls down the page
+     * - Auto-sleeps rAF loop when idle (0% CPU) and cleans up on theme change
+     */
+    startYaldaArilPhysics() {
+      if (typeof window === "undefined" || typeof document === "undefined") return;
+      if (this._yaldaArilCtrl) return; // strictly once per page load
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      const ARIL_SRCS = [
+        "assets/images/yalda/aril-1.png",
+        "assets/images/yalda/aril-2.png",
+        "assets/images/yalda/aril-3.png",
+        "assets/images/yalda/aril-4.png",
+        "assets/images/yalda/aril-5.png",
+        "assets/images/yalda/aril-6.png",
+      ];
+
+      const layer = document.createElement("div");
+      layer.className = "yalda-arils-layer";
+      layer.setAttribute("aria-hidden", "true");
+      document.body.appendChild(layer);
+
+      let vw = window.innerWidth;
+      let vh = window.innerHeight;
+      const isMobile = vw < 640;
+      const count = isMobile ? 16 : 24;
+
+      const arils = [];
+      for (let i = 0; i < count; i++) {
+        const img = document.createElement("img");
+        img.src = ARIL_SRCS[i % ARIL_SRCS.length];
+        img.alt = "";
+        img.decoding = "async";
+        img.className = "yalda-aril-sprite";
+
+        const size = isMobile ? 18 + (i % 5) * 2.5 : 22 + (i % 5) * 3;
+        img.style.width = `${size}px`;
+        img.style.height = "auto";
+        layer.appendChild(img);
+
+        // Spread organically across full width so they form a natural bottom border pile
+        const lane = (i + 0.5) / count;
+        const jitterX = (((i * 29) % 11) - 5) * 0.008;
+        const xRatio = Math.min(0.95, Math.max(0.03, lane + jitterX));
+        const bottomOffset = 4 + (i % 4) * 7 + ((i * 7) % 9);
+
+        arils.push({
+          el: img,
+          size,
+          xRatio,
+          x: xRatio * vw,
+          vx: ((i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 7)),
+          // Staggered start heights above viewport for a lush cascade wave
+          y: -size - 30 - i * (isMobile ? 22 : 18) - ((i * 41) % 70),
+          vy: 60 + (i % 4) * 35,
+          gravity: 1180 + (i % 5) * 140,
+          bottomOffset,
+          restY: vh - size - bottomOffset,
+          rot: ((i * 53) % 360),
+          vRot: (i % 2 === 0 ? 1 : -1) * (110 + (i % 5) * 38),
+          settled: false,
+          bounces: 0,
+          // Per-aril scroll inertia & playful rolling personality
+          scrollOffsetY: 0,
+          scrollVelY: 0,
+          scrollOffsetX: 0,
+          scrollStiffness: 0.085 + (i % 5) * 0.016,
+          scrollDamping: 0.8 + (i % 4) * 0.025,
+          scrollSensitivity: 0.52 + (i % 5) * 0.11,
+          rollDir: i % 2 === 0 ? 1 : -1,
+        });
+      }
+
+      let lastScrollY = window.scrollY || 0;
+      let rafId = 0;
+      let lastTs = 0;
+      let destroyed = false;
+
+      const wake = () => {
+        if (destroyed || rafId) return;
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const onScroll = () => {
+        const curY = window.scrollY || 0;
+        const delta = curY - lastScrollY;
+        lastScrollY = curY;
+        if (Math.abs(delta) < 0.2) return;
+
+        // Clamp extreme wheel/touch jumps for buttery smoothness
+        const clamped = Math.max(-140, Math.min(140, delta));
+        for (let i = 0; i < arils.length; i++) {
+          const a = arils[i];
+          if (!a.settled) continue;
+          // Push arils smoothly downward as user scrolls down (or gently lift when scrolling up)
+          a.scrollVelY += clamped * a.scrollSensitivity * 0.28;
+          a.scrollOffsetX += clamped * a.rollDir * 0.06;
+          a.scrollOffsetX = Math.max(-22, Math.min(22, a.scrollOffsetX));
+          a.rot += clamped * a.rollDir * 0.42;
+        }
+        wake();
+      };
+
+      const onResize = () => {
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+        for (let i = 0; i < arils.length; i++) {
+          const a = arils[i];
+          a.x = a.xRatio * vw;
+          a.restY = vh - a.size - a.bottomOffset;
+          if (a.settled) a.y = a.restY;
+        }
+        wake();
+      };
+
+      const tick = (now) => {
+        rafId = 0;
+        if (destroyed) return;
+        const dt = Math.min(0.04, Math.max(0.008, (now - lastTs) / 1000));
+        lastTs = now;
+
+        let anyMoving = false;
+
+        for (let i = 0; i < arils.length; i++) {
+          const a = arils[i];
+
+          if (!a.settled) {
+            anyMoving = true;
+            a.vy += a.gravity * dt;
+            a.y += a.vy * dt;
+            a.x += a.vx * dt;
+            a.vx *= 0.992;
+            a.rot += a.vRot * dt;
+
+            if (a.x < 6) {
+              a.x = 6;
+              a.vx = Math.abs(a.vx) * 0.5;
+            } else if (a.x > vw - a.size - 6) {
+              a.x = vw - a.size - 6;
+              a.vx = -Math.abs(a.vx) * 0.5;
+            }
+
+            if (a.y >= a.restY) {
+              a.y = a.restY;
+              if (a.bounces < 2 && Math.abs(a.vy) > 95) {
+                a.vy = -a.vy * (0.26 - a.bounces * 0.06);
+                a.vx *= 0.65;
+                a.vRot *= 0.45;
+                a.bounces += 1;
+              } else {
+                a.vy = 0;
+                a.vx = 0;
+                a.vRot = 0;
+                a.settled = true;
+                a.xRatio = a.x / Math.max(1, vw);
+              }
+            }
+
+            a.el.style.transform = `translate3d(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px, 0) rotate(${a.rot.toFixed(1)}deg)`;
+          } else {
+            // Smooth spring-inertia glide & settle as the user scrolls
+            const springForce = -a.scrollOffsetY * a.scrollStiffness;
+            a.scrollVelY = (a.scrollVelY + springForce) * a.scrollDamping;
+            a.scrollOffsetY += a.scrollVelY;
+            // Clamp vertical travel so arils glide gracefully near the bottom edge
+            a.scrollOffsetY = Math.max(-52, Math.min(34, a.scrollOffsetY));
+            a.scrollOffsetX *= 0.94;
+
+            if (
+              Math.abs(a.scrollVelY) > 0.06 ||
+              Math.abs(a.scrollOffsetY) > 0.15 ||
+              Math.abs(a.scrollOffsetX) > 0.15
+            ) {
+              anyMoving = true;
+            } else {
+              a.scrollVelY = 0;
+              a.scrollOffsetY = 0;
+              a.scrollOffsetX = 0;
+            }
+
+            const renderX = a.x + a.scrollOffsetX;
+            const renderY = a.restY + a.scrollOffsetY;
+            a.el.style.transform = `translate3d(${renderX.toFixed(1)}px, ${renderY.toFixed(1)}px, 0) rotate(${a.rot.toFixed(1)}deg)`;
+          }
+        }
+
+        if (anyMoving) {
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onResize, { passive: true });
+      wake();
+
+      this._yaldaArilCtrl = {
+        destroy() {
+          destroyed = true;
+          if (rafId) cancelAnimationFrame(rafId);
+          window.removeEventListener("scroll", onScroll);
+          window.removeEventListener("resize", onResize);
+          layer.remove();
+        },
+      };
     },
     loadThemePref() {
       try {

@@ -3690,7 +3690,7 @@ document.addEventListener("alpine:init", () => {
         if (result.requiresPayment === false) {
           this.clearCart();
           this.closeCartDrawer();
-          window.location.href = result.redirectUrl;
+          window.location.href = this.resolveCheckoutRedirectUrl(result.redirectUrl);
           return;
         }
 
@@ -3710,11 +3710,32 @@ document.addEventListener("alpine:init", () => {
 
         this.clearCart();
         this.closeCartDrawer();
-        window.location.href = result.redirectUrl;
+        window.location.href = this.resolveCheckoutRedirectUrl(result.redirectUrl);
       } catch (error) {
         this.checkoutError = error.message || "ثبت سفارش با خطا مواجه شد.";
       } finally {
         this.checkoutLoading = false;
+      }
+    },
+    resolveCheckoutRedirectUrl(rawUrl) {
+      if (!rawUrl) return window.location.pathname || "/menu";
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const isInternalFlow =
+          parsed.searchParams.has("pay") ||
+          parsed.searchParams.has("split") ||
+          parsed.searchParams.has("order");
+        const isSameOrLocal =
+          parsed.origin === window.location.origin ||
+          parsed.hostname === "localhost" ||
+          parsed.hostname === "127.0.0.1";
+        if (isInternalFlow && isSameOrLocal) {
+          const menuPath = window.location.pathname && window.location.pathname !== "/" ? window.location.pathname : "/menu";
+          return `${window.location.origin}${menuPath}${parsed.search}`;
+        }
+        return parsed.toString();
+      } catch {
+        return rawUrl;
       }
     },
     handleCheckoutConflict(payload) {
@@ -3728,7 +3749,8 @@ document.addEventListener("alpine:init", () => {
         this.checkoutIdempotencyKey = null;
         this.clearCart();
         this.closeCartDrawer();
-        window.location.href = `/?order=success&code=${encodeURIComponent(payload.trackingCode)}`;
+        const menuPath = window.location.pathname && window.location.pathname !== "/" ? window.location.pathname : "/menu";
+        window.location.href = `${menuPath}?order=success&code=${encodeURIComponent(payload.trackingCode)}`;
         return;
       }
 
@@ -4003,7 +4025,8 @@ document.addEventListener("alpine:init", () => {
         const successDiscountQuery = successDiscount?.amount > 0
           ? `&discount=${encodeURIComponent(successDiscount.code)}&discountAmount=${successDiscount.amount}`
           : "";
-        window.location.href = `/?order=success&code=${encodeURIComponent(result.trackingCode)}${successDiscountQuery}`;
+        const menuPath = window.location.pathname && window.location.pathname !== "/" ? window.location.pathname : "/menu";
+        window.location.href = `${menuPath}?order=success&code=${encodeURIComponent(result.trackingCode)}${successDiscountQuery}`;
       } catch (error) {
         this.checkoutError = error.message || "تأیید پرداخت با خطا مواجه شد.";
       } finally {
@@ -4011,12 +4034,13 @@ document.addEventListener("alpine:init", () => {
       }
     },
     cancelMockPayment() {
+      const menuPath = window.location.pathname && window.location.pathname !== "/" ? window.location.pathname : "/menu";
       if (this.splitMockPayment) {
-        window.location.href = `/?split=${this.splitMockPayment.orderId}`;
+        window.location.href = `${menuPath}?split=${this.splitMockPayment.orderId}`;
         return;
       }
 
-      window.location.href = "/";
+      window.location.href = menuPath;
     },
     async initiateSplitPayment(payerKey) {
       if (!this.splitOrder) {
@@ -4042,7 +4066,7 @@ document.addEventListener("alpine:init", () => {
         }
 
         const result = await response.json();
-        window.location.href = result.redirectUrl;
+        window.location.href = this.resolveCheckoutRedirectUrl(result.redirectUrl);
       } catch (error) {
         this.checkoutError = error.message || "شروع پرداخت با خطا مواجه شد.";
       } finally {
@@ -4072,6 +4096,7 @@ document.addEventListener("alpine:init", () => {
         }
 
         const result = await response.json();
+        const menuPath = window.location.pathname && window.location.pathname !== "/" ? window.location.pathname : "/menu";
         if (result.isFullyPaid) {
           const successDiscount = this.pendingPayment?.discountAmount > 0
             ? { code: this.pendingPayment.code, amount: this.pendingPayment.discountAmount }
@@ -4079,11 +4104,11 @@ document.addEventListener("alpine:init", () => {
           const successDiscountQuery = successDiscount?.amount > 0
             ? `&discount=${encodeURIComponent(successDiscount.code)}&discountAmount=${successDiscount.amount}`
             : "";
-          window.location.href = `/?order=success&code=${encodeURIComponent(result.trackingCode)}${successDiscountQuery}`;
+          window.location.href = `${menuPath}?order=success&code=${encodeURIComponent(result.trackingCode)}${successDiscountQuery}`;
           return;
         }
 
-        window.location.href = `/?split=${this.splitMockPayment.orderId}`;
+        window.location.href = `${menuPath}?split=${this.splitMockPayment.orderId}`;
       } catch (error) {
         this.checkoutError = error.message || "تأیید پرداخت با خطا مواجه شد.";
       } finally {

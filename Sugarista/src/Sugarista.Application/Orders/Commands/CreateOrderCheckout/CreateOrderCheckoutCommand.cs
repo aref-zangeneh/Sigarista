@@ -995,7 +995,7 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
             await _dbContext.SaveChangesAsync(cancellationToken);
             await _orderPaymentFinalizer.FinalizePaidOrderAsync(order, cancellationToken);
 
-            var walletSuccessUrl = $"{_paymentOptions.PublicBaseUrl.TrimEnd('/')}/?order=success&code={order.TrackingCode}";
+            var walletSuccessUrl = $"{_paymentOptions.PublicBaseUrl.TrimEnd('/')}/menu?order=success&code={order.TrackingCode}";
             return new CreateOrderCheckoutResultDto(
                 order.Id,
                 walletSuccessUrl,
@@ -1007,7 +1007,7 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
                 walletSpend);
         }
 
-        var callbackUrl = $"{_paymentOptions.PublicBaseUrl.TrimEnd('/')}/?pay={order.Id}";
+        var callbackUrl = $"{_paymentOptions.PublicBaseUrl.TrimEnd('/')}/menu?pay={order.Id}";
         PaymentRequestResult payment;
         try
         {

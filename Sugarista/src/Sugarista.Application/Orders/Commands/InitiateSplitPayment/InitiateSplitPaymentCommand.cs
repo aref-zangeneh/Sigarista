@@ -131,7 +131,7 @@ public class InitiateSplitPaymentCommandHandler : IRequestHandler<InitiateSplitP
     private string BuildRedirectUrl(Guid orderId, Guid paymentId, string? authority)
     {
         var baseUrl = _paymentOptions.PublicBaseUrl.TrimEnd('/');
-        var url = $"{baseUrl}/?split={orderId}&payment={paymentId}";
+        var url = $"{baseUrl}/menu?split={orderId}&payment={paymentId}";
         return string.IsNullOrWhiteSpace(authority) ? url : $"{url}&authority={authority}";
     }
 }

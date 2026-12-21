@@ -45,7 +45,7 @@ public class MockPaymentGateway : IPaymentGateway
         }
 
         var baseUrl = _options.PublicBaseUrl.TrimEnd('/');
-        return $"{baseUrl}/?pay={orderId}&authority={authority}";
+        return $"{baseUrl}/menu?pay={orderId}&authority={authority}";
     }
 
     public Task<PaymentVerifyResult> VerifyPaymentAsync(

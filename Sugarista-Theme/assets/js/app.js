@@ -469,7 +469,7 @@ document.addEventListener("alpine:init", () => {
           secondarySvg: SVG.watermelon,
           ornamentSvg: SVG.yaldaOrnament,
           particleSvgs: [SVG.pSnowCrystal, SVG.pSnowSoft, SVG.pSnowSoft],
-          count: 18,
+          count: 10,
           hasYaldaArils: true,
         },
         nowruz: {
@@ -533,7 +533,16 @@ document.addEventListener("alpine:init", () => {
       }
 
       if (preset.hasYaldaArils) {
-        this.startYaldaArilPhysics();
+        // Defer aril physics until AFTER menu items have painted so initial load stays instant
+        if (!this._yaldaArilCtrl && !this._yaldaArilBootTimer) {
+          const boot = () => {
+            this._yaldaArilBootTimer = null;
+            if (this.seasonalThemeKey === "yalda" && this.seasonalParticlesEnabled) {
+              this.startYaldaArilPhysics();
+            }
+          };
+          this._yaldaArilBootTimer = setTimeout(boot, 550);
+        }
       } else {
         this.stopYaldaArilPhysics();
       }
@@ -555,15 +564,20 @@ document.addEventListener("alpine:init", () => {
       });
     },
     stopYaldaArilPhysics() {
+      if (this._yaldaArilBootTimer) {
+        clearTimeout(this._yaldaArilBootTimer);
+        this._yaldaArilBootTimer = null;
+      }
       if (this._yaldaArilCtrl) {
         this._yaldaArilCtrl.destroy();
         this._yaldaArilCtrl = null;
       }
     },
     /**
-     * Real photographic pomegranate arils (6 macro PNG cutouts):
-     * - Falls dynamically ONCE on page load and collects along the bottom edge of the initial viewport
-     * - Reacts with silky 60fps spring-inertia & rolling physics as the user scrolls down the page
+     * Real photographic pomegranate arils (6 tiny ~2KB WebP cutouts):
+     * - Deferred after menu paint so product cards render at full native speed
+     * - Falls dynamically ONCE on page load and collects along the bottom edge
+     * - Reacts with silky 60fps spring-inertia & rolling physics as the user scrolls
      * - Auto-sleeps rAF loop when idle (0% CPU) and cleans up on theme change
      */
     startYaldaArilPhysics() {
@@ -572,12 +586,12 @@ document.addEventListener("alpine:init", () => {
       if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       const ARIL_SRCS = [
-        "assets/images/yalda/aril-1.png",
-        "assets/images/yalda/aril-2.png",
-        "assets/images/yalda/aril-3.png",
-        "assets/images/yalda/aril-4.png",
-        "assets/images/yalda/aril-5.png",
-        "assets/images/yalda/aril-6.png",
+        "assets/images/yalda/aril-1.webp",
+        "assets/images/yalda/aril-2.webp",
+        "assets/images/yalda/aril-3.webp",
+        "assets/images/yalda/aril-4.webp",
+        "assets/images/yalda/aril-5.webp",
+        "assets/images/yalda/aril-6.webp",
       ];
 
       const layer = document.createElement("div");
@@ -588,7 +602,7 @@ document.addEventListener("alpine:init", () => {
       let vw = window.innerWidth;
       let vh = window.innerHeight;
       const isMobile = vw < 640;
-      const count = isMobile ? 16 : 24;
+      const count = isMobile ? 10 : 14;
 
       const arils = [];
       for (let i = 0; i < count; i++) {
@@ -596,6 +610,8 @@ document.addEventListener("alpine:init", () => {
         img.src = ARIL_SRCS[i % ARIL_SRCS.length];
         img.alt = "";
         img.decoding = "async";
+        img.loading = "lazy";
+        if ("fetchPriority" in img) img.fetchPriority = "low";
         img.className = "yalda-aril-sprite";
 
         const size = isMobile ? 18 + (i % 5) * 2.5 : 22 + (i % 5) * 3;

@@ -11,7 +11,8 @@ namespace Sugarista.Application.Customers.Auth.Commands.RequestCustomerOtp;
 public record RequestCustomerOtpCommand(
     string PhoneNumber,
     string? RequestIp = null,
-    string? PersianName = null) : IRequest<RequestCustomerOtpResultDto>;
+    string? PersianName = null,
+    bool AllowDevBypass = false) : IRequest<RequestCustomerOtpResultDto>;
 
 public record RequestCustomerOtpResultDto(
     bool Sent,
@@ -19,7 +20,8 @@ public record RequestCustomerOtpResultDto(
     int ExpiresInSeconds,
     int RetryAfterSeconds,
     string Message,
-    bool IsRateLimited = false);
+    bool IsRateLimited = false,
+    string? DevOtpCode = null);
 
 public class RequestCustomerOtpCommandValidator : AbstractValidator<RequestCustomerOtpCommand>
 {
@@ -197,6 +199,17 @@ public class RequestCustomerOtpCommandHandler(
             cancellationToken);
         if (!smsOutcome.Success)
         {
+            if (request.AllowDevBypass)
+            {
+                return new RequestCustomerOtpResultDto(
+                    Sent: true,
+                    PhoneNumber: phone,
+                    ExpiresInSeconds: CustomerOtpCode.DefaultExpirySeconds,
+                    RetryAfterSeconds: CustomerOtpCode.DefaultCooldownSeconds,
+                    Message: $"[حالت لوکال] کد تایید شما: {code}",
+                    DevOtpCode: code);
+            }
+
             // Release cooldown if the SMS provider failed to send so the user can retry immediately.
             dbContext.CustomerOtpCodes.Remove(otpEntity);
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -216,6 +229,9 @@ public class RequestCustomerOtpCommandHandler(
             PhoneNumber: phone,
             ExpiresInSeconds: CustomerOtpCode.DefaultExpirySeconds,
             RetryAfterSeconds: CustomerOtpCode.DefaultCooldownSeconds,
-            Message: "کد تایید ۶ رقمی به شماره موبایل شما ارسال شد.");
+            Message: request.AllowDevBypass
+                ? $"[حالت لوکال] کد تایید شما: {code}"
+                : "کد تایید ۶ رقمی به شماره موبایل شما ارسال شد.",
+            DevOtpCode: request.AllowDevBypass ? code : null);
     }
 }

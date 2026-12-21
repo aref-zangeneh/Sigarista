@@ -1519,7 +1519,7 @@ document.addEventListener("alpine:init", () => {
           throw new Error(payload.message || fieldErrors || payload.detail || payload.title || "ارسال کد تایید انجام نشد.");
         }
         this.authOtpPhone = payload.phoneNumber || phoneDigits;
-        this.authOtpCode = "";
+        this.authOtpCode = payload.devOtpCode || "";
         this.authStep = "otp";
         this.authOtpNotice = payload.message || "کد تایید ۶ رقمی به شماره موبایل شما ارسال شد.";
         this.startAuthOtpCooldown(payload.retryAfterSeconds ?? 60);

@@ -23,6 +23,13 @@ public class CustomerAuthController : ApiControllerBase
 {
     public const string SessionCookieName = "sg_customer_session";
 
+    private readonly IWebHostEnvironment _environment;
+
+    public CustomerAuthController(IWebHostEnvironment environment)
+    {
+        _environment = environment;
+    }
+
     [HttpPost("otp/request")]
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<RequestCustomerOtpResultDto>> RequestOtp(
@@ -30,7 +37,11 @@ public class CustomerAuthController : ApiControllerBase
         CancellationToken cancellationToken = default)
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await Mediator.Send(command with { RequestIp = ip }, cancellationToken);
+        var isLocalDev = _environment.IsDevelopment();
+
+        var result = await Mediator.Send(
+            command with { RequestIp = ip, AllowDevBypass = isLocalDev },
+            cancellationToken);
 
         if (result.Sent)
         {

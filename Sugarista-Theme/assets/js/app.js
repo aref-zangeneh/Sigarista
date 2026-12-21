@@ -3818,6 +3818,13 @@ document.addEventListener("alpine:init", () => {
 
     /* ── order status / cancel / reschedule (TASK-012) ────────────── */
     startOrderStatusPolling(trackingCode) {
+      if (trackingCode) {
+        try {
+          const prev = JSON.parse(localStorage.getItem("sugarista_recent_orders") || "[]");
+          const next = [trackingCode, ...(Array.isArray(prev) ? prev.filter((c) => c !== trackingCode) : [])].slice(0, 5);
+          localStorage.setItem("sugarista_recent_orders", JSON.stringify(next));
+        } catch {}
+      }
       this.stopOrderStatusPolling();
       this.loadOrderStatus(trackingCode);
       this.orderStatusTimer = window.setInterval(

@@ -31,7 +31,15 @@ public record OrderStatusDto(
     int RescheduleCount = 0,
     int MaxReschedules = 0,
     int ReschedulesRemaining = 0,
-    string? RescheduleBlockedReason = null);
+    string? RescheduleBlockedReason = null,
+    DateTimeOffset? FulfillmentUpdatedAt = null,
+    string? CustomerFirstName = null,
+    string? ServiceTypeLabel = null,
+    decimal PackagingFee = 0,
+    decimal DeliveryFee = 0,
+    decimal DiscountTotal = 0,
+    string? CafeName = null,
+    string? ContactPhone = null);
 
 public record OrderStatusLineDto(
     string PersianName,
@@ -93,6 +101,28 @@ public class GetOrderByTrackingCodeQueryHandler : IRequestHandler<GetOrderByTrac
             ? "کیف پول"
             : "کارت‌به‌کارت توسط کافه";
 
+        // Customer-facing packaging total (strictly aggregated — never exposes internal items/costs)
+        var packagingFee = await _dbContext.OrderPackagings
+            .AsNoTracking()
+            .Where(p => p.OrderId == order.Id &&
+                        p.IsChargeable &&
+                        p.Status != Sugarista.Domain.Entities.OrderPackagingStatus.Removed &&
+                        p.Status != Sugarista.Domain.Entities.OrderPackagingStatus.Rejected)
+            .SumAsync(p => (decimal?)p.TotalCustomerCharge, cancellationToken) ?? 0m;
+
+        var firstName = string.IsNullOrWhiteSpace(order.CustomerName)
+            ? null
+            : order.CustomerName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+
+        var serviceTypeLabel = order.DeliveryFee > 0
+            ? "ارسال با پیک"
+            : order.ServiceType switch
+            {
+                Sugarista.Domain.Entities.PosServiceType.DineIn => "سرو داخل سالن",
+                Sugarista.Domain.Entities.PosServiceType.TakeAway => "بیرون‌بر",
+                _ => "تحویل در کافه (پیکاپ)",
+            };
+
         return new OrderStatusDto(
             order.TrackingCode,
             order.Status.ToString(),
@@ -128,7 +158,15 @@ public class GetOrderByTrackingCodeQueryHandler : IRequestHandler<GetOrderByTrac
             order.RescheduleCount,
             pickupSettings.MaxReschedules,
             reschedulesRemaining,
-            rescheduleBlockedReason);
+            rescheduleBlockedReason,
+            order.FulfillmentUpdatedAt,
+            firstName,
+            serviceTypeLabel,
+            packagingFee,
+            order.DeliveryFee,
+            order.DiscountTotal + order.ManualDiscountAmount,
+            siteSettings?.CafeName,
+            siteSettings?.ContactPhone);
     }
 }
 

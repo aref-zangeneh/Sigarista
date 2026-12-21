@@ -928,6 +928,7 @@
         <div class="footer-links">
           <a href="#popular" x-text="settings.footerPopularLabel"></a>
           <a href="#menu" x-text="settings.footerMenuLabel"></a>
+          <a href="/track">پیگیری سفارش</a>
           <template x-if="settings.isBlogEnabled === true">
             <a href="/mag">مجله قهوه</a>
           </template>
@@ -3290,6 +3291,15 @@
         <h2 id="success-title" class="h4 mb-2">سفارش با موفقیت ثبت شد</h2>
         <p class="text-secondary mb-3">لطفاً با کد پیگیری زیر به پیشخوان مراجعه کنید.</p>
         <div class="tracking-code" x-text="orderSuccess?.trackingCode"></div>
+        <div class="mb-3" x-show="orderSuccess?.trackingCode">
+          <a
+            class="btn btn-outline-dark btn-sm rounded-pill px-3"
+            :href="'/track?code=' + encodeURIComponent(orderSuccess?.trackingCode || '')"
+          >
+            <i class="bi bi-broadcast ms-1" aria-hidden="true"></i>
+            مشاهده صفحه پیگیری زنده سفارش
+          </a>
+        </div>
         <div
           class="success-discount"
           x-show="orderSuccess && orderSuccess.discountCode"

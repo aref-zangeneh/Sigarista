@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FEFDF1" />
+  <title>پیگیری زنده سفارش | کافه شوگریستا</title>
+  <meta name="description" content="پیگیری لحظه‌ای وضعیت سفارش شما در کافه شوگریستا" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preload" href="/assets/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    (function () {
+      try {
+        var pref = JSON.parse(localStorage.getItem('sugarista_theme_pref') || 'null');
+        var theme = 'light';
+        if (pref && pref.mode === 'manual' && (pref.value === 'light' || pref.value === 'dark')) {
+          theme = pref.value;
+        } else {
+          var h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', hour: 'numeric', hourCycle: 'h23' }).format(new Date()), 10);
+          theme = (!isNaN(h) && (h >= 20 || h < 6)) ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', theme === 'dark' ? '#081D2C' : '#FEFDF1');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="/assets/js/config.js"></script>
+  <link rel="stylesheet" href="/track/track.css" />
+</head>
+<body>
+  <div class="trk-shell">
+    <header class="trk-topbar">
+      <a href="/menu" class="trk-brand" aria-label="بازگشت به منوی کافه شوگریستا">
+        <img src="/assets/sugarista-logo.svg" alt="شوگریستا" width="32" height="40" />
+        <div class="trk-brand-text">
+          <strong id="trk-cafe-name">کافه شوگریستا</strong>
+          <span>پیگیری زنده سفارش</span>
+        </div>
+      </a>
+      <div class="trk-topbar-actions">
+        <button type="button" id="trk-theme-btn" class="trk-icon-btn" aria-label="تغییر تم">
+          <svg id="trk-theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </button>
+        <a href="/menu" class="trk-nav-pill">منوی کافه ←</a>
+      </div>
+    </header>
+
+    <main class="trk-main">
+      <!-- Search / Lookup Card -->
+      <section class="trk-lookup-card">
+        <form id="trk-search-form" class="trk-search-form" novalidate>
+          <div class="trk-search-input-wrap">
+            <svg class="trk-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="trk-code-input"
+              type="text"
+              dir="ltr"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="کد پیگیری سفارش (مثلاً SG-1042)"
+              aria-label="کد پیگیری سفارش"
+            />
+          </div>
+          <button type="submit" id="trk-search-btn" class="trk-primary-btn">پیگیری</button>
+        </form>
+        <div id="trk-recent-wrap" class="trk-recent-wrap" hidden>
+          <span class="trk-recent-label">سفارش‌های اخیر شما:</span>
+          <div id="trk-recent-pills" class="trk-recent-pills"></div>
+        </div>
+      </section>
+
+      <!-- Feedback / Loading / Error -->
+      <div id="trk-loading" class="trk-state-card" hidden>
+        <div class="trk-spinner" aria-hidden="true"></div>
+        <p>در حال دریافت آخرین وضعیت سفارش...</p>
+      </div>
+
+      <div id="trk-error" class="trk-state-card trk-state-card--error" hidden role="alert">
+        <p id="trk-error-text"></p>
+      </div>
+
+      <!-- Empty Welcome Hint -->
+      <section id="trk-empty" class="trk-state-card trk-state-card--empty">
+        <div class="trk-empty-icon" aria-hidden="true">☕</div>
+        <h1>وضعیت سفارشتان را لحظه‌به‌لحظه ببینید</h1>
+        <p>کد پیگیری دریافتی پس از ثبت سفارش را بالا وارد کنید تا مراحل آماده‌سازی، زمان تقریبی آماده شدن و جزئیات فاکتور را زنده مشاهده کنید.</p>
+      </section>
+
+      <!-- Live Order Tracking Result -->
+      <section id="trk-result" class="trk-result" hidden>
+        <!-- Hero Status & Live Progress -->
+        <article class="trk-card trk-hero-card">
+          <div class="trk-hero-top">
+            <div>
+              <p id="trk-greeting" class="trk-greeting"></p>
+              <div class="trk-code-row">
+                <span class="trk-code-badge" id="trk-code-display" dir="ltr"></span>
+                <button type="button" id="trk-copy-code" class="trk-mini-btn">کپی کد</button>
+                <button type="button" id="trk-share-btn" class="trk-mini-btn">اشتراک لینک</button>
+              </div>
+            </div>
+            <div class="trk-live-badge" id="trk-live-badge">
+              <span class="trk-live-dot" aria-hidden="true"></span>
+              <span id="trk-live-label">بروزرسانی زنده</span>
+            </div>
+          </div>
+
+          <!-- Status Headline + ETA -->
+          <div class="trk-status-banner" id="trk-status-banner">
+            <div class="trk-status-headline">
+              <h2 id="trk-status-title">—</h2>
+              <p id="trk-status-sub"></p>
+            </div>
+            <div id="trk-eta-pill" class="trk-eta-pill" hidden></div>
+          </div>
+
+          <!-- 4-Stage Smooth Progress Bar -->
+          <div id="trk-progress-wrap" class="trk-progress-wrap">
+            <div class="trk-progress-track" aria-hidden="true">
+              <div id="trk-progress-fill" class="trk-progress-fill" style="width: 0%"></div>
+            </div>
+            <ol class="trk-steps" id="trk-steps" aria-label="مراحل آماده‌سازی سفارش">
+              <li class="trk-step" data-step="0">
+                <span class="trk-step-dot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </span>
+                <span class="trk-step-label">ثبت سفارش</span>
+                <small class="trk-step-time" id="trk-step-time-0"></small>
+              </li>
+              <li class="trk-step" data-step="1">
+                <span class="trk-step-dot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+                </span>
+                <span class="trk-step-label">در حال آماده‌سازی</span>
+                <small class="trk-step-time" id="trk-step-time-1"></small>
+              </li>
+              <li class="trk-step" data-step="2">
+                <span class="trk-step-dot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </span>
+                <span class="trk-step-label">آماده تحویل</span>
+                <small class="trk-step-time" id="trk-step-time-2"></small>
+              </li>
+              <li class="trk-step" data-step="3">
+                <span class="trk-step-dot">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 5.2L20 8l-4 3.9.9 5.6L12 14.8 7.1 17.5 8 11.9 4 8l5.6-.8Z"/></svg>
+                </span>
+                <span class="trk-step-label">تحویل داده شد</span>
+                <small class="trk-step-time" id="trk-step-time-3"></small>
+              </li>
+            </ol>
+          </div>
+
+          <!-- Compact Meta Strip -->
+          <div class="trk-meta-strip">
+            <div class="trk-meta-item">
+              <span>نوع تحویل</span>
+              <strong id="trk-service-type">—</strong>
+            </div>
+            <div class="trk-meta-item">
+              <span>زمان ثبت</span>
+              <strong id="trk-created-at">—</strong>
+            </div>
+            <div class="trk-meta-item">
+              <span>وضعیت پرداخت</span>
+              <strong id="trk-payment-status">—</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Items & Transparent Financial Summary -->
+        <article class="trk-card">
+          <div class="trk-card-head">
+            <h3>جزئیات اقلام سفارش</h3>
+            <span id="trk-items-count" class="trk-muted"></span>
+          </div>
+          <ul id="trk-lines-list" class="trk-lines-list"></ul>
+
+          <div class="trk-totals" id="trk-totals"></div>
+        </article>
+
+        <!-- Self-service Actions (Cancel / Call Cafe) -->
+        <div class="trk-actions-bar">
+          <a id="trk-call-btn" href="#" class="trk-ghost-btn" hidden>تماس با کافه</a>
+          <button type="button" id="trk-cancel-btn" class="trk-danger-btn" hidden>لغو سفارش</button>
+          <a href="/menu" class="trk-ghost-btn">سفارش جدید از منو</a>
+        </div>
+
+        <p id="trk-policy-note" class="trk-policy-note" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <div id="trk-toast" class="trk-toast" role="status" aria-live="polite" hidden></div>
+  <script src="/track/track.js"></script>
+</body>
+</html>

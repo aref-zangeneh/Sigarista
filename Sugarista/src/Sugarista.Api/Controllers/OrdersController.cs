@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sugarista.Application.Orders.Commands.ConfirmMockPayment;
@@ -107,6 +108,84 @@ public class OrdersController : ApiControllerBase
         }
 
         return Ok(order);
+    }
+
+    /// <summary>
+    /// Live Server-Sent Events (SSE) stream for customer order tracking.
+    /// Pushes an update whenever admin changes the order's status or fulfillment stage,
+    /// and automatically closes once the order reaches a terminal state.
+    /// </summary>
+    [HttpGet("status/{trackingCode}/stream")]
+    [DisableRateLimiting]
+    public async Task StreamStatus(
+        string trackingCode,
+        CancellationToken cancellationToken)
+    {
+        var initial = await Mediator.Send(new GetOrderByTrackingCodeQuery(trackingCode), cancellationToken);
+        if (initial is null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        Response.StatusCode = StatusCodes.Status200OK;
+        Response.Headers.ContentType = "text/event-stream; charset=utf-8";
+        Response.Headers.CacheControl = "no-cache, no-transform";
+        Response.Headers["X-Accel-Buffering"] = "no";
+        Response.Headers.Connection = "keep-alive";
+
+        var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        string Signature(OrderStatusDto dto) =>
+            $"{dto.Status}|{dto.FulfillmentStatus}|{dto.FulfillmentUpdatedAt:O}|{dto.ReadyAt:O}|{dto.AmountPaid}|{dto.DeliveryAt:O}";
+
+        async Task PushAsync(OrderStatusDto dto)
+        {
+            var json = JsonSerializer.Serialize(dto, jsonOptions);
+            await Response.WriteAsync($"event: order_status\ndata: {json}\n\n", cancellationToken);
+            await Response.Body.FlushAsync(cancellationToken);
+        }
+
+        await PushAsync(initial);
+        var lastSig = Signature(initial);
+        var ticksSincePing = 0;
+
+        static bool IsTerminal(OrderStatusDto dto) =>
+            dto.FulfillmentStatus is "Completed" || dto.Status is "Cancelled" or "Failed";
+
+        if (IsTerminal(initial))
+        {
+            return;
+        }
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            var current = await Mediator.Send(new GetOrderByTrackingCodeQuery(trackingCode), cancellationToken);
+            if (current is null) break;
+
+            var sig = Signature(current);
+            if (sig != lastSig)
+            {
+                lastSig = sig;
+                ticksSincePing = 0;
+                await PushAsync(current);
+                if (IsTerminal(current)) break;
+            }
+            else if (++ticksSincePing >= 8)
+            {
+                ticksSincePing = 0;
+                await Response.WriteAsync(": ping\n\n", cancellationToken);
+                await Response.Body.FlushAsync(cancellationToken);
+            }
+        }
     }
 
     [HttpPost("{id:guid}/cancel")]

@@ -383,16 +383,26 @@ document.addEventListener("alpine:init", () => {
           imageUrl: this.absoluteImageUrl(category.imageUrl),
           order: category.displayOrder
         }));
-        this.items = menuData.items.map((item) => ({
-          ...item,
-          imageUrl: this.absoluteImageUrl(item.imageUrl),
-          tags: item.tags || [],
-          allergens: item.allergens || [],
-          variants: item.variants || [],
-          galleryImageUrls: (item.galleryImageUrls || [])
-            .map((url) => this.absoluteImageUrl(url))
-            .filter(Boolean)
-        }));
+        const categoryImageBySlug = Object.fromEntries(
+          this.categories
+            .filter((category) => Boolean(category.imageUrl))
+            .map((category) => [category.id, category.imageUrl])
+        );
+        this.items = menuData.items.map((item) => {
+          const ownImageUrl = this.absoluteImageUrl(item.imageUrl);
+          const categoryFallbackUrl = categoryImageBySlug[item.category] || "";
+          return {
+            ...item,
+            imageUrl: ownImageUrl || categoryFallbackUrl,
+            isCategoryFallbackImage: !ownImageUrl && Boolean(categoryFallbackUrl),
+            tags: item.tags || [],
+            allergens: item.allergens || [],
+            variants: item.variants || [],
+            galleryImageUrls: (item.galleryImageUrls || [])
+              .map((url) => this.absoluteImageUrl(url))
+              .filter(Boolean)
+          };
+        });
         this.addons = (menuData.addons || []).map((addon) => ({
           ...addon,
           tags: addon.tags || []
@@ -2044,16 +2054,26 @@ document.addEventListener("alpine:init", () => {
           imageUrl: this.absoluteImageUrl(category.imageUrl),
           order: category.displayOrder
         }));
-        this.items = (menuData.items || []).map((item) => ({
-          ...item,
-          imageUrl: this.absoluteImageUrl(item.imageUrl),
-          tags: item.tags || [],
-          allergens: item.allergens || [],
-          variants: item.variants || [],
-          galleryImageUrls: (item.galleryImageUrls || [])
-            .map((url) => this.absoluteImageUrl(url))
-            .filter(Boolean)
-        }));
+        const categoryImageBySlug = Object.fromEntries(
+          this.categories
+            .filter((category) => Boolean(category.imageUrl))
+            .map((category) => [category.id, category.imageUrl])
+        );
+        this.items = (menuData.items || []).map((item) => {
+          const ownImageUrl = this.absoluteImageUrl(item.imageUrl);
+          const categoryFallbackUrl = categoryImageBySlug[item.category] || "";
+          return {
+            ...item,
+            imageUrl: ownImageUrl || categoryFallbackUrl,
+            isCategoryFallbackImage: !ownImageUrl && Boolean(categoryFallbackUrl),
+            tags: item.tags || [],
+            allergens: item.allergens || [],
+            variants: item.variants || [],
+            galleryImageUrls: (item.galleryImageUrls || [])
+              .map((url) => this.absoluteImageUrl(url))
+              .filter(Boolean)
+          };
+        });
         this.addons = (menuData.addons || []).map((addon) => ({
           ...addon,
           tags: addon.tags || []

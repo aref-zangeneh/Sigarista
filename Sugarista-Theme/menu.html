@@ -553,7 +553,13 @@
                       aria-hidden="true"
                     ></span>
                     <template x-if="item.imageUrl">
-                      <img :src="item.imageUrl" :alt="item.name" loading="lazy" decoding="async">
+                      <img
+                        :class="{ 'is-category-fallback': item.isCategoryFallbackImage }"
+                        :src="item.imageUrl"
+                        :alt="item.name"
+                        loading="lazy"
+                        decoding="async"
+                      >
                     </template>
                     <template x-if="!item.imageUrl">
                       <div class="featured-card-fallback" :style="item.accent ? `background:${item.accent}` : ''">
@@ -626,7 +632,14 @@
                       >
                         <div class="product-media">
                           <template x-if="item.imageUrl">
-                            <img class="product-thumb" :src="item.imageUrl" :alt="item.name" loading="lazy" decoding="async">
+                            <img
+                              class="product-thumb"
+                              :class="{ 'is-category-fallback': item.isCategoryFallbackImage }"
+                              :src="item.imageUrl"
+                              :alt="item.name"
+                              loading="lazy"
+                              decoding="async"
+                            >
                           </template>
                           <template x-if="!item.imageUrl">
                             <div class="product-thumb product-thumb-fallback" :style="item.accent ? `background:${item.accent}` : ''">
@@ -639,7 +652,7 @@
                           <button
                             type="button"
                             class="product-media-zoom"
-                            x-show="item.imageUrl"
+                            x-show="item.imageUrl && !item.isCategoryFallbackImage"
                             aria-label="بزرگ‌نمایی تصویر محصول"
                             title="بزرگ‌نمایی تصویر"
                             @click.stop="openImageLightbox(item)"

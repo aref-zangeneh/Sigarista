@@ -7187,3 +7187,12 @@ input[type='checkbox']:not(.sr-only):not([hidden]):disabled {
   height: 68px;
   object-fit: contain;
 }
+
+/* Fallback category image for products that do not have their own photo yet */
+.product-thumb.is-category-fallback,
+.featured-card-media img.is-category-fallback {
+  object-fit: contain;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  opacity: 0.92;
+}

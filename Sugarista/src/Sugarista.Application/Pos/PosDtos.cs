@@ -47,7 +47,16 @@ public record PosCustomerDebtOrderDto(
     decimal RemainingAmount,
     string Status,
     string Channel,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? ItemsSummary = null);
+
+public record PosSettledDebtSummaryDto(
+    Guid OrderId,
+    string TrackingCode,
+    decimal AmountSettled,
+    string? ItemsSummary,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset SettledAt);
 
 public record PosCustomerLookupDto(
     bool Exists,
@@ -188,4 +197,5 @@ public record UpsertPosOrderResultDto(
     string? CustomerName = null,
     string? CustomerPhone = null,
     IReadOnlyCollection<PosPaymentLegDto>? PaymentLegs = null,
-    string? ManagerNote = null);
+    string? ManagerNote = null,
+    IReadOnlyList<PosSettledDebtSummaryDto>? SettledDebts = null);

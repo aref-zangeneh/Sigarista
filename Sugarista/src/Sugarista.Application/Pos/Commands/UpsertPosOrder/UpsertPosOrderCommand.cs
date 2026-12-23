@@ -97,7 +97,8 @@ public record UpsertPosOrderCommand(
     string? ManagerNote = null,
     IReadOnlyCollection<PosCustomPackagingLineRequest>? CustomPackagings = null,
     decimal? CustomPackagingFee = null,
-    IReadOnlyCollection<PosSmartPackagingLineRequest>? SmartPackagings = null) : IRequest<UpsertPosOrderResultDto>;
+    IReadOnlyCollection<PosSmartPackagingLineRequest>? SmartPackagings = null,
+    IReadOnlyCollection<Guid>? SettleDebtOrderIds = null) : IRequest<UpsertPosOrderResultDto>;
 
 public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCommand>
 {
@@ -770,6 +771,67 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     : request.ComplimentaryReason);
         }
 
+        var settledDebtSummaries = new List<PosSettledDebtSummaryDto>();
+        var debtOrdersToSettle = new List<(Order DebtOrder, decimal RemainingAmount, string ItemsSummary)>();
+
+        if (isPaidRevenueAction && request.SettleDebtOrderIds is { Count: > 0 })
+        {
+            var distinctDebtIds = request.SettleDebtOrderIds
+                .Where(id => id != Guid.Empty && id != order.Id)
+                .Distinct()
+                .ToList();
+
+            if (distinctDebtIds.Count > 0)
+            {
+                var loadedDebts = await _dbContext.Orders
+                    .Include(o => o.Lines)
+                    .Include(o => o.Payments)
+                    .Where(o => distinctDebtIds.Contains(o.Id))
+                    .ToListAsync(cancellationToken);
+
+                foreach (var debtOrder in loadedDebts)
+                {
+                    if (debtOrder.OrderKind != OrderKind.Standard ||
+                        debtOrder.Status is not (OrderStatus.Held or OrderStatus.PendingPayment or OrderStatus.PartiallyPaid) ||
+                        debtOrder.TotalAmount <= debtOrder.AmountPaid)
+                    {
+                        throw new DomainException($"سفارش #{debtOrder.TrackingCode} قابل تسویه نیست یا قبلاً تسویه شده است.");
+                    }
+
+                    var belongsToCustomer =
+                        (customer is not null && debtOrder.CustomerId == customer.Id) ||
+                        (!string.IsNullOrWhiteSpace(effectivePhone) &&
+                         string.Equals(debtOrder.CustomerPhone, effectivePhone, StringComparison.OrdinalIgnoreCase));
+
+                    if (!belongsToCustomer && (customer is not null || !string.IsNullOrWhiteSpace(effectivePhone)))
+                    {
+                        throw new DomainException($"سفارش بدهکار #{debtOrder.TrackingCode} متعلق به این مشتری نیست.");
+                    }
+
+                    var remaining = Math.Round(debtOrder.TotalAmount - debtOrder.AmountPaid, 2, MidpointRounding.AwayFromZero);
+                    var itemsSummary = debtOrder.Lines.Count == 0
+                        ? "سفارش بدون ردیف"
+                        : string.Join("، ", debtOrder.Lines.Take(4).Select(l => $"{l.Quantity}× {l.PersianName}"))
+                          + (debtOrder.Lines.Count > 4 ? $" (+{debtOrder.Lines.Count - 4})" : string.Empty);
+
+                    debtOrdersToSettle.Add((debtOrder, remaining, itemsSummary));
+                }
+            }
+        }
+
+        var totalDebtToSettle = debtOrdersToSettle.Sum(x => x.RemainingAmount);
+        var effectiveSettlementTime = DateTimeOffset.UtcNow;
+        var settlementCashierName = (debtOrdersToSettle.Count > 0 || (request.OrderId.HasValue && isPaidRevenueAction))
+            ? await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken)
+            : null;
+        var tehranOffset = TimeSpan.FromHours(3.5);
+        var persianCalendar = new System.Globalization.PersianCalendar();
+        string FormatShamsi(DateTimeOffset dto)
+        {
+            var local = dto.ToOffset(tehranOffset);
+            return $"{persianCalendar.GetYear(local.DateTime):0000}/{persianCalendar.GetMonth(local.DateTime):00}/{persianCalendar.GetDayOfMonth(local.DateTime):00} {local.Hour:00}:{local.Minute:00}";
+        }
+
         switch (action)
         {
             case PosOrderAction.Hold:
@@ -783,41 +845,48 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
             case PosOrderAction.PayCash:
                 RecordSinglePosPayment(order, PosPaymentMethod.Cash, request.PaymentReference);
+                SettleAttachedDebtsSingleMethod(debtOrdersToSettle, PosPaymentMethod.Cash, request.PaymentReference);
                 await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayCard:
                 RecordSinglePosPayment(order, PosPaymentMethod.Card, request.PaymentReference);
+                SettleAttachedDebtsSingleMethod(debtOrdersToSettle, PosPaymentMethod.Card, request.PaymentReference);
                 await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayCardToCard:
                 RecordSinglePosPayment(order, PosPaymentMethod.CardToCard, request.PaymentReference);
+                SettleAttachedDebtsSingleMethod(debtOrdersToSettle, PosPaymentMethod.CardToCard, request.PaymentReference);
                 await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
 
             case PosOrderAction.PayWallet:
             {
-                var cashierName = await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
+                var cashierName = settlementCashierName ?? await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
+                var requiredWalletTotal = order.TotalAmount + totalDebtToSettle;
                 await DebitCustomerWalletForPosAsync(
                     order,
                     customer,
-                    order.TotalAmount,
+                    requiredWalletTotal,
                     isSplit: false,
                     siteSettings,
                     cashierName,
                     cancellationToken);
                 RecordSinglePosPayment(order, PosPaymentMethod.Wallet, request.PaymentReference);
+                SettleAttachedDebtsSingleMethod(debtOrdersToSettle, PosPaymentMethod.Wallet, request.PaymentReference);
                 await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
             }
 
             case PosOrderAction.PaySplit:
             {
-                var walletSplitAmount = RecordSplitPosPayments(order, request.PaymentAllocations);
+                var walletSplitAmount = debtOrdersToSettle.Count > 0
+                    ? RecordCombinedSplitPosPayments(order, debtOrdersToSettle, request.PaymentAllocations)
+                    : RecordSplitPosPayments(order, request.PaymentAllocations);
                 if (walletSplitAmount > 0m)
                 {
-                    var cashierName = await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
+                    var cashierName = settlementCashierName ?? await ResolveAdminDisplayNameAsync(request.ServedByAdminUserId, cancellationToken);
                     await DebitCustomerWalletForPosAsync(
                         order,
                         customer,
@@ -836,6 +905,44 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 order.CompleteWithoutCharge(resolvedOrderKind, request.ComplimentaryReason);
                 await DeductPosOrderInventoryAsync(order, request.CustomPackagings, cancellationToken);
                 break;
+        }
+
+        if (isPaidRevenueAction && debtOrdersToSettle.Count > 0)
+        {
+            var shamsiNow = FormatShamsi(effectiveSettlementTime);
+            var cashierLabel = string.IsNullOrWhiteSpace(settlementCashierName) ? "صندوق‌دار" : settlementCashierName;
+
+            foreach (var (debtOrder, remainingAmount, itemsSummary) in debtOrdersToSettle)
+            {
+                var shamsiDebtCreated = FormatShamsi(debtOrder.CreatedAt);
+                debtOrder.AppendNote(
+                    $"تسویه شده همراه با سفارش #{order.TrackingCode} ({shamsiNow}) — مبلغ: {remainingAmount:N0} تومان");
+                debtOrder.AppendManagerNote(
+                    $"تسویه بدهی در سفارش #{order.TrackingCode} | ایجاد بدهی: {shamsiDebtCreated} | تسویه: {shamsiNow} | توسط: {cashierLabel}");
+
+                order.AppendNote(
+                    $"تسویه بدهی سفارش #{debtOrder.TrackingCode} ({itemsSummary} — {shamsiDebtCreated}): {remainingAmount:N0} تومان");
+                order.AppendManagerNote(
+                    $"شامل تسویه بدهی #{debtOrder.TrackingCode} (ثبت بدهی: {shamsiDebtCreated}، تسویه: {shamsiNow}، توسط: {cashierLabel}): {remainingAmount:N0} تومان");
+
+                settledDebtSummaries.Add(new PosSettledDebtSummaryDto(
+                    debtOrder.Id,
+                    debtOrder.TrackingCode,
+                    remainingAmount,
+                    itemsSummary,
+                    debtOrder.CreatedAt,
+                    effectiveSettlementTime));
+            }
+        }
+        else if (isPaidRevenueAction &&
+                 request.OrderId.HasValue &&
+                 order.CreatedAt < effectiveSettlementTime.AddMinutes(-2))
+        {
+            var shamsiCreated = FormatShamsi(order.CreatedAt);
+            var shamsiNow = FormatShamsi(effectiveSettlementTime);
+            var cashierLabel = string.IsNullOrWhiteSpace(settlementCashierName) ? "صندوق‌دار" : settlementCashierName;
+            order.AppendManagerNote(
+                $"تسویه مستقیم بدهی | ثبت سفارش: {shamsiCreated} | تسویه: {shamsiNow} | توسط: {cashierLabel} | مبلغ: {order.TotalAmount:N0} تومان");
         }
 
         if (isPaidRevenueAction && adjustedCodeApplications.Count > 0)
@@ -866,6 +973,10 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         if (isPaidRevenueAction || isNonRevenueAction)
         {
             await _accountingService.PostOrderPaymentAsync(order, cancellationToken);
+            foreach (var (debtOrder, _, _) in debtOrdersToSettle)
+            {
+                await _accountingService.PostOrderPaymentAsync(debtOrder, cancellationToken);
+            }
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             // Queue the thermal receipt copies (customer + barista) for the print agent.
@@ -876,6 +987,10 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         {
             // Award loyalty points, stamp cards, badges, membership tiers, and wallet cashback.
             await _loyaltyService.AwardForPaidOrderAsync(order, cancellationToken);
+            foreach (var (debtOrder, _, _) in debtOrdersToSettle)
+            {
+                await _loyaltyService.AwardForPaidOrderAsync(debtOrder, cancellationToken);
+            }
 
             // In-store POS affiliate commission is immediately Approved since payment is settled.
             if (posAffiliateCoupon is not null && _affiliateTrackingService is not null)
@@ -910,7 +1025,144 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             order.CustomerName,
             string.Equals(order.CustomerPhone, "POS", StringComparison.OrdinalIgnoreCase) ? null : order.CustomerPhone,
             PosOrderMapper.MapPaymentLegs(order),
-            canManageManagerNote ? order.ManagerNote : null);
+            canManageManagerNote ? order.ManagerNote : null,
+            settledDebtSummaries.Count > 0 ? settledDebtSummaries : null);
+    }
+
+    private void SettleAttachedDebtsSingleMethod(
+        List<(Order DebtOrder, decimal RemainingAmount, string ItemsSummary)> debts,
+        PosPaymentMethod method,
+        string? reference)
+    {
+        foreach (var (debtOrder, remainingAmount, _) in debts)
+        {
+            debtOrder.PayAtPos(method);
+            var payment = new OrderPayment(
+                debtOrder.Id,
+                payerKey: $"debt-settle-{debtOrder.Payments.Count + 1}",
+                payerLabel: Order.GetPaymentMethodLabel(method),
+                amount: remainingAmount,
+                paymentAuthority: $"POS-DEBT-{method}-{Guid.NewGuid():N}",
+                paymentMethod: method);
+            payment.MarkPaid(string.IsNullOrWhiteSpace(reference) ? null : reference);
+            debtOrder.AddPayment(payment);
+            _dbContext.OrderPayments.Add(payment);
+        }
+    }
+
+    private decimal RecordCombinedSplitPosPayments(
+        Order order,
+        List<(Order DebtOrder, decimal RemainingAmount, string ItemsSummary)> debts,
+        IReadOnlyCollection<PosPaymentAllocationRequest>? allocations)
+    {
+        if (allocations is null || allocations.Count == 0)
+        {
+            throw new DomainException("در پرداخت ترکیبی باید حداقل یک ردیف پرداخت ثبت شود.");
+        }
+
+        var parsed = new List<(PosPaymentMethod Method, decimal Amount, string? Reference)>(allocations.Count);
+        foreach (var item in allocations)
+        {
+            if (!Enum.TryParse<PosPaymentMethod>(item.Method, true, out var method) ||
+                method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.Wallet))
+            {
+                throw new DomainException("روش پرداخت نامعتبر است. فقط نقدی، کارت‌خوان، کارت به کارت یا کیف پول مجاز است.");
+            }
+
+            if (item.Amount <= 0m)
+            {
+                continue;
+            }
+
+            parsed.Add((method, Math.Round(item.Amount, 2, MidpointRounding.AwayFromZero), item.Reference));
+        }
+
+        var debtTotal = Math.Round(debts.Sum(d => d.RemainingAmount), 2, MidpointRounding.AwayFromZero);
+        var currentTotal = Math.Round(order.TotalAmount, 2, MidpointRounding.AwayFromZero);
+        var grandTotal = currentTotal + debtTotal;
+        var paidSum = Math.Round(parsed.Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
+
+        if (paidSum != grandTotal)
+        {
+            throw new DomainException(
+                $"مجموع مبالغ پرداختی ({paidSum:N0} تومان) باید دقیقاً برابر جمع سفارش فعلی و بدهی‌های اضافه‌شده ({grandTotal:N0} تومان) باشد.");
+        }
+
+        var walletTotal = Math.Round(
+            parsed.Where(p => p.Method == PosPaymentMethod.Wallet).Sum(p => p.Amount),
+            2,
+            MidpointRounding.AwayFromZero);
+
+        // Mutable queue of payment legs allocated cleanly across current order then each debt order.
+        var remainingLegs = parsed
+            .Select(p => new { p.Method, p.Reference, Amount = p.Amount })
+            .ToList();
+        var cursor = 0;
+        var legAvailable = remainingLegs.Count > 0 ? remainingLegs[0].Amount : 0m;
+
+        List<(PosPaymentMethod Method, decimal Amount, string? Reference)> Take(decimal needed)
+        {
+            var result = new List<(PosPaymentMethod Method, decimal Amount, string? Reference)>();
+            var left = Math.Round(needed, 2, MidpointRounding.AwayFromZero);
+            while (left > 0m && cursor < remainingLegs.Count)
+            {
+                var current = remainingLegs[cursor];
+                var take = Math.Min(left, legAvailable);
+                if (take > 0m)
+                {
+                    result.Add((current.Method, take, current.Reference));
+                    left = Math.Round(left - take, 2, MidpointRounding.AwayFromZero);
+                    legAvailable = Math.Round(legAvailable - take, 2, MidpointRounding.AwayFromZero);
+                }
+                if (legAvailable <= 0m)
+                {
+                    cursor++;
+                    legAvailable = cursor < remainingLegs.Count ? remainingLegs[cursor].Amount : 0m;
+                }
+            }
+            return result;
+        }
+
+        var currentLegs = Take(currentTotal);
+        if (currentTotal <= 0m)
+        {
+            order.PayAtPos(parsed[0].Method);
+        }
+        else
+        {
+            var created = order.RecordPosPayments(currentLegs);
+            _dbContext.OrderPayments.AddRange(created);
+        }
+
+        foreach (var (debtOrder, remainingAmount, _) in debts)
+        {
+            var debtLegs = Take(remainingAmount);
+            var distinctMethods = debtLegs.Select(l => l.Method).Distinct().ToList();
+            var effectiveMethod = distinctMethods.Count switch
+            {
+                0 => parsed[0].Method,
+                1 => distinctMethods[0],
+                _ => PosPaymentMethod.Split
+            };
+            debtOrder.PayAtPos(effectiveMethod);
+            var idx = debtOrder.Payments.Count + 1;
+            foreach (var leg in debtLegs)
+            {
+                var payment = new OrderPayment(
+                    debtOrder.Id,
+                    payerKey: $"debt-settle-{idx}",
+                    payerLabel: Order.GetPaymentMethodLabel(leg.Method),
+                    amount: leg.Amount,
+                    paymentAuthority: $"POS-DEBT-{leg.Method}-{Guid.NewGuid():N}",
+                    paymentMethod: leg.Method);
+                payment.MarkPaid(string.IsNullOrWhiteSpace(leg.Reference) ? null : leg.Reference);
+                debtOrder.AddPayment(payment);
+                _dbContext.OrderPayments.Add(payment);
+                idx++;
+            }
+        }
+
+        return walletTotal;
     }
 
     private void RecordSinglePosPayment(Order order, PosPaymentMethod method, string? reference)

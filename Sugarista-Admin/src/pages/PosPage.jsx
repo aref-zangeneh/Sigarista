@@ -606,6 +606,21 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
                   ))}
                   <div className="pos-receipt-divider" />
                   <div className="pos-receipt-row"><span>جمع کل اقلام</span><span>{formatPrice(customer.subtotalAmount)} تومان</span></div>
+                  {Array.isArray(customer.settledDebts) && customer.settledDebts.length > 0 ? (
+                    <div className="pos-receipt-meta" style={{ border: '1px dashed #111', borderRadius: 6, padding: '5px 6px', margin: '6px 0' }}>
+                      <div style={{ fontWeight: 'bold', marginBottom: 3 }}>تسویه بدهی‌های قبلی (در همین فاکتور)</div>
+                      {customer.settledDebts.map((d, i) => (
+                        <div key={d.orderId || i} className="pos-receipt-row">
+                          <span>سفارش #{d.trackingCode}{d.itemsSummary ? ` (${d.itemsSummary})` : ''}</span>
+                          <strong>+{formatPrice(d.amountSettled)} ت</strong>
+                        </div>
+                      ))}
+                      <div className="pos-receipt-row" style={{ marginTop: 3, borderTop: '1px solid #999', paddingTop: 3 }}>
+                        <strong>جمع کل پرداخت‌شده (با بدهی)</strong>
+                        <strong>{formatPrice(customer.grandTotalWithDebts ?? (customer.totalAmount + (customer.settledDebtsTotal || 0)))} ت</strong>
+                      </div>
+                    </div>
+                  ) : null}
                   {customer.packagingFee > 0 ? (
                     <div className="pos-receipt-row"><span>هزینه بسته‌بندی</span><span>{formatPrice(customer.packagingFee)} تومان</span></div>
                   ) : null}
@@ -1201,6 +1216,7 @@ export function PosPage() {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerLookup, setCustomerLookup] = useState(null)
+  const [attachedDebts, setAttachedDebts] = useState([])
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false)
   const [customerNoteDraft, setCustomerNoteDraft] = useState('')
   const [customerNoteSaving, setCustomerNoteSaving] = useState(false)
@@ -1667,6 +1683,26 @@ export function PosPage() {
   const totalCombinedDiscount =
     clubPreview.totalClubDiscount + affiliateDiscountPreview.amount + manualDiscountPreview.amount
   const effectivePayableTotal = orderKind === 'Standard' ? manualDiscountPreview.finalTotal : 0
+  const attachedDebtsTotal = useMemo(
+    () =>
+      orderKind === 'Standard'
+        ? attachedDebts.reduce((sum, d) => sum + (Number(d.remainingAmount) || 0), 0)
+        : 0,
+    [attachedDebts, orderKind],
+  )
+  const combinedPayableTotal = effectivePayableTotal + attachedDebtsTotal
+
+  const toggleAttachDebt = useCallback(
+    (ord) => {
+      if (!ord?.orderId || ord.orderId === orderId) return
+      setAttachedDebts((prev) => {
+        const exists = prev.some((d) => d.orderId === ord.orderId)
+        if (exists) return prev.filter((d) => d.orderId !== ord.orderId)
+        return [...prev, ord]
+      })
+    },
+    [orderId],
+  )
 
   const selectedTable = bootstrap?.tables?.find((table) => table.id === salonTableId) ?? null
 
@@ -1677,6 +1713,7 @@ export function PosPage() {
     setCustomerName('')
     setCustomerPhone('')
     setCustomerLookup(null)
+    setAttachedDebts([])
     setCustomerNoteDraft('')
     setCustomerNoteEditing(false)
     autoFilledCustomerNameRef.current = ''
@@ -1778,6 +1815,7 @@ export function PosPage() {
       const order = await apiRequest(`/admin/pos/orders/${id}`, { token: session.token })
       setOrderId(order.id)
       setTrackingCode(order.trackingCode)
+      setAttachedDebts([])
       setCustomerName(order.customerName === 'مهمان' ? '' : order.customerName)
       setCustomerPhone(order.customerPhone === 'POS' ? '' : order.customerPhone)
       autoFilledCustomerNameRef.current = order.customerName === 'مهمان' ? '' : order.customerName
@@ -1901,6 +1939,15 @@ export function PosPage() {
       managerNote: canManageManagerNote ? managerNote : undefined,
     })
 
+    const isPaidRevenueSubmit =
+      orderKind === 'Standard' &&
+      ['PayCash', 'PayCard', 'PayCardToCard', 'PayWallet', 'PaySplit'].includes(action)
+    if (isPaidRevenueSubmit && attachedDebts.length > 0) {
+      payload.settleDebtOrderIds = attachedDebts
+        .map((d) => d.orderId)
+        .filter((id) => id && id !== orderId)
+    }
+
     try {
       const result = orderId
         ? await apiRequest(`/admin/pos/orders/${orderId}`, {
@@ -1949,6 +1996,18 @@ export function PosPage() {
           siteSettings,
           orderKind: result.orderKind ?? orderKind,
           complimentaryReason: result.complimentaryReason ?? complimentaryReason,
+          settledDebts:
+            Array.isArray(result.settledDebts) && result.settledDebts.length > 0
+              ? result.settledDebts
+              : isPaidRevenueSubmit && attachedDebts.length > 0
+                ? attachedDebts.map((d) => ({
+                    orderId: d.orderId,
+                    trackingCode: d.trackingCode,
+                    amountSettled: d.remainingAmount,
+                    itemsSummary: d.itemsSummary,
+                    createdAt: d.createdAt,
+                  }))
+                : null,
         })
         setPrintModal({ bundle, alreadyAutoQueued: true })
         setMessage(
@@ -2605,33 +2664,52 @@ export function PosPage() {
                               <small>{toPersianNumber(customerLookup.unpaidOrdersCount)} سفارش</small>
                             </div>
                             <ul className="pos-debt-order-list">
-                              {(customerLookup.unpaidOrders ?? []).map((ord) => (
-                                <li key={ord.orderId} className="pos-debt-order-row">
-                                  <div className="pos-debt-order-info">
-                                    <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
-                                    <span className="pos-debt-order-amt">
-                                      {formatPrice(ord.remainingAmount)} ت
-                                    </span>
-                                    <small className="pos-debt-order-meta">
-                                      {ord.status === 'PartiallyPaid'
-                                        ? 'پرداخت جزئی'
-                                        : ord.status === 'Held'
-                                          ? 'نگه‌داشته'
-                                          : 'منتظر پرداخت'}
-                                      {' · '}
-                                      {formatDateTime(ord.createdAt)}
-                                    </small>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="pos-debt-settle-btn"
-                                    onClick={() => loadOrder(ord.orderId)}
-                                    title="باز کردن سفارش برای تسویه حساب"
-                                  >
-                                    تسویه
-                                  </button>
-                                </li>
-                              ))}
+                              {(customerLookup.unpaidOrders ?? []).map((ord) => {
+                                const isAttached = attachedDebts.some((d) => d.orderId === ord.orderId)
+                                const isCurrent = ord.orderId === orderId
+                                return (
+                                  <li key={ord.orderId} className={`pos-debt-order-row ${isAttached ? 'is-attached' : ''}`}>
+                                    <div className="pos-debt-order-info">
+                                      <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
+                                      <span className="pos-debt-order-amt">
+                                        {formatPrice(ord.remainingAmount)} ت
+                                      </span>
+                                      {ord.itemsSummary ? (
+                                        <small className="pos-debt-order-items">{ord.itemsSummary}</small>
+                                      ) : null}
+                                      <small className="pos-debt-order-meta">
+                                        {ord.status === 'PartiallyPaid'
+                                          ? 'پرداخت جزئی'
+                                          : ord.status === 'Held'
+                                            ? 'نگه‌داشته'
+                                            : 'منتظر پرداخت'}
+                                        {' · '}
+                                        {formatDateTime(ord.createdAt)}
+                                      </small>
+                                    </div>
+                                    <div className="pos-debt-actions">
+                                      {!isCurrent ? (
+                                        <button
+                                          type="button"
+                                          className={`pos-debt-attach-btn ${isAttached ? 'is-attached' : ''}`}
+                                          onClick={() => toggleAttachDebt(ord)}
+                                          title="اضافه کردن مبلغ این بدهی به سفارش فعلی و تسویه یکجا"
+                                        >
+                                          {isAttached ? '✓ افزوده شد' : '+ با سفارش فعلی'}
+                                        </button>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        className="pos-debt-settle-btn"
+                                        onClick={() => loadOrder(ord.orderId)}
+                                        title="باز کردن خود این سفارش برای تسویه مستقل"
+                                      >
+                                        پرداخت مستقل
+                                      </button>
+                                    </div>
+                                  </li>
+                                )
+                              })}
                             </ul>
                           </div>
                         ) : null}
@@ -2760,33 +2838,52 @@ export function PosPage() {
                               <small>{toPersianNumber(customerLookup.unpaidOrdersCount)} سفارش</small>
                             </div>
                             <ul className="pos-debt-order-list">
-                              {(customerLookup.unpaidOrders ?? []).map((ord) => (
-                                <li key={ord.orderId} className="pos-debt-order-row">
-                                  <div className="pos-debt-order-info">
-                                    <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
-                                    <span className="pos-debt-order-amt">
-                                      {formatPrice(ord.remainingAmount)} ت
-                                    </span>
-                                    <small className="pos-debt-order-meta">
-                                      {ord.status === 'PartiallyPaid'
-                                        ? 'پرداخت جزئی'
-                                        : ord.status === 'Held'
-                                          ? 'نگه‌داشته'
-                                          : 'منتظر پرداخت'}
-                                      {' · '}
-                                      {formatDateTime(ord.createdAt)}
-                                    </small>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="pos-debt-settle-btn"
-                                    onClick={() => loadOrder(ord.orderId)}
-                                    title="باز کردن سفارش برای تسویه حساب"
-                                  >
-                                    تسویه
-                                  </button>
-                                </li>
-                              ))}
+                              {(customerLookup.unpaidOrders ?? []).map((ord) => {
+                                const isAttached = attachedDebts.some((d) => d.orderId === ord.orderId)
+                                const isCurrent = ord.orderId === orderId
+                                return (
+                                  <li key={ord.orderId} className={`pos-debt-order-row ${isAttached ? 'is-attached' : ''}`}>
+                                    <div className="pos-debt-order-info">
+                                      <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
+                                      <span className="pos-debt-order-amt">
+                                        {formatPrice(ord.remainingAmount)} ت
+                                      </span>
+                                      {ord.itemsSummary ? (
+                                        <small className="pos-debt-order-items">{ord.itemsSummary}</small>
+                                      ) : null}
+                                      <small className="pos-debt-order-meta">
+                                        {ord.status === 'PartiallyPaid'
+                                          ? 'پرداخت جزئی'
+                                          : ord.status === 'Held'
+                                            ? 'نگه‌داشته'
+                                            : 'منتظر پرداخت'}
+                                        {' · '}
+                                        {formatDateTime(ord.createdAt)}
+                                      </small>
+                                    </div>
+                                    <div className="pos-debt-actions">
+                                      {!isCurrent ? (
+                                        <button
+                                          type="button"
+                                          className={`pos-debt-attach-btn ${isAttached ? 'is-attached' : ''}`}
+                                          onClick={() => toggleAttachDebt(ord)}
+                                          title="اضافه کردن مبلغ این بدهی به سفارش فعلی و تسویه یکجا"
+                                        >
+                                          {isAttached ? '✓ افزوده شد' : '+ با سفارش فعلی'}
+                                        </button>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        className="pos-debt-settle-btn"
+                                        onClick={() => loadOrder(ord.orderId)}
+                                        title="باز کردن خود این سفارش برای تسویه مستقل"
+                                      >
+                                        پرداخت مستقل
+                                      </button>
+                                    </div>
+                                  </li>
+                                )
+                              })}
                             </ul>
                           </div>
                         ) : null}
@@ -3667,16 +3764,47 @@ export function PosPage() {
                   <span>{formatPrice(cartTotals.itemsTotal)} ت</span>
                 </div>
               ) : null}
+              {orderKind === 'Standard' && attachedDebts.length > 0 ? (
+                <div className="pos-attached-debts-box">
+                  <div className="pos-attached-debts-head">
+                    <span>تسویه بدهی قبلی (همراه همین سفارش)</span>
+                    <strong>+{formatPrice(attachedDebtsTotal)} ت</strong>
+                  </div>
+                  <ul className="pos-attached-debts-list">
+                    {attachedDebts.map((d) => (
+                      <li key={d.orderId}>
+                        <span>
+                          <strong dir="ltr">#{d.trackingCode}</strong>
+                          {d.itemsSummary ? ` (${d.itemsSummary})` : ''}
+                        </span>
+                        <span className="pos-attached-debt-amt">
+                          {formatPrice(d.remainingAmount)} ت
+                          <button
+                            type="button"
+                            onClick={() => toggleAttachDebt(d)}
+                            title="حذف از جمع این سفارش"
+                            aria-label="حذف بدهی از سفارش فعلی"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="pos-total-row pos-grand-total-row">
                 <span className="pos-grand-total-label">
                   {orderKind === 'InternalUse'
                     ? 'مبلغ دریافتی (مصرف داخلی)'
                     : orderKind === 'Complimentary'
                       ? 'مبلغ دریافتی (مهمان / رایگان)'
-                      : 'جمع کل قابل پرداخت'}
+                      : attachedDebts.length > 0
+                        ? 'جمع کل پرداختی (با بدهی)'
+                        : 'جمع کل قابل پرداخت'}
                 </span>
                 <strong className="pos-grand-total-value">
-                  {orderKind === 'Standard' ? formatPrice(effectivePayableTotal) : '۰'} <small>تومان</small>
+                  {orderKind === 'Standard' ? formatPrice(combinedPayableTotal) : '۰'} <small>تومان</small>
                 </strong>
               </div>
             </div>
@@ -3723,7 +3851,7 @@ export function PosPage() {
                         setError('برای پرداخت با کیف پول، ابتدا مشتری دارای موجودی کیف پول انتخاب کنید.')
                         return
                       }
-                      if (available >= effectivePayableTotal) {
+                      if (available >= combinedPayableTotal) {
                         submitOrder('PayWallet')
                       } else {
                         setSplitPaymentInitialWallet(String(available))
@@ -3739,7 +3867,7 @@ export function PosPage() {
                     }
                     title={
                       customerLookup?.exists && customerLookup?.walletEnabled && (Number(customerLookup?.walletBalance) || 0) > 0
-                        ? (Number(customerLookup.walletBalance) >= effectivePayableTotal
+                        ? (Number(customerLookup.walletBalance) >= combinedPayableTotal
                           ? `پرداخت کامل از کیف پول (موجودی: ${formatPrice(customerLookup.walletBalance)} تومان)`
                           : `پرداخت بخشی از کیف پول (${formatPrice(customerLookup.walletBalance)} تومان) + الباقی نقدی/کارت`)
                         : 'ابتدا مشتری دارای موجودی کیف پول انتخاب کنید'
@@ -4019,7 +4147,7 @@ export function PosPage() {
 
       {splitPaymentModalOpen ? (
         <PosSplitPaymentModal
-          payableTotal={effectivePayableTotal}
+          payableTotal={combinedPayableTotal}
           walletEnabled={Boolean(customerLookup?.exists && customerLookup?.walletEnabled)}
           walletBalance={Number(customerLookup?.walletBalance) || 0}
           initialWalletAmount={splitPaymentInitialWallet}

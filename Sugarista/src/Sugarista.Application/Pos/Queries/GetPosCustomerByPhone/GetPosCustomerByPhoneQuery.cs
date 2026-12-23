@@ -212,18 +212,39 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
                  o.CustomerPhone == normalizedPhone ||
                  (smsMobile != null && (o.CustomerPhone == smsMobile || o.CustomerPhone == altPlusMobile))))
             .OrderByDescending(o => o.CreatedAt)
-            .Select(o => new PosCustomerDebtOrderDto(
+            .Select(o => new
+            {
                 o.Id,
                 o.TrackingCode,
                 o.TotalAmount,
                 o.AmountPaid,
-                o.TotalAmount - o.AmountPaid,
-                o.Status.ToString(),
-                o.Channel.ToString(),
-                o.CreatedAt))
+                o.Status,
+                o.Channel,
+                o.CreatedAt,
+                Lines = o.Lines.Select(l => new { l.PersianName, l.Quantity }).ToList()
+            })
             .ToListAsync(cancellationToken);
 
-        return raw;
+        return raw
+            .Select(o =>
+            {
+                var summary = o.Lines.Count == 0
+                    ? null
+                    : string.Join("، ", o.Lines.Take(4).Select(l => $"{l.Quantity}× {l.PersianName}"))
+                      + (o.Lines.Count > 4 ? $" (+{o.Lines.Count - 4})" : string.Empty);
+
+                return new PosCustomerDebtOrderDto(
+                    o.Id,
+                    o.TrackingCode,
+                    o.TotalAmount,
+                    o.AmountPaid,
+                    o.TotalAmount - o.AmountPaid,
+                    o.Status.ToString(),
+                    o.Channel.ToString(),
+                    o.CreatedAt,
+                    summary);
+            })
+            .ToList();
     }
 
     private static PosCustomerLookupDto EmptyResult(

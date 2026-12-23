@@ -183,6 +183,7 @@ export function buildPosReceiptBundle(input) {
     subtotalAmount,
     siteSettings,
     createdAt,
+    settledDebts = null,
   } = input
 
   const layout = siteSettings?.receiptLayout ?? {}
@@ -270,6 +271,23 @@ export function buildPosReceiptBundle(input) {
         result?.totalAmount ??
           Math.max(0, resolvedSubtotal + resolvedPackagingFee + resolvedDeliveryFee + resolvedTaxTotal - discountTotal),
       )
+  const rawSettledDebts =
+    Array.isArray(settledDebts) && settledDebts.length > 0
+      ? settledDebts
+      : Array.isArray(result?.settledDebts) && result.settledDebts.length > 0
+        ? result.settledDebts
+        : []
+  const normalizedSettledDebts = rawSettledDebts
+    .map((d) => ({
+      orderId: d.orderId ?? null,
+      trackingCode: normalizeText(d.trackingCode),
+      amountSettled: Number(d.amountSettled ?? d.remainingAmount ?? 0) || 0,
+      itemsSummary: normalizeText(d.itemsSummary),
+      createdAt: d.createdAt ?? null,
+    }))
+    .filter((d) => d.trackingCode && d.amountSettled > 0)
+  const settledDebtsTotal = normalizedSettledDebts.reduce((sum, d) => sum + d.amountSettled, 0)
+  const grandTotalWithDebts = totalAmount + settledDebtsTotal
   const rawLegs = result?.paymentLegs ?? input?.paymentLegs ?? []
   const paymentMethod =
     orderKind === 'InternalUse'
@@ -387,6 +405,9 @@ export function buildPosReceiptBundle(input) {
     manualDiscountAmount,
     manualDiscountReason,
     totalAmount,
+    settledDebts: normalizedSettledDebts,
+    settledDebtsTotal,
+    grandTotalWithDebts,
     layout,
     lines: normalizedLines,
   }
@@ -516,6 +537,15 @@ export function formatCustomerReceiptText(receipt) {
     }
   }
   lines.push(padLine('مبلغ قابل پرداخت', `${formatPrice(receipt.totalAmount)} تومان`, width))
+  if (Array.isArray(receipt.settledDebts) && receipt.settledDebts.length > 0) {
+    lines.push(divider(width))
+    lines.push('تسویه بدهی قبلی (محاسبه‌شده در همین فیش):')
+    for (const d of receipt.settledDebts) {
+      const desc = d.itemsSummary ? `سفارش #${d.trackingCode} (${d.itemsSummary})` : `سفارش #${d.trackingCode}`
+      lines.push(padLine(desc, `${formatPrice(d.amountSettled)} تومان`, width))
+    }
+    lines.push(padLine('جمع کل پرداخت‌شده (با بدهی)', `${formatPrice(receipt.grandTotalWithDebts ?? (receipt.totalAmount + (receipt.settledDebtsTotal || 0)))} تومان`, width))
+  }
   lines.push(`شیوهٔ پرداخت: ${receipt.paymentMethod}`)
   lines.push('')
   lines.push('نوش جان! از میزبانی شما خرسندیم ✨')
@@ -633,6 +663,27 @@ function buildCustomerBodyHtml(receipt) {
     ${receipt.discountTotal > 0 ? `<div class="row" style="font-weight:700;"><span>${escapeHtml(receipt.discountTitle || 'تخفیف')}</span><span>−${escapeHtml(formatPrice(receipt.discountTotal))} تومان</span></div>` : ''}
     ${receipt.discountTotal > 0 && receipt.manualDiscountReason ? `<div class="line-meta" style="margin-bottom:4px;">بابت تخفیف: ${escapeHtml(toPersianDigits(receipt.manualDiscountReason))}</div>` : ''}
     <div class="row total"><span>مبلغ قابل پرداخت</span><span>${escapeHtml(formatPrice(receipt.totalAmount))} تومان</span></div>
+    ${
+      Array.isArray(receipt.settledDebts) && receipt.settledDebts.length > 0
+        ? `<div class="receipt-box" style="text-align:right;margin:8px 0;">
+            <div style="font-weight:800;margin-bottom:4px;">تسویه بدهی‌های قبلی (در همین فاکتور)</div>
+            ${receipt.settledDebts
+              .map(
+                (d) =>
+                  `<div class="row" style="font-size:11px;margin:2px 0;">
+                    <span>سفارش <span dir="ltr">#${escapeHtml(d.trackingCode)}</span>${d.itemsSummary ? ` (${escapeHtml(toPersianDigits(d.itemsSummary))})` : ''}</span>
+                    <span style="white-space:nowrap;font-weight:700;">+${escapeHtml(formatPrice(d.amountSettled))} تومان</span>
+                  </div>`,
+              )
+              .join('')}
+            <div class="divider" style="margin:5px 0;"></div>
+            <div class="row" style="font-weight:800;font-size:12.5px;">
+              <span>جمع کل پرداخت‌شده (سفارش فعلی + بدهی)</span>
+              <span>${escapeHtml(formatPrice(receipt.grandTotalWithDebts ?? (receipt.totalAmount + (receipt.settledDebtsTotal || 0))))} تومان</span>
+            </div>
+          </div>`
+        : ''
+    }
     ${receipt.discountTotal > 0 && receipt.showSavingsBanner !== false ? `<div class="receipt-box">✨ سود شما از این سفارش: ${escapeHtml(formatPrice(receipt.discountTotal))} تومان ✨</div>` : ''}
     <div class="row" style="margin-top:6px;"><span>شیوهٔ پرداخت</span><span>${escapeHtml(receipt.paymentMethod)}</span></div>
     <div class="row" style="font-weight:700;"><span>وضعیت پرداخت</span><span>تسویه شد ✓</span></div>

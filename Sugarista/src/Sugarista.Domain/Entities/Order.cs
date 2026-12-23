@@ -564,6 +564,34 @@ public class Order : BaseAuditableEntity
         ManagerNote = trimmed;
     }
 
+    public void AppendNote(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        var trimmed = line.Trim();
+        var combined = string.IsNullOrWhiteSpace(Note)
+            ? trimmed
+            : $"{Note.Trim()}\n{trimmed}";
+        Note = combined.Length > 1000 ? combined[..1000] : combined;
+    }
+
+    public void AppendManagerNote(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        var trimmed = line.Trim();
+        var combined = string.IsNullOrWhiteSpace(ManagerNote)
+            ? trimmed
+            : $"{ManagerNote.Trim()}\n{trimmed}";
+        ManagerNote = combined.Length > 1000 ? combined[..1000] : combined;
+    }
+
     public static string GetPaymentMethodLabel(PosPaymentMethod method) => method switch
     {
         PosPaymentMethod.Cash => "نقدی",

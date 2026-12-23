@@ -555,3 +555,38 @@ test('printPosReceipts uses standalone popup with inline fonts when agentConnect
     globalThis.document = prevDocument
   }
 })
+
+test('buildPosReceiptBundle renders settledDebts clearly on customer receipt HTML and text', () => {
+  const bundle = buildPosReceiptBundle({
+    result: {
+      trackingCode: 'SG-202',
+      totalAmount: 180000,
+      paymentMethod: 'Card',
+      settledDebts: [
+        {
+          orderId: 'debt-1',
+          trackingCode: 'SG-101',
+          amountSettled: 120000,
+          itemsSummary: '۱× اسپرسو',
+        },
+      ],
+    },
+    cart: [{ name: 'لاته', quantity: 1, unitPrice: 180000, modifierLabels: [], options: [] }],
+    serviceType: 'TakeAway',
+    siteSettings: { cafeName: 'شوگریستا' },
+  })
+
+  assert.equal(bundle.customer.settledDebtsTotal, 120000)
+  assert.equal(bundle.customer.grandTotalWithDebts, 300000)
+
+  const html = buildCustomerReceiptHtml(bundle.customer)
+  const text = formatCustomerReceiptText(bundle.customer)
+
+  assert.match(html, /تسویه بدهی‌های قبلی/)
+  assert.match(html, /#SG-101/)
+  assert.match(html, /اسپرسو/)
+  assert.match(html, /۳۰۰٬۰۰۰ تومان/)
+  assert.match(text, /#SG-101/)
+  assert.match(text, /اسپرسو/)
+  assert.match(text, /۳۰۰٬۰۰۰ تومان/)
+})

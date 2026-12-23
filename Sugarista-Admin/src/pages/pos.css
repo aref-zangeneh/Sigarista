@@ -2643,6 +2643,122 @@
   background: #b91c1c;
 }
 
+.pos-debt-order-items {
+  display: block;
+  width: 100%;
+  font-size: 0.72rem;
+  color: #374151;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .pos-debt-order-items {
+  color: #e5e7eb;
+}
+
+.pos-debt-order-row.is-attached {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.pos-debt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.pos-debt-attach-btn {
+  border: 1px solid #0f766e;
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 0.71rem;
+  font-weight: 800;
+  background: #ffffff;
+  color: #0f766e;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pos-debt-attach-btn:hover {
+  background: #f0fdfa;
+}
+
+.pos-debt-attach-btn.is-attached {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .pos-debt-attach-btn {
+  background: transparent;
+  color: #5eead4;
+  border-color: #2dd4bf;
+}
+
+[data-theme='dark'] .pos-debt-attach-btn.is-attached {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.pos-attached-debts-box {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border: 1px dashed rgba(15, 118, 110, 0.55);
+  border-radius: 8px;
+  background: rgba(15, 118, 110, 0.06);
+  font-size: 0.78rem;
+}
+
+.pos-attached-debts-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  color: #0f766e;
+  margin-bottom: 4px;
+}
+
+[data-theme='dark'] .pos-attached-debts-head {
+  color: #5eead4;
+}
+
+.pos-attached-debts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pos-attached-debts-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+
+.pos-attached-debt-amt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pos-attached-debt-amt button {
+  border: none;
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 800;
+}
+
 @keyframes pos-customer-note-blink {
   0%,
   55% {

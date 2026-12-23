@@ -184,6 +184,8 @@ export function buildPosReceiptBundle(input) {
     siteSettings,
     createdAt,
     settledDebts = null,
+    manualExtraAmount = 0,
+    manualExtraReason = '',
   } = input
 
   const layout = siteSettings?.receiptLayout ?? {}
@@ -238,6 +240,8 @@ export function buildPosReceiptBundle(input) {
   const resolvedSubtotal = Number(subtotalAmount ?? computedSubtotal) || 0
   const resolvedPackagingFee = Number(packagingFee ?? result?.packagingFee ?? 0) || 0
   const resolvedDeliveryFee = Number(deliveryFee || 0) || 0
+  const resolvedManualExtraAmount = Math.max(0, Number(manualExtraAmount ?? result?.manualExtraAmount ?? 0) || 0)
+  const resolvedManualExtraReason = normalizeText(manualExtraReason ?? result?.manualExtraReason)
   const resolvedTaxTotal = Number(taxTotal || 0) || 0
   const orderKind = result?.orderKind ?? input?.orderKind ?? 'Standard'
   const complimentaryReason = normalizeText(result?.complimentaryReason ?? input?.complimentaryReason)
@@ -397,6 +401,8 @@ export function buildPosReceiptBundle(input) {
     subtotalAmount: resolvedSubtotal,
     packagingFee: resolvedPackagingFee,
     deliveryFee: resolvedDeliveryFee,
+    manualExtraAmount: resolvedManualExtraAmount,
+    manualExtraReason: resolvedManualExtraReason,
     taxTotal: resolvedTaxTotal,
     discountTotal,
     discountTitle,
@@ -530,6 +536,10 @@ export function formatCustomerReceiptText(receipt) {
   if (receipt.deliveryFee > 0) {
     lines.push(padLine('هزینه ارسال / پیک', `${formatPrice(receipt.deliveryFee)} تومان`, width))
   }
+  if (receipt.manualExtraAmount > 0) {
+    const extraLabel = receipt.manualExtraReason ? `مبلغ اضافه (${receipt.manualExtraReason})` : 'مبلغ اضافه دستی'
+    lines.push(padLine(extraLabel, `+${formatPrice(receipt.manualExtraAmount)} تومان`, width))
+  }
   if (receipt.discountTotal > 0) {
     lines.push(padLine(receipt.discountTitle || 'تخفیف', `-${formatPrice(receipt.discountTotal)} تومان`, width))
     if (receipt.manualDiscountReason) {
@@ -659,6 +669,7 @@ function buildCustomerBodyHtml(receipt) {
     <div class="row"><span>جمع کل اقلام</span><span>${escapeHtml(formatPrice(receipt.subtotalAmount))} تومان</span></div>
     ${receipt.packagingFee > 0 ? `<div class="row"><span>هزینه بسته‌بندی</span><span>${escapeHtml(formatPrice(receipt.packagingFee))} تومان</span></div>` : ''}
     ${receipt.deliveryFee > 0 ? `<div class="row"><span>هزینه ارسال / پیک</span><span>${escapeHtml(formatPrice(receipt.deliveryFee))} تومان</span></div>` : ''}
+    ${receipt.manualExtraAmount > 0 ? `<div class="row"><span>${escapeHtml(receipt.manualExtraReason ? `مبلغ اضافه (${toPersianDigits(receipt.manualExtraReason)})` : 'مبلغ اضافه دستی')}</span><span>+${escapeHtml(formatPrice(receipt.manualExtraAmount))} تومان</span></div>` : ''}
     ${receipt.taxTotal > 0 ? `<div class="row"><span>مالیات بر ارزش افزوده</span><span>${escapeHtml(formatPrice(receipt.taxTotal))} تومان</span></div>` : ''}
     ${receipt.discountTotal > 0 ? `<div class="row" style="font-weight:700;"><span>${escapeHtml(receipt.discountTitle || 'تخفیف')}</span><span>−${escapeHtml(formatPrice(receipt.discountTotal))} تومان</span></div>` : ''}
     ${receipt.discountTotal > 0 && receipt.manualDiscountReason ? `<div class="line-meta" style="margin-bottom:4px;">بابت تخفیف: ${escapeHtml(toPersianDigits(receipt.manualDiscountReason))}</div>` : ''}

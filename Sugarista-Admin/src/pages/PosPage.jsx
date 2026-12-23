@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAdmin } from '../context/AdminContext'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { formatDateTime, formatDuration, toPersianNumber } from '../utils/adminFormatters'
+import { toEnglishDigits } from '../utils/persianDigits'
 import { hasPermission, PERMISSIONS, canSubmitPosOrder } from '../utils/adminPermissions'
 import {
   buildPosReceiptBundle,
@@ -1249,6 +1250,9 @@ export function PosPage() {
   const [complimentaryReason, setComplimentaryReason] = useState('')
   const [excludeFromAccounting, setExcludeFromAccounting] = useState(false)
   const [manualDiscountOpen, setManualDiscountOpen] = useState(false)
+  const [manualExtraOpen, setManualExtraOpen] = useState(false)
+  const [manualExtraAmount, setManualExtraAmount] = useState('')
+  const [manualExtraReason, setManualExtraReason] = useState('')
   const [manualDiscountType, setManualDiscountType] = useState('Amount') // 'Amount' | 'Percent'
   const [manualDiscountValue, setManualDiscountValue] = useState('')
   const [manualDiscountReason, setManualDiscountReason] = useState('')
@@ -1682,7 +1686,14 @@ export function PosPage() {
   )
   const totalCombinedDiscount =
     clubPreview.totalClubDiscount + affiliateDiscountPreview.amount + manualDiscountPreview.amount
-  const effectivePayableTotal = orderKind === 'Standard' ? manualDiscountPreview.finalTotal : 0
+  const parsedManualExtraAmount = useMemo(() => {
+    if (orderKind !== 'Standard') return 0
+    const cleaned = toEnglishDigits(String(manualExtraAmount ?? '')).replace(/[,،\s]/g, '')
+    const num = Number(cleaned)
+    return Number.isFinite(num) && num > 0 ? Math.round(num) : 0
+  }, [manualExtraAmount, orderKind])
+  const effectivePayableTotal =
+    orderKind === 'Standard' ? manualDiscountPreview.finalTotal + parsedManualExtraAmount : 0
   const attachedDebtsTotal = useMemo(
     () =>
       orderKind === 'Standard'
@@ -1733,6 +1744,9 @@ export function PosPage() {
     setManualDiscountType('Amount')
     setManualDiscountValue('')
     setManualDiscountReason('')
+    setManualExtraOpen(false)
+    setManualExtraAmount('')
+    setManualExtraReason('')
     setSalonTableId(null)
     setDeliveryMethodId('')
     setPackagingOpen(false)
@@ -1842,6 +1856,9 @@ export function PosPage() {
         setManualDiscountType('Amount')
         setManualDiscountValue('')
         setManualDiscountReason('')
+    setManualExtraOpen(false)
+    setManualExtraAmount('')
+    setManualExtraReason('')
         setManualDiscountOpen(false)
       }
       setCart(orderToCart(order, items))
@@ -1947,6 +1964,10 @@ export function PosPage() {
         .map((d) => d.orderId)
         .filter((id) => id && id !== orderId)
     }
+    if (orderKind === 'Standard' && parsedManualExtraAmount > 0) {
+      payload.manualExtraAmount = parsedManualExtraAmount
+      payload.manualExtraReason = manualExtraReason.trim() || null
+    }
 
     try {
       const result = orderId
@@ -1996,6 +2017,8 @@ export function PosPage() {
           siteSettings,
           orderKind: result.orderKind ?? orderKind,
           complimentaryReason: result.complimentaryReason ?? complimentaryReason,
+          manualExtraAmount: orderKind === 'Standard' ? parsedManualExtraAmount : 0,
+          manualExtraReason: orderKind === 'Standard' ? manualExtraReason.trim() : '',
           settledDebts:
             Array.isArray(result.settledDebts) && result.settledDebts.length > 0
               ? result.settledDebts
@@ -3377,6 +3400,9 @@ export function PosPage() {
                             onClick={() => {
                               setManualDiscountValue('')
                               setManualDiscountReason('')
+    setManualExtraOpen(false)
+    setManualExtraAmount('')
+    setManualExtraReason('')
                               setManualDiscountOpen(false)
                             }}
                           >
@@ -3454,6 +3480,64 @@ export function PosPage() {
                       ) : null}
                     </div>
                   ) : null}
+
+                  {orderKind === 'Standard' ? (
+                      <div className={`pos-manual-discount-box ${parsedManualExtraAmount > 0 ? 'is-active' : ''}`}>
+                        <div className="pos-manual-discount-head">
+                          <button
+                            type="button"
+                            className="pos-manual-discount-toggle"
+                            onClick={() => setManualExtraOpen((open) => !open)}
+                            aria-expanded={manualExtraOpen}
+                          >
+                            <span>➕ مبلغ اضافه دستی</span>
+                            {parsedManualExtraAmount > 0 ? (
+                              <strong className="pos-manual-discount-badge">
+                                +{formatPrice(parsedManualExtraAmount)} ت
+                              </strong>
+                            ) : (
+                              <small>{manualExtraOpen ? 'بستن ▴' : 'افزودن ▾'}</small>
+                            )}
+                          </button>
+                          {parsedManualExtraAmount > 0 ? (
+                            <button
+                              type="button"
+                              className="pos-manual-discount-clear"
+                              title="حذف مبلغ اضافه"
+                              onClick={() => {
+                                setManualExtraAmount('')
+                                setManualExtraReason('')
+                                setManualExtraOpen(false)
+                              }}
+                            >
+                              ×
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {manualExtraOpen ? (
+                          <div className="pos-manual-discount-body">
+                            <div className="pos-manual-discount-row">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="pos-manual-discount-input ltr-input"
+                                placeholder="مبلغ به تومان (مثلاً ۲۰۰۰۰)"
+                                value={manualExtraAmount}
+                                onChange={(event) => setManualExtraAmount(event.target.value)}
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              className="pos-kind-reason-input"
+                              placeholder="بابت / دلیل (اختیاری، مثلاً سرویس ویژه، شارژ اضافه...)"
+                              value={manualExtraReason}
+                              onChange={(event) => setManualExtraReason(event.target.value)}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
 
                   {canManageManagerNote ? (
                     <div className={`pos-manager-note-box ${managerNote.trim() ? 'is-active' : ''}`}>
@@ -3762,6 +3846,12 @@ export function PosPage() {
                 <div className="pos-total-row">
                   <span>ارزش اقلام (کسر از انبار)</span>
                   <span>{formatPrice(cartTotals.itemsTotal)} ت</span>
+                </div>
+              ) : null}
+              {orderKind === 'Standard' && parsedManualExtraAmount > 0 ? (
+                <div className="pos-total-row">
+                  <span>{manualExtraReason.trim() ? `مبلغ اضافه (${manualExtraReason.trim()})` : 'مبلغ اضافه دستی'}</span>
+                  <strong>+{formatPrice(parsedManualExtraAmount)} ت</strong>
                 </div>
               ) : null}
               {orderKind === 'Standard' && attachedDebts.length > 0 ? (

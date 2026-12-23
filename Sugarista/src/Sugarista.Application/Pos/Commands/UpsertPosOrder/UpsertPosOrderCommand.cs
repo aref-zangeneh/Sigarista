@@ -98,7 +98,9 @@ public record UpsertPosOrderCommand(
     IReadOnlyCollection<PosCustomPackagingLineRequest>? CustomPackagings = null,
     decimal? CustomPackagingFee = null,
     IReadOnlyCollection<PosSmartPackagingLineRequest>? SmartPackagings = null,
-    IReadOnlyCollection<Guid>? SettleDebtOrderIds = null) : IRequest<UpsertPosOrderResultDto>;
+    IReadOnlyCollection<Guid>? SettleDebtOrderIds = null,
+    decimal? ManualExtraAmount = null,
+    string? ManualExtraReason = null) : IRequest<UpsertPosOrderResultDto>;
 
 public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCommand>
 {
@@ -259,7 +261,17 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             : (serviceType == PosServiceType.TakeAway && request.CustomPackagingFee is > 0m
                 ? Math.Round(request.CustomPackagingFee.Value, 2, MidpointRounding.AwayFromZero)
                 : 0m);
-        var deliveryFee = (deliveryMethod?.DeliveryFee ?? 0m) + customPackagingFee;
+        var isNonRevenueForExtra = action is PosOrderAction.InternalUse or PosOrderAction.Complimentary
+            || (request.OrderKind != null &&
+                (string.Equals(request.OrderKind, "InternalUse", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(request.OrderKind, "Complimentary", StringComparison.OrdinalIgnoreCase)));
+        var manualExtraAmount = !isNonRevenueForExtra && request.ManualExtraAmount is > 0m
+            ? Math.Round(request.ManualExtraAmount!.Value, 2, MidpointRounding.AwayFromZero)
+            : 0m;
+        var manualExtraReason = string.IsNullOrWhiteSpace(request.ManualExtraReason)
+            ? null
+            : request.ManualExtraReason.Trim();
+        var deliveryFee = (deliveryMethod?.DeliveryFee ?? 0m) + customPackagingFee + manualExtraAmount;
         var totalAmount = itemsTotal + deliveryFee + taxTotal;
 
         var customer = await CustomerDirectoryService.ResolveCustomerAsync(
@@ -333,6 +345,14 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         }
 
         order.UpdateCustomerForPos(effectiveName, effectivePhone, request.Note);
+        if (manualExtraAmount > 0m)
+        {
+            var extraLabel = manualExtraReason is not null
+                ? $"مبلغ اضافه دستی ({manualExtraReason}): {manualExtraAmount:N0} تومان"
+                : $"مبلغ اضافه دستی: {manualExtraAmount:N0} تومان";
+            order.AppendNote(extraLabel);
+            order.AppendManagerNote(extraLabel);
+        }
         if (canManageManagerNote && request.ManagerNote is not null)
         {
             order.SetManagerNote(request.ManagerNote);

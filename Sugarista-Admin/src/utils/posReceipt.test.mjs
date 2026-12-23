@@ -590,3 +590,22 @@ test('buildPosReceiptBundle renders settledDebts clearly on customer receipt HTM
   assert.match(text, /اسپرسو/)
   assert.match(text, /۳۰۰٬۰۰۰ تومان/)
 })
+
+test('buildPosReceiptBundle renders manualExtraAmount and reason on customer receipt', () => {
+  const bundle = buildPosReceiptBundle({
+    result: { trackingCode: 'SG-EXT01', totalAmount: 225000, paymentMethod: 'Card' },
+    cart: [{ name: 'لاته', quantity: 1, unitPrice: 200000, modifierLabels: [], options: [] }],
+    manualExtraAmount: 25000,
+    manualExtraReason: 'جعبه هدیه ویژه',
+    serviceType: 'TakeAway',
+    siteSettings: { cafeName: 'شوگریستا' },
+  })
+
+  const html = buildCustomerReceiptHtml(bundle.customer)
+  const text = formatCustomerReceiptText(bundle.customer)
+
+  assert.match(html, /جعبه هدیه ویژه/)
+  assert.match(html, /\+۲۵٬۰۰۰ تومان/)
+  assert.match(text, /جعبه هدیه ویژه/)
+  assert.match(text, /\+۲۵٬۰۰۰ تومان/)
+})

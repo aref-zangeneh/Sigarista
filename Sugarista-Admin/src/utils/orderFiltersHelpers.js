@@ -19,6 +19,7 @@ export const EMPTY_ORDER_FILTERS = {
   menuItemQuery: '',
   tableQuery: '',
   deliveryMethodId: '',
+  hasDebt: '',
   sortBy: 'newest',
 }
 
@@ -98,6 +99,7 @@ export function buildOrdersApiPath(filters = {}) {
   setIfPresent('menuItemQuery', filters.menuItemQuery)
   setIfPresent('tableQuery', filters.tableQuery)
   setIfPresent('deliveryMethodId', filters.deliveryMethodId)
+  setIfPresent('hasDebt', filters.hasDebt)
 
   if (filters.sortBy && filters.sortBy !== 'newest') {
     params.set('sortBy', filters.sortBy)

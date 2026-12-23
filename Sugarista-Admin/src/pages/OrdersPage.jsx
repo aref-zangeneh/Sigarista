@@ -472,6 +472,18 @@ export function OrdersPage() {
                 {p.label}
               </button>
             ))}
+            <button
+              type="button"
+              className={`ord-preset-pill ${filters.hasDebt === 'true' ? 'is-active' : ''}`}
+              style={
+                filters.hasDebt === 'true'
+                  ? { background: '#dc2626', borderColor: '#dc2626', color: '#fff' }
+                  : { borderColor: 'rgba(220, 38, 38, 0.45)', color: '#dc2626' }
+              }
+              onClick={() => updateFilter('hasDebt', filters.hasDebt === 'true' ? '' : 'true')}
+            >
+              🚨 بدهکار / تسویه‌نشده
+            </button>
           </div>
 
           <div className="ord-quick-selects">

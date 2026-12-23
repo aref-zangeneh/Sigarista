@@ -58,9 +58,10 @@ public class AdminCustomersController : ApiControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         [FromQuery] string? search = null,
+        [FromQuery] bool? hasDebt = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await Mediator.Send(new GetAdminCustomersQuery(page, pageSize, search), cancellationToken);
+        var result = await Mediator.Send(new GetAdminCustomersQuery(page, pageSize, search, hasDebt), cancellationToken);
         if (CanViewCustomerPhone())
         {
             return Ok(result);

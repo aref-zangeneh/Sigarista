@@ -30,7 +30,8 @@ public record GetAdminOrdersQuery(
     string? MenuItemQuery = null,
     string? TableQuery = null,
     Guid? DeliveryMethodId = null,
-    string? SortBy = null) : IRequest<PaginatedList<AdminOrderListItemDto>>;
+    string? SortBy = null,
+    bool? HasDebt = null) : IRequest<PaginatedList<AdminOrderListItemDto>>;
 
 public record AdminOrderListItemDto(
     Guid Id,
@@ -227,6 +228,17 @@ public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, P
         if (request.DeliveryMethodId.HasValue)
         {
             query = query.Where(order => order.DeliveryMethodId == request.DeliveryMethodId.Value);
+        }
+
+        // 14b. Unpaid Debt filter (standard orders with remaining unpaid balance)
+        if (request.HasDebt == true)
+        {
+            query = query.Where(order =>
+                order.OrderKind == OrderKind.Standard &&
+                (order.Status == OrderStatus.Held ||
+                 order.Status == OrderStatus.PendingPayment ||
+                 order.Status == OrderStatus.PartiallyPaid) &&
+                order.TotalAmount > order.AmountPaid);
         }
 
         // 15. Sorting

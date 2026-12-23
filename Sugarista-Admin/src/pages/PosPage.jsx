@@ -2575,6 +2575,45 @@ export function PosPage() {
                             <small>{toPersianNumber(customerLookup.paidOrdersCount)} خرید قبلی</small>
                           ) : null}
                         </div>
+                        {customerLookup.totalDebtAmount > 0 ? (
+                          <div className="pos-customer-debt-alert" role="alert" aria-live="assertive">
+                            <div className="pos-debt-alert-head">
+                              <strong>
+                                🚨 بدهی پرداخت‌نشده: {formatPrice(customerLookup.totalDebtAmount)} تومان
+                              </strong>
+                              <small>{toPersianNumber(customerLookup.unpaidOrdersCount)} سفارش</small>
+                            </div>
+                            <ul className="pos-debt-order-list">
+                              {(customerLookup.unpaidOrders ?? []).map((ord) => (
+                                <li key={ord.orderId} className="pos-debt-order-row">
+                                  <div className="pos-debt-order-info">
+                                    <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
+                                    <span className="pos-debt-order-amt">
+                                      {formatPrice(ord.remainingAmount)} ت
+                                    </span>
+                                    <small className="pos-debt-order-meta">
+                                      {ord.status === 'PartiallyPaid'
+                                        ? 'پرداخت جزئی'
+                                        : ord.status === 'Held'
+                                          ? 'نگه‌داشته'
+                                          : 'منتظر پرداخت'}
+                                      {' · '}
+                                      {formatDateTime(ord.createdAt)}
+                                    </small>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="pos-debt-settle-btn"
+                                    onClick={() => loadOrder(ord.orderId)}
+                                    title="باز کردن سفارش برای تسویه حساب"
+                                  >
+                                    تسویه
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
                         {customerLookup.note ? (
                           <div className="pos-customer-note" role="note" aria-live="polite">
                             ⚠️ {customerLookup.note}
@@ -2691,6 +2730,45 @@ export function PosPage() {
                           ✨ مخاطب جدید — با ثبت سفارش خودکار به <strong>مشتریان</strong> و{' '}
                           <strong>مخاطبین پیامک</strong> اضافه می‌شود.
                         </span>
+                        {customerLookup.totalDebtAmount > 0 ? (
+                          <div className="pos-customer-debt-alert" role="alert" aria-live="assertive">
+                            <div className="pos-debt-alert-head">
+                              <strong>
+                                🚨 بدهی پرداخت‌نشده: {formatPrice(customerLookup.totalDebtAmount)} تومان
+                              </strong>
+                              <small>{toPersianNumber(customerLookup.unpaidOrdersCount)} سفارش</small>
+                            </div>
+                            <ul className="pos-debt-order-list">
+                              {(customerLookup.unpaidOrders ?? []).map((ord) => (
+                                <li key={ord.orderId} className="pos-debt-order-row">
+                                  <div className="pos-debt-order-info">
+                                    <span className="pos-debt-order-code" dir="ltr">#{ord.trackingCode}</span>
+                                    <span className="pos-debt-order-amt">
+                                      {formatPrice(ord.remainingAmount)} ت
+                                    </span>
+                                    <small className="pos-debt-order-meta">
+                                      {ord.status === 'PartiallyPaid'
+                                        ? 'پرداخت جزئی'
+                                        : ord.status === 'Held'
+                                          ? 'نگه‌داشته'
+                                          : 'منتظر پرداخت'}
+                                      {' · '}
+                                      {formatDateTime(ord.createdAt)}
+                                    </small>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="pos-debt-settle-btn"
+                                    onClick={() => loadOrder(ord.orderId)}
+                                    title="باز کردن سفارش برای تسویه حساب"
+                                  >
+                                    تسویه
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
                       </div>
                     )
                   ) : null}

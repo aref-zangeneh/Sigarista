@@ -40,6 +40,7 @@ export function CustomersPage() {
   const [page, setPage] = useState(1)
   const [pageSize] = useState(25)
   const [search, setSearch] = useState('')
+  const [onlyDebtors, setOnlyDebtors] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -57,7 +58,7 @@ export function CustomersPage() {
   const [benefitsSaving, setBenefitsSaving] = useState(false)
 
   const loadCustomers = useCallback(
-    async (nextPage = page, nextSearch = search) => {
+    async (nextPage = page, nextSearch = search, nextOnlyDebtors = onlyDebtors) => {
       if (!session?.token) return
       setLoading(true)
       setError('')
@@ -69,6 +70,9 @@ export function CustomersPage() {
         if (nextSearch.trim()) {
           params.set('search', nextSearch.trim())
         }
+        if (nextOnlyDebtors) {
+          params.set('hasDebt', 'true')
+        }
         const data = await apiRequest(`/admin/customers?${params.toString()}`, { token: session.token })
         setCustomers(Array.isArray(data.items) ? data.items : [])
         setTotalCount(data.totalCount ?? (Array.isArray(data.items) ? data.items.length : 0))
@@ -79,13 +83,13 @@ export function CustomersPage() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session?.token, page, search, pageSize],
+    [session?.token, page, search, onlyDebtors, pageSize],
   )
 
   useEffect(() => {
-    loadCustomers(page, search)
+    loadCustomers(page, search, onlyDebtors)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page])
+  }, [page, onlyDebtors])
 
   const handleSearch = (event) => {
     event.preventDefault()
@@ -498,6 +502,52 @@ export function CustomersPage() {
             </div>
           </div>
 
+          {/* ── سفارش‌های بدهکار / تسویه‌نشده مشتری ── */}
+          {detail.totalDebtAmount > 0 ? (
+            <div
+              role="alert"
+              style={{
+                marginBottom: '1rem',
+                padding: '0.85rem 1rem',
+                borderRadius: '12px',
+                border: '1.5px solid #dc2626',
+                background: 'rgba(220, 38, 38, 0.08)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.55rem' }}>
+                <strong style={{ color: '#dc2626', fontSize: '0.92rem' }}>
+                  🚨 بدهی پرداخت‌نشده: {formatPrice(detail.totalDebtAmount)} تومان ({toPersianNumber(detail.unpaidOrdersCount)} سفارش)
+                </strong>
+              </div>
+              <table className="admin-table" style={{ margin: 0 }}>
+                <thead>
+                  <tr>
+                    <th>کد سفارش</th>
+                    <th>تاریخ ثبت</th>
+                    <th>وضعیت</th>
+                    <th>جمع کل</th>
+                    <th>پرداخت‌شده</th>
+                    <th>مانده بدهی</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(detail.unpaidOrders ?? []).map((ord) => (
+                    <tr key={ord.orderId}>
+                      <td dir="ltr" style={{ fontWeight: 700, textAlign: 'right' }}>#{ord.trackingCode}</td>
+                      <td>{formatDateTime(ord.createdAt)}</td>
+                      <td>{statusLabel(ord.status)}</td>
+                      <td>{formatPrice(ord.totalAmount)}</td>
+                      <td>{formatPrice(ord.amountPaid ?? 0)}</td>
+                      <td style={{ color: '#dc2626', fontWeight: 800 }}>
+                        {formatPrice(ord.remainingAmount ?? (ord.totalAmount - (ord.amountPaid ?? 0)))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
           {/* ── یادداشت هشدار مشتری (نمایش چشمک‌زن در صندوق فروش) ── */}
           <div className="panel-head wallet-panel-head">
             <div>
@@ -841,6 +891,21 @@ export function CustomersPage() {
             <button type="submit" className="ghost-button">
               جستجو
             </button>
+            <button
+              type="button"
+              className="ghost-button"
+              style={
+                onlyDebtors
+                  ? { background: '#dc2626', borderColor: '#dc2626', color: '#fff' }
+                  : { borderColor: 'rgba(220, 38, 38, 0.45)', color: '#dc2626' }
+              }
+              onClick={() => {
+                setPage(1)
+                setOnlyDebtors((prev) => !prev)
+              }}
+            >
+              🚨 فقط بدهکاران
+            </button>
             <button type="button" className="ghost-button" onClick={() => loadCustomers()}>
               بروزرسانی
             </button>
@@ -901,6 +966,7 @@ export function CustomersPage() {
                 <th>کانال‌ها</th>
                 <th>سفارش‌ها</th>
                 <th>مجموع خرید</th>
+                <th>بدهی</th>
                 <th>میانگین سفارش</th>
                 <th>مالیات پرداختی</th>
                 <th>امتیاز</th>
@@ -924,6 +990,31 @@ export function CustomersPage() {
                     {toPersianNumber(customer.paidOrders)} از {toPersianNumber(customer.totalOrders)}
                   </td>
                   <td>{formatPrice(customer.totalPaidAmount)}</td>
+                  <td>
+                    {customer.totalDebtAmount > 0 ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          flexDirection: 'column',
+                          gap: '2px',
+                          padding: '3px 8px',
+                          borderRadius: '8px',
+                          background: 'rgba(220, 38, 38, 0.12)',
+                          color: '#dc2626',
+                          fontWeight: 800,
+                          fontSize: '0.8rem',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <span>{formatPrice(customer.totalDebtAmount)} ت</span>
+                        <small style={{ fontWeight: 600, fontSize: '0.7rem' }}>
+                          {toPersianNumber(customer.unpaidOrdersCount)} سفارش
+                        </small>
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--muted)', fontSize: '0.8rem' }}>تسویه</span>
+                    )}
+                  </td>
                   <td>{formatPrice(customer.averageOrderValue)}</td>
                   <td>{formatPrice(customer.totalTax)}</td>
                   <td className="loyalty-points">{toPersianNumber(customer.loyaltyPoints)}</td>

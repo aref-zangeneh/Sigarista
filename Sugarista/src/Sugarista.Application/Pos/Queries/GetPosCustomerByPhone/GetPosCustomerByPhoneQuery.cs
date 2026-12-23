@@ -57,6 +57,9 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
                 ? null
                 : string.Join(' ', new[] { smsContact.FirstName, smsContact.LastName }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
 
+            var phoneDebtOrders = await LoadUnpaidDebtOrdersAsync(null, normalizedPhone, smsMobile, altPlusMobile, cancellationToken);
+            var phoneTotalDebt = phoneDebtOrders.Sum(o => o.RemainingAmount);
+
             return new PosCustomerLookupDto(
                 Exists: false,
                 CustomerId: null,
@@ -83,7 +86,10 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
                 RemainingDailyDiscountAllowance: settings is { DiscountAbuseProtectionEnabled: true, DiscountDailyCapPerCustomer: > 0 }
                     ? settings.DiscountDailyCapPerCustomer
                     : null,
-                Note: null);
+                Note: null,
+                TotalDebtAmount: phoneTotalDebt,
+                UnpaidOrdersCount: phoneDebtOrders.Count,
+                UnpaidOrders: phoneDebtOrders.Take(10).ToList());
         }
 
         var displayName = CustomerDirectoryService.IsMeaningfulCustomerName(customer.PersianName, customer.PhoneNumber)
@@ -149,6 +155,14 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
             now,
             cancellationToken: cancellationToken);
 
+        var unpaidDebtOrders = await LoadUnpaidDebtOrdersAsync(
+            customer.Id,
+            customer.PhoneNumber,
+            smsMobile,
+            altPlusMobile,
+            cancellationToken);
+        var totalDebtAmount = unpaidDebtOrders.Sum(o => o.RemainingAmount);
+
         return new PosCustomerLookupDto(
             Exists: true,
             CustomerId: customer.Id,
@@ -173,7 +187,43 @@ public class GetPosCustomerByPhoneQueryHandler : IRequestHandler<GetPosCustomerB
             ActiveSubscriptionName: subscriptionName,
             SubscriptionRemainingUnits: subscriptionRemaining,
             RemainingDailyDiscountAllowance: remainingAllowance,
-            Note: customer.Notes);
+            Note: customer.Notes,
+            TotalDebtAmount: totalDebtAmount,
+            UnpaidOrdersCount: unpaidDebtOrders.Count,
+            UnpaidOrders: unpaidDebtOrders.Take(10).ToList());
+    }
+
+    private async Task<List<PosCustomerDebtOrderDto>> LoadUnpaidDebtOrdersAsync(
+        Guid? customerId,
+        string normalizedPhone,
+        string? smsMobile,
+        string? altPlusMobile,
+        CancellationToken cancellationToken)
+    {
+        var raw = await _dbContext.Orders
+            .AsNoTracking()
+            .Where(o =>
+                o.OrderKind == OrderKind.Standard &&
+                (o.Status == OrderStatus.Held ||
+                 o.Status == OrderStatus.PendingPayment ||
+                 o.Status == OrderStatus.PartiallyPaid) &&
+                o.TotalAmount > o.AmountPaid &&
+                ((customerId.HasValue && o.CustomerId == customerId.Value) ||
+                 o.CustomerPhone == normalizedPhone ||
+                 (smsMobile != null && (o.CustomerPhone == smsMobile || o.CustomerPhone == altPlusMobile))))
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new PosCustomerDebtOrderDto(
+                o.Id,
+                o.TrackingCode,
+                o.TotalAmount,
+                o.AmountPaid,
+                o.TotalAmount - o.AmountPaid,
+                o.Status.ToString(),
+                o.Channel.ToString(),
+                o.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        return raw;
     }
 
     private static PosCustomerLookupDto EmptyResult(

@@ -39,6 +39,16 @@ public record PosPaymentLegDto(
     decimal Amount,
     string? Reference = null);
 
+public record PosCustomerDebtOrderDto(
+    Guid OrderId,
+    string TrackingCode,
+    decimal TotalAmount,
+    decimal AmountPaid,
+    decimal RemainingAmount,
+    string Status,
+    string Channel,
+    DateTimeOffset CreatedAt);
+
 public record PosCustomerLookupDto(
     bool Exists,
     Guid? CustomerId,
@@ -63,7 +73,10 @@ public record PosCustomerLookupDto(
     string? ActiveSubscriptionName,
     int SubscriptionRemainingUnits,
     decimal? RemainingDailyDiscountAllowance,
-    string? Note = null);
+    string? Note = null,
+    decimal TotalDebtAmount = 0m,
+    int UnpaidOrdersCount = 0,
+    IReadOnlyList<PosCustomerDebtOrderDto>? UnpaidOrders = null);
 
 public record PosOrderSummaryDto(
     Guid Id,

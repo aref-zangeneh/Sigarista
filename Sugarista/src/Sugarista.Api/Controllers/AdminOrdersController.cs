@@ -65,6 +65,7 @@ public class AdminOrdersController : ApiControllerBase
         [FromQuery] string? tableQuery = null,
         [FromQuery] Guid? deliveryMethodId = null,
         [FromQuery] string? sortBy = null,
+        [FromQuery] bool? hasDebt = null,
         CancellationToken cancellationToken = default)
     {
         return Ok(await Mediator.Send(
@@ -90,7 +91,8 @@ public class AdminOrdersController : ApiControllerBase
                 menuItemQuery,
                 tableQuery,
                 deliveryMethodId,
-                sortBy),
+                sortBy,
+                hasDebt),
             cancellationToken));
     }
 

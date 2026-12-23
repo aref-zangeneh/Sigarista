@@ -24,7 +24,10 @@ public record AdminCustomerDetailDto(
     decimal LoyaltyPoints,
     string? DateOfBirth,
     IReadOnlyCollection<AdminLoyaltyTransactionDto> LoyaltyTransactions,
-    IReadOnlyCollection<AdminCustomerOrderDto> RecentOrders);
+    IReadOnlyCollection<AdminCustomerOrderDto> RecentOrders,
+    decimal TotalDebtAmount = 0m,
+    int UnpaidOrdersCount = 0,
+    IReadOnlyCollection<AdminCustomerOrderDto>? UnpaidOrders = null);
 
 public record AdminLoyaltyTransactionDto(
     Guid Id,
@@ -46,7 +49,9 @@ public record AdminCustomerOrderDto(
     string Channel,
     string? ServiceType,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? PaidAt);
+    DateTimeOffset? PaidAt,
+    decimal AmountPaid = 0m,
+    decimal RemainingAmount = 0m);
 
 public class GetAdminCustomerByIdQueryHandler : IRequestHandler<GetAdminCustomerByIdQuery, AdminCustomerDetailDto?>
 {
@@ -85,8 +90,43 @@ public class GetAdminCustomerByIdQueryHandler : IRequestHandler<GetAdminCustomer
                 order.Channel.ToString(),
                 order.ServiceType != null ? order.ServiceType.ToString() : null,
                 order.CreatedAt,
-                order.PaidAt))
+                order.PaidAt,
+                order.AmountPaid,
+                order.OrderKind == OrderKind.Standard &&
+                (order.Status == OrderStatus.Held ||
+                 order.Status == OrderStatus.PendingPayment ||
+                 order.Status == OrderStatus.PartiallyPaid) &&
+                order.TotalAmount > order.AmountPaid
+                    ? order.TotalAmount - order.AmountPaid
+                    : 0m))
             .ToListAsync(cancellationToken);
+
+        var unpaidOrders = await _dbContext.Orders
+            .AsNoTracking()
+            .Where(order =>
+                order.CustomerId == customer.Id &&
+                order.OrderKind == OrderKind.Standard &&
+                (order.Status == OrderStatus.Held ||
+                 order.Status == OrderStatus.PendingPayment ||
+                 order.Status == OrderStatus.PartiallyPaid) &&
+                order.TotalAmount > order.AmountPaid)
+            .OrderByDescending(order => order.CreatedAt)
+            .Select(order => new AdminCustomerOrderDto(
+                order.Id,
+                order.TrackingCode,
+                order.TotalAmount,
+                order.TaxTotal,
+                order.DeliveryFee,
+                order.Status.ToString(),
+                order.Channel.ToString(),
+                order.ServiceType != null ? order.ServiceType.ToString() : null,
+                order.CreatedAt,
+                order.PaidAt,
+                order.AmountPaid,
+                order.TotalAmount - order.AmountPaid))
+            .ToListAsync(cancellationToken);
+
+        var totalDebtAmount = unpaidOrders.Sum(o => o.RemainingAmount);
 
         var paidOrders = await _dbContext.Orders
             .AsNoTracking()
@@ -133,6 +173,9 @@ public class GetAdminCustomerByIdQueryHandler : IRequestHandler<GetAdminCustomer
             customer.LoyaltyPoints,
             customer.DateOfBirth?.ToString("yyyy-MM-dd"),
             loyaltyTransactions,
-            recentOrders);
+            recentOrders,
+            totalDebtAmount,
+            unpaidOrders.Count,
+            unpaidOrders);
     }
 }

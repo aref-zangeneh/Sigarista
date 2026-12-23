@@ -12,6 +12,7 @@ import {
   printPosReceipts,
   toPersianDigits,
 } from '../utils/posReceipt'
+import { getReceiptFontFaceCss } from '../utils/thermalInvoiceCanvas.js'
 import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
 import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
@@ -393,9 +394,9 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
   const [printCustomer, setPrintCustomer] = useState(true)
   const [printBarista, setPrintBarista] = useState(true)
   const [agentHealth, setAgentHealth] = useState({
-    connected: true,
+    connected: false,
     printerName: 'GA-E200I',
-    printerReady: true,
+    printerReady: false,
     paperWidthMm: 80,
     printableWidthMm: 72,
   })
@@ -403,8 +404,14 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
 
+  const handleClose = useCallback(() => {
+    mountedRef.current = false
+    setPrinting(false)
+    onClose()
+  }, [onClose])
+
   // Always allow Esc to close the print modal even if the OS print dialog didn't fire afterprint
-  useEscapeKey(true, onClose)
+  useEscapeKey(true, handleClose)
 
   useEffect(() => {
     mountedRef.current = true
@@ -446,6 +453,9 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
         const res = await printPosReceipts(bundle, {
           copies: selectedCopies,
           forceBrowser,
+          agentConnected: !forceBrowser && agentHealth.connected,
+          fontFaceCss: getReceiptFontFaceCss(),
+          preferStandalone: true,
         })
         if (mountedRef.current) {
           onPrinted(res)
@@ -477,7 +487,7 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
   const { customer, barista } = bundle
 
   return (
-    <div className="pos-modal-backdrop" onClick={onClose}>
+    <div className="pos-modal-backdrop" onClick={handleClose}>
       <div
         className="pos-modal pos-print-modal"
         role="dialog"
@@ -503,7 +513,7 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
             <button
               type="button"
               className="pos-modal-close"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="بستن پنجره چاپ"
               title="بستن (Esc)"
             >
@@ -719,10 +729,21 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
           <button
             type="button"
             className="pos-secondary-button"
-            onClick={onClose}
+            onClick={handleClose}
           >
             بستن (Esc)
           </button>
+          {agentHealth.connected ? (
+            <button
+              type="button"
+              className="pos-secondary-button"
+              onClick={() => handlePrint(true)}
+              disabled={printing || selectedCopies.length === 0}
+              title="باز کردن نسخهٔ قابل چاپ در پنجره مجزا (مناسب همه مرورگرها و ذخیره PDF)"
+            >
+              چاپ از مرورگر
+            </button>
+          ) : null}
           <button
             ref={printButtonRef}
             type="button"

@@ -674,17 +674,119 @@ function buildBaristaBodyHtml(receipt) {
   `
 }
 
-function wrapReceiptHtmlDocument(title, bodyHtml) {
+function wrapReceiptHtmlDocument(title, bodyHtml, options = {}) {
+  const { fontFaceCss = '', standalone = false } = options
+  const standaloneCss = standalone
+    ? `
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f3f4f6;
+      width: auto;
+    }
+    .standalone-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 12px 32px;
+      gap: 12px;
+    }
+    .print-toolbar {
+      width: 72mm;
+      max-width: 100%;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .print-toolbar button {
+      flex: 1;
+      border: 1px solid #111827;
+      background: #111827;
+      color: #fff;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .print-toolbar button.secondary {
+      background: #fff;
+      color: #111827;
+    }
+    .receipt-sheet {
+      width: 72mm;
+      background: #fff;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+      border-radius: 6px;
+    }
+    @media print {
+      html, body {
+        background: #fff !important;
+        width: 72mm;
+        margin: 0;
+        padding: 0;
+      }
+      .standalone-shell {
+        display: block;
+        padding: 0;
+        min-height: 0;
+      }
+      .print-toolbar {
+        display: none !important;
+      }
+      .receipt-sheet {
+        width: 72mm;
+        box-shadow: none;
+        border-radius: 0;
+      }
+    }
+    `
+    : ''
+  const wrappedBody = standalone
+    ? `<div class="standalone-shell">
+    <div class="print-toolbar">
+      <button type="button" onclick="window.print()">چاپ مجدد</button>
+      <button type="button" class="secondary" onclick="window.close()">بستن</button>
+    </div>
+    <div class="receipt-sheet">${bodyHtml}</div>
+  </div>
+  <script>
+    (function () {
+      var printed = false;
+      function doPrint() {
+        if (printed) return;
+        printed = true;
+        setTimeout(function () {
+          try { window.focus(); window.print(); } catch (e) {}
+        }, 100);
+      }
+      window.addEventListener('afterprint', function () {
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 250);
+      });
+      if (document.fonts && document.fonts.ready) {
+        var t = setTimeout(doPrint, 400);
+        document.fonts.ready.then(function () { clearTimeout(t); doPrint(); }, doPrint);
+      } else {
+        window.addEventListener('load', doPrint);
+        setTimeout(doPrint, 400);
+      }
+    })();
+  </script>`
+    : bodyHtml
+
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
   <style>
+    ${fontFaceCss}
     @page { size: 72mm auto; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; }
     body {
-      font-family: Vazirmatn, Tahoma, Arial, sans-serif;
+      font-family: 'SugaristaReceipt', Vazirmatn, Tahoma, Arial, sans-serif;
       font-size: 12px;
       line-height: 1.5;
       color: #000;
@@ -771,23 +873,24 @@ function wrapReceiptHtmlDocument(title, bodyHtml) {
       flex: 1;
       border-top: 1.5px solid #000;
     }
+    ${standaloneCss}
   </style>
 </head>
 <body>
-  ${bodyHtml}
+  ${wrappedBody}
 </body>
 </html>`
 }
 
-export function buildCustomerReceiptHtml(receipt) {
-  return wrapReceiptHtmlDocument(receipt.title, `<div class="receipt">${buildCustomerBodyHtml(receipt)}</div>`)
+export function buildCustomerReceiptHtml(receipt, options) {
+  return wrapReceiptHtmlDocument(receipt.title, `<div class="receipt">${buildCustomerBodyHtml(receipt)}</div>`, options)
 }
 
-export function buildBaristaReceiptHtml(receipt) {
-  return wrapReceiptHtmlDocument(receipt.title, `<div class="receipt">${buildBaristaBodyHtml(receipt)}</div>`)
+export function buildBaristaReceiptHtml(receipt, options) {
+  return wrapReceiptHtmlDocument(receipt.title, `<div class="receipt">${buildBaristaBodyHtml(receipt)}</div>`, options)
 }
 
-export function buildCombinedReceiptsHtml(bundle, copies = ['customer', 'barista']) {
+export function buildCombinedReceiptsHtml(bundle, copies = ['customer', 'barista'], options) {
   const blocks = []
   if (copies.includes('customer')) {
     blocks.push(
@@ -797,7 +900,7 @@ export function buildCombinedReceiptsHtml(bundle, copies = ['customer', 'barista
   if (copies.includes('barista')) {
     blocks.push(`<div class="receipt">${buildBaristaBodyHtml(bundle.barista)}</div>`)
   }
-  return wrapReceiptHtmlDocument(`فیش سفارش #${bundle.trackingCode}`, blocks.join('\n'))
+  return wrapReceiptHtmlDocument(`فیش سفارش #${bundle.trackingCode}`, blocks.join('\n'), options)
 }
 
 const PRINT_AGENT_URL =
@@ -864,7 +967,15 @@ export async function fetchPosReceiptPreviews(bundle) {
   }
 }
 
-function printHtmlDocument(html) {
+export function printHtmlDocument(html, options = {}) {
+  const {
+    loadFallbackMs = 450,
+    fontWaitMs = 300,
+    safetyTimeoutMs = 12000,
+    removeDelayMs = 2500,
+    focusDelayMs = 350,
+  } = options
+
   return new Promise((resolve) => {
     const iframe = document.createElement('iframe')
     iframe.setAttribute('aria-hidden', 'true')
@@ -874,16 +985,30 @@ function printHtmlDocument(html) {
     iframe.style.width = '0'
     iframe.style.height = '0'
     iframe.style.border = '0'
+    iframe.style.opacity = '0'
+    iframe.style.pointerEvents = 'none'
     document.body.appendChild(iframe)
 
     const frameWindow = iframe.contentWindow
     let settled = false
+    let started = false
+    let loadFallbackTimer = null
+
     const cleanup = () => {
       if (settled) return
       settled = true
+      if (loadFallbackTimer) {
+        window.clearTimeout(loadFallbackTimer)
+        loadFallbackTimer = null
+      }
+      iframe.onload = null
       window.setTimeout(() => {
-        iframe.remove()
-      }, 500)
+        try {
+          iframe.remove()
+        } catch {
+          // Ignore if already detached
+        }
+      }, removeDelayMs)
       resolve()
     }
 
@@ -892,20 +1017,30 @@ function printHtmlDocument(html) {
       return
     }
 
-    frameWindow.document.open()
-    frameWindow.document.write(html)
-    frameWindow.document.close()
-
     const triggerPrint = () => {
+      if (started || settled) return
+      started = true
+      if (loadFallbackTimer) {
+        window.clearTimeout(loadFallbackTimer)
+        loadFallbackTimer = null
+      }
+      iframe.onload = null
+
       let fallbackTimer = null
       let focusTimer = null
+      let fontTimer = null
       const mediaQueryList =
         typeof frameWindow.matchMedia === 'function' ? frameWindow.matchMedia('print') : null
 
       const finish = () => {
         if (fallbackTimer) window.clearTimeout(fallbackTimer)
         if (focusTimer) window.clearTimeout(focusTimer)
-        frameWindow.removeEventListener('afterprint', finish)
+        if (fontTimer) window.clearTimeout(fontTimer)
+        try {
+          frameWindow.removeEventListener?.('afterprint', finish)
+        } catch {
+          // Ignore cross-frame teardown errors
+        }
         window.removeEventListener('afterprint', finish)
         window.removeEventListener('focus', handleParentFocus)
         if (mediaQueryList) {
@@ -922,14 +1057,14 @@ function printHtmlDocument(html) {
         if (!event.matches) finish()
       }
 
-      // On Safari / some Windows Chrome & Edge setups, iframe afterprint never fires;
-      // when the OS print dialog closes, focus returns to the parent window immediately.
+      // On Safari / some macOS & Windows Chrome setups, iframe afterprint never fires;
+      // when the OS print dialog closes, focus returns to the parent window.
       const handleParentFocus = () => {
         if (focusTimer) window.clearTimeout(focusTimer)
-        focusTimer = window.setTimeout(finish, 350)
+        focusTimer = window.setTimeout(finish, focusDelayMs)
       }
 
-      frameWindow.addEventListener('afterprint', finish)
+      frameWindow.addEventListener?.('afterprint', finish)
       window.addEventListener('afterprint', finish)
       window.addEventListener('focus', handleParentFocus)
       if (mediaQueryList) {
@@ -940,29 +1075,61 @@ function printHtmlDocument(html) {
         }
       }
 
-      try {
-        frameWindow.focus()
-        frameWindow.print()
-      } catch {
-        finish()
-        return
+      // Always start the hard safety timer immediately so the modal can never hang.
+      fallbackTimer = window.setTimeout(finish, safetyTimeoutMs)
+
+      const invokePrint = () => {
+        if (settled) return
+        try {
+          frameWindow.focus?.()
+          frameWindow.print?.()
+        } catch {
+          finish()
+        }
       }
 
-      // Hard safety cleanup (15s) so the modal can never stay stuck on any system
-      fallbackTimer = window.setTimeout(finish, 15000)
+      const fontsReady = frameWindow.document?.fonts?.ready
+      if (fontsReady && typeof fontsReady.then === 'function' && fontWaitMs > 0) {
+        let printed = false
+        const runOnce = () => {
+          if (printed || settled) return
+          printed = true
+          if (fontTimer) {
+            window.clearTimeout(fontTimer)
+            fontTimer = null
+          }
+          invokePrint()
+        }
+        fontTimer = window.setTimeout(runOnce, fontWaitMs)
+        fontsReady.then(runOnce, runOnce)
+      } else {
+        invokePrint()
+      }
     }
 
+    try {
+      frameWindow.document.open()
+      frameWindow.document.write(html)
+      frameWindow.document.close()
+    } catch {
+      cleanup()
+      return
+    }
+
+    // Attach onload AND a fallback timer because macOS Safari/Chrome sometimes
+    // never re-fires iframe.onload after document.open()/write()/close().
     if (frameWindow.document.readyState === 'complete') {
       triggerPrint()
     } else {
       iframe.onload = triggerPrint
+      loadFallbackTimer = window.setTimeout(triggerPrint, loadFallbackMs)
     }
   })
 }
 
 async function tryPrintAgent(bundle, copies = ['customer', 'barista']) {
   const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), 15000)
+  const timeout = window.setTimeout(() => controller.abort(), 4000)
 
   try {
     const response = await fetch(`${PRINT_AGENT_URL}/print`, {
@@ -991,6 +1158,29 @@ async function tryPrintAgent(bundle, copies = ['customer', 'barista']) {
   }
 }
 
+export function openStandalonePrintWindow(html) {
+  if (typeof window === 'undefined' || typeof window.open !== 'function') {
+    return { ok: false, blocked: true }
+  }
+  const win = window.open('', '_blank', 'width=420,height=780')
+  if (!win) {
+    return { ok: false, blocked: true }
+  }
+  try {
+    win.document.open()
+    win.document.write(html)
+    win.document.close()
+    return { ok: true, blocked: false }
+  } catch {
+    try {
+      win.close?.()
+    } catch {
+      // Ignore close failure
+    }
+    return { ok: false, blocked: true }
+  }
+}
+
 export async function printPosReceipts(inputOrBundle, options = {}) {
   const bundle =
     inputOrBundle?.customer && inputOrBundle?.barista
@@ -1000,14 +1190,35 @@ export async function printPosReceipts(inputOrBundle, options = {}) {
     Array.isArray(options.copies) && options.copies.length
       ? options.copies
       : ['customer', 'barista']
+  const {
+    forceBrowser = false,
+    agentConnected,
+    fontFaceCss = '',
+    preferStandalone = true,
+  } = options
 
-  if (!options.forceBrowser) {
+  // When agentConnected is explicitly false, skip the network call completely so
+  // window.open() runs synchronously inside the user's click gesture and is never
+  // blocked by browser pop-up blockers.
+  if (!forceBrowser && agentConnected !== false) {
     const agentPrinted = await tryPrintAgent(bundle, copies)
     if (agentPrinted) {
       return { method: 'agent', bundle, copies }
     }
   }
 
-  await printHtmlDocument(buildCombinedReceiptsHtml(bundle, copies))
+  if (preferStandalone) {
+    const standaloneHtml = buildCombinedReceiptsHtml(bundle, copies, {
+      standalone: true,
+      fontFaceCss,
+    })
+    const opened = openStandalonePrintWindow(standaloneHtml)
+    if (opened.ok) {
+      return { method: 'browser-popup', bundle, copies }
+    }
+    throw new Error('پنجره چاپ توسط مرورگر مسدود شد. لطفاً نمایش Pop-up را برای این سایت مجاز کنید.')
+  }
+
+  await printHtmlDocument(buildCombinedReceiptsHtml(bundle, copies, { fontFaceCss }))
   return { method: 'browser', bundle, copies }
 }

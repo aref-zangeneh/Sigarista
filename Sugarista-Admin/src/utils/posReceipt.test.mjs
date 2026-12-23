@@ -6,6 +6,8 @@ import {
   buildPosReceiptBundle,
   formatCustomerReceiptText,
   formatPaymentBreakdown,
+  printHtmlDocument,
+  printPosReceipts,
 } from './posReceipt.js'
 import { buildUpsertPayload, computeManualDiscount } from './posCart.js'
 import { buildQrSvg, encodeQrMatrix } from './qrSvg.js'
@@ -386,4 +388,170 @@ test('formatPaymentBreakdown and buildPosReceiptBundle render CardToCard and Spl
   assert.equal(customerText.includes(secretManagerNote), false)
   assert.equal(baristaHtml.includes(secretManagerNote), false)
   assert.equal(serializedPayload.includes(secretManagerNote), false)
+})
+
+function createMockDom({ readyState = 'interactive', fireAfterPrint = false } = {}) {
+  let printCalls = 0
+  let removed = false
+  const winListeners = new Map()
+  const frameListeners = new Map()
+
+  const add = (map, evt, fn) => {
+    const arr = map.get(evt) || []
+    arr.push(fn)
+    map.set(evt, arr)
+  }
+  const remove = (map, evt, fn) => {
+    const arr = map.get(evt) || []
+    map.set(evt, arr.filter((f) => f !== fn))
+  }
+  const emit = (map, evt) => {
+    for (const fn of [...(map.get(evt) || [])]) fn()
+  }
+
+  const frameWindow = {
+    document: {
+      readyState,
+      open() {},
+      write() {},
+      close() {},
+      fonts: { ready: Promise.resolve() },
+    },
+    addEventListener: (evt, fn) => add(frameListeners, evt, fn),
+    removeEventListener: (evt, fn) => remove(frameListeners, evt, fn),
+    focus() {},
+    print() {
+      printCalls += 1
+      if (fireAfterPrint) emit(winListeners, 'afterprint')
+    },
+  }
+
+  const iframe = {
+    style: {},
+    onload: null,
+    contentWindow: frameWindow,
+    setAttribute() {},
+    remove() {
+      removed = true
+    },
+  }
+
+  const prevWindow = globalThis.window
+  const prevDocument = globalThis.document
+
+  globalThis.window = {
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    addEventListener: (evt, fn) => add(winListeners, evt, fn),
+    removeEventListener: (evt, fn) => remove(winListeners, evt, fn),
+  }
+  globalThis.document = {
+    createElement: () => iframe,
+    body: {
+      appendChild() {},
+    },
+  }
+
+  return {
+    iframe,
+    getPrintCalls: () => printCalls,
+    isRemoved: () => removed,
+    restore() {
+      globalThis.window = prevWindow
+      globalThis.document = prevDocument
+    },
+  }
+}
+
+test('printHtmlDocument never hangs when iframe.onload does not fire on macOS', async () => {
+  const dom = createMockDom({ readyState: 'interactive', fireAfterPrint: false })
+  try {
+    await printHtmlDocument('<html><body>فیش</body></html>', {
+      loadFallbackMs: 25,
+      fontWaitMs: 20,
+      safetyTimeoutMs: 60,
+      removeDelayMs: 20,
+      focusDelayMs: 20,
+    })
+    assert.equal(dom.getPrintCalls(), 1)
+    await new Promise((r) => setTimeout(r, 40))
+    assert.equal(dom.isRemoved(), true)
+  } finally {
+    dom.restore()
+  }
+})
+
+test('printHtmlDocument calls print once even if onload and fallback both compete', async () => {
+  const dom = createMockDom({ readyState: 'interactive', fireAfterPrint: true })
+  try {
+    const p = printHtmlDocument('<html><body>فیش</body></html>', {
+      loadFallbackMs: 30,
+      fontWaitMs: 20,
+      safetyTimeoutMs: 500,
+      removeDelayMs: 15,
+      focusDelayMs: 20,
+    })
+    // Trigger onload immediately; fallback timer must not print a second time
+    dom.iframe.onload?.()
+    await p
+    assert.equal(dom.getPrintCalls(), 1)
+    await new Promise((r) => setTimeout(r, 30))
+    assert.equal(dom.isRemoved(), true)
+  } finally {
+    dom.restore()
+  }
+})
+
+test('printPosReceipts uses standalone popup with inline fonts when agentConnected is false', async () => {
+  let writtenHtml = ''
+  let iframeCreated = false
+  const prevWindow = globalThis.window
+  const prevDocument = globalThis.document
+
+  globalThis.window = {
+    open() {
+      return {
+        document: {
+          open() {},
+          write(chunk) {
+            writtenHtml += chunk
+          },
+          close() {},
+        },
+        close() {},
+      }
+    },
+  }
+  globalThis.document = {
+    createElement() {
+      iframeCreated = true
+      throw new Error('Must not create hidden iframe in standalone mode')
+    },
+  }
+
+  try {
+    const bundle = buildPosReceiptBundle({
+      result: { trackingCode: 'SG-WEB01', totalAmount: 150000, paymentMethod: 'Card' },
+      cart: [{ name: 'اسپرسو', quantity: 1, unitPrice: 150000, modifierLabels: [], options: [] }],
+      serviceType: 'TakeAway',
+      siteSettings: { cafeName: 'شوگریستا' },
+    })
+
+    const res = await printPosReceipts(bundle, {
+      copies: ['customer', 'barista'],
+      agentConnected: false,
+      fontFaceCss: "@font-face { font-family: 'SugaristaReceipt'; src: url(data:font/woff2;base64,AAA); }",
+      preferStandalone: true,
+    })
+
+    assert.equal(res.method, 'browser-popup')
+    assert.equal(iframeCreated, false)
+    assert.match(writtenHtml, /SugaristaReceipt/)
+    assert.match(writtenHtml, /standalone-shell/)
+    assert.match(writtenHtml, /چاپ مجدد/)
+    assert.match(writtenHtml, /afterprint/)
+  } finally {
+    globalThis.window = prevWindow
+    globalThis.document = prevDocument
+  }
 })

@@ -5,6 +5,7 @@ import { formatDateTime, formatPhoneNumber, toPersianNumber } from '../utils/adm
 import { toEnglishDigits } from '../utils/persianDigits'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { hasAnyPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { getReceiptFontFaceCss, renderThermalInvoicePng } from '../utils/thermalInvoiceCanvas.js'
 import './ExternalOrderSourcesPage.css'
 
 const BRAND_PRESETS = [
@@ -55,8 +56,92 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;')
 }
 
-function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = false } = {}) {
+async function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = false } = {}) {
   const isThermal = mode === 'thermal'
+
+  const win = window.open('', '_blank', 'width=640,height=820')
+  if (!win) {
+    window.alert('پنجره چاپ توسط مرورگر مسدود شد. لطفاً Pop-up را برای این سایت مجاز کنید.')
+    return
+  }
+
+  if (isThermal) {
+    win.document.open()
+    win.document.write(`<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8" /><title>چاپ فیش حرارتی — ${escapeHtml(invoice.sourceName)}</title></head>
+<body style="margin:0;padding:24px;text-align:center;font-family:Tahoma,sans-serif;color:#111;">در حال آماده‌سازی فیش...</body>
+</html>`)
+    win.document.close()
+
+    try {
+      const pngDataUrl = await renderThermalInvoicePng(invoice, { includeInternal })
+      const thermalHtml = `<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>فیش فروش — ${escapeHtml(invoice.sourceName)}</title>
+  <style>
+    @page { size: 80mm auto; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      width: 100%;
+    }
+    .sheet {
+      width: 72mm;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 2mm 0;
+    }
+    #rcpt {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: -webkit-optimize-contrast;
+    }
+    @media print {
+      html, body { width: 80mm; margin: 0; padding: 0; }
+      .sheet { width: 72mm; margin: 0 auto; padding: 1mm 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <img id="rcpt" src="${pngDataUrl}" alt="فیش فروش" />
+  </div>
+  <script>
+    (function () {
+      var img = document.getElementById('rcpt');
+      var printed = false;
+      function doPrint() {
+        if (printed) return;
+        printed = true;
+        setTimeout(function () { window.print(); }, 100);
+      }
+      if (img && img.complete && img.naturalWidth > 0) {
+        doPrint();
+      } else if (img) {
+        img.onload = doPrint;
+        img.onerror = doPrint;
+        setTimeout(doPrint, 1500);
+      }
+    })();
+  </script>
+</body>
+</html>`
+      win.document.open()
+      win.document.write(thermalHtml)
+      win.document.close()
+    } catch {
+      win.close()
+      window.alert('خطا در ساخت تصویر فیش حرارتی. لطفاً دوباره تلاش کنید.')
+    }
+    return
+  }
+
   const linesHtml = (invoice.lines || [])
     .map(
       (l, idx) => `
@@ -67,16 +152,6 @@ function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = fal
         <td style="text-align:left;white-space:nowrap;">${formatToman(l.unitPrice)}</td>
         <td style="text-align:left;white-space:nowrap;font-weight:700;">${formatToman(l.lineTotal ?? l.unitPrice * l.quantity)}</td>
       </tr>`,
-    )
-    .join('')
-
-  const thermalLinesHtml = (invoice.lines || [])
-    .map(
-      (l) => `
-      <div class="t-row">
-        <div class="t-name">${escapeHtml(l.itemName)} × ${toPersianNumber(l.quantity)}</div>
-        <div class="t-price">${formatToman(l.lineTotal ?? l.unitPrice * l.quantity)}</div>
-      </div>`,
     )
     .join('')
 
@@ -97,32 +172,29 @@ function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = fal
   <meta charset="utf-8" />
   <title>فاکتور فروش — ${escapeHtml(invoice.sourceName)}</title>
   <style>
-    @page { size: ${isThermal ? '80mm auto' : 'A5 portrait'}; margin: ${isThermal ? '4mm' : '10mm'}; }
+    ${getReceiptFontFaceCss()}
+    @page { size: A5 portrait; margin: 10mm; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: ${isThermal ? '6px' : '16px'};
-      font-family: Vazirmatn, Tahoma, sans-serif;
+      padding: 16px;
+      font-family: 'SugaristaReceipt', Vazirmatn, Tahoma, sans-serif;
       color: #111827;
       background: #ffffff;
-      font-size: ${isThermal ? '11px' : '12.5px'};
+      font-size: 12.5px;
       line-height: 1.6;
     }
-    .sheet { max-width: ${isThermal ? '72mm' : '100%'}; margin: 0 auto; }
+    .sheet { max-width: 100%; margin: 0 auto; }
     .head { text-align: center; border-bottom: 1.5px dashed #9ca3af; padding-bottom: 10px; margin-bottom: 10px; }
-    .head h1 { margin: 0; font-size: ${isThermal ? '15px' : '18px'}; font-weight: 800; }
+    .head h1 { margin: 0; font-size: 18px; font-weight: 800; }
     .head .badge { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; border: 1px solid #111827; font-size: 11px; font-weight: 700; }
-    .meta { display: grid; grid-template-columns: ${isThermal ? '1fr' : '1fr 1fr'}; gap: 4px 12px; margin-bottom: 10px; font-size: 11.5px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-bottom: 10px; font-size: 11.5px; }
     table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
     th, td { border-bottom: 1px solid #e5e7eb; padding: 6px 5px; text-align: right; }
     th { background: #f3f4f6; font-weight: 800; font-size: 11.5px; }
-    .t-list { border-top: 1px dashed #9ca3af; border-bottom: 1px dashed #9ca3af; padding: 6px 0; margin: 8px 0; }
-    .t-row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; }
-    .t-name { font-weight: 700; }
-    .t-price { white-space: nowrap; font-weight: 700; }
     .summary { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
     .sum-row { display: flex; justify-content: space-between; gap: 8px; }
-    .sum-total { border-top: 1.5px solid #111827; padding-top: 6px; margin-top: 4px; font-size: ${isThermal ? '13px' : '14.5px'}; font-weight: 900; }
+    .sum-total { border-top: 1.5px solid #111827; padding-top: 6px; margin-top: 4px; font-size: 14.5px; font-weight: 800; }
     .note { margin-top: 10px; padding: 6px 8px; border: 1px dashed #9ca3af; border-radius: 6px; font-size: 11px; }
     .internal-box { margin-top: 12px; padding: 8px; border: 1.5px dashed #6b7280; border-radius: 8px; background: #f9fafb; font-size: 11px; }
     .internal-title { font-weight: 800; margin-bottom: 4px; border-bottom: 1px solid #d1d5db; padding-bottom: 3px; }
@@ -141,22 +213,18 @@ function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = fal
       <div><strong>مشتری:</strong> ${escapeHtml(invoice.customerName || 'مهمان')}</div>
       ${invoice.customerPhone ? `<div><strong>تلفن:</strong> <span dir="ltr">${escapeHtml(invoice.customerPhone)}</span></div>` : ''}
     </div>
-    ${
-      isThermal
-        ? `<div class="t-list">${thermalLinesHtml}</div>`
-        : `<table>
-            <thead>
-              <tr>
-                <th style="width:28px;text-align:center;">#</th>
-                <th>شرح کالا</th>
-                <th style="width:48px;text-align:center;">تعداد</th>
-                <th style="text-align:left;">فی واحد</th>
-                <th style="text-align:left;">مبلغ کل</th>
-              </tr>
-            </thead>
-            <tbody>${linesHtml}</tbody>
-          </table>`
-    }
+    <table>
+      <thead>
+        <tr>
+          <th style="width:28px;text-align:center;">#</th>
+          <th>شرح کالا</th>
+          <th style="width:48px;text-align:center;">تعداد</th>
+          <th style="text-align:left;">فی واحد</th>
+          <th style="text-align:left;">مبلغ کل</th>
+        </tr>
+      </thead>
+      <tbody>${linesHtml}</tbody>
+    </table>
     <div class="summary">
       <div class="sum-row"><span>جمع اقلام:</span><span>${formatToman(invoice.subtotal)}</span></div>
       ${invoice.packagingFee > 0 ? `<div class="sum-row"><span>هزینه بسته‌بندی:</span><span>+ ${formatToman(invoice.packagingFee)}</span></div>` : ''}
@@ -167,15 +235,25 @@ function openPrintableSalesInvoice(invoice, { mode = 'a5', includeInternal = fal
     ${internalBlock}
     <div class="foot">از انتخاب شما سپاسگزاریم</div>
   </div>
-  <script>window.onload = function () { window.print(); };</script>
+  <script>
+    (function () {
+      var printed = false;
+      function doPrint() {
+        if (printed) return;
+        printed = true;
+        setTimeout(function () { window.print(); }, 120);
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(doPrint, doPrint);
+        setTimeout(doPrint, 1500);
+      } else {
+        window.onload = doPrint;
+      }
+    })();
+  </script>
 </body>
 </html>`
 
-  const win = window.open('', '_blank', 'width=640,height=820')
-  if (!win) {
-    window.alert('پنجره چاپ توسط مرورگر مسدود شد. لطفاً Pop-up را برای این سایت مجاز کنید.')
-    return
-  }
   win.document.open()
   win.document.write(html)
   win.document.close()

@@ -204,3 +204,171 @@
 [data-theme='dark'] .acct-balance-badge.is-warn {
   color: #f87171;
 }
+
+/* Minimal searchable/paginated accounting tables */
+.acct-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.acct-search-input {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+
+.acct-filter-select {
+  flex: 0 0 auto;
+  min-width: 170px;
+}
+
+.acct-count-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(15, 23, 42, 0.06);
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-journal-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-journal-row {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.acct-journal-row:hover {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+.acct-journal-row.is-expanded {
+  background: rgba(170, 49, 113, 0.05);
+}
+
+.acct-expand-cell {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+.acct-ref-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.acct-desc-cell {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acct-nowrap {
+  white-space: nowrap;
+}
+
+.acct-type-chip {
+  font-size: 0.73rem;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.acct-row-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+.acct-journal-detail-row > td {
+  padding: 0 12px 12px !important;
+  background: rgba(15, 23, 42, 0.015);
+  border-bottom: 1px solid var(--border);
+}
+
+.acct-journal-detail-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface, #fff);
+}
+
+.acct-inner-table {
+  margin: 0;
+  font-size: 0.81rem;
+}
+
+.acct-inner-table th,
+.acct-inner-table td {
+  padding: 8px 10px;
+}
+
+.acct-inner-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.acct-code-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(15, 23, 42, 0.06);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.acct-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acct-pager-controls button {
+  padding: 4px 12px;
+  font-size: 0.78rem;
+}
+
+.acct-pager-page {
+  font-weight: 700;
+  color: var(--heading);
+}
+
+[data-theme='dark'] .acct-count-pill,
+[data-theme='dark'] .acct-code-tag {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme='dark'] .acct-journal-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .acct-journal-detail-row > td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+[data-theme='dark'] .acct-journal-detail-box {
+  background: rgba(255, 255, 255, 0.03);
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { PERMISSIONS, hasPermission } from '../utils/adminPermissions'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
@@ -43,6 +43,42 @@ const VOUCHER_PRESETS = [
 
 function emptyVoucherLine() {
   return { accountId: '', debit: '', credit: '', description: '' }
+}
+
+function MiniPager({ total, page, pageSize, onPageChange }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  if (total <= pageSize) return null
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize + 1
+  const end = Math.min(total, safePage * pageSize)
+  return (
+    <div className="acct-pager" role="navigation" aria-label="صفحه‌بندی جدول">
+      <span className="acct-pager-info">
+        نمایش {start.toLocaleString('fa-IR')} تا {end.toLocaleString('fa-IR')} از {total.toLocaleString('fa-IR')} رکورد
+      </span>
+      <div className="acct-pager-controls">
+        <button
+          type="button"
+          className="ghost-button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+        >
+          قبلی
+        </button>
+        <span className="acct-pager-page">
+          صفحه {safePage.toLocaleString('fa-IR')} از {totalPages.toLocaleString('fa-IR')}
+        </span>
+        <button
+          type="button"
+          className="ghost-button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+        >
+          بعدی
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function formatMoney(value) {
@@ -118,6 +154,18 @@ export function AccountingPage() {
     description: '',
   })
 
+  // Pagination & filtering state for clean minimal tables
+  const [journalSearch, setJournalSearch] = useState('')
+  const [journalSourceFilter, setJournalSourceFilter] = useState('ALL')
+  const [journalPage, setJournalPage] = useState(1)
+  const [expandedJournalIds, setExpandedJournalIds] = useState({})
+  const [ledgerPage, setLedgerPage] = useState(1)
+  const [closingPage, setClosingPage] = useState(1)
+  const [partnersPage, setPartnersPage] = useState(1)
+  const JOURNAL_PAGE_SIZE = 15
+  const LEDGER_PAGE_SIZE = 15
+  const SIMPLE_PAGE_SIZE = 10
+
   const canCreate = hasPermission(session, PERMISSIONS.accounting?.create)
   const canUpdate = hasPermission(session, PERMISSIONS.accounting?.update)
 
@@ -137,8 +185,9 @@ export function AccountingPage() {
   }, [authRequest])
 
   const loadJournal = useCallback(async () => {
-    const data = await authRequest(`/admin/accounting/journal?fromDate=${fromDate}&toDate=${toDate}&limit=100`)
+    const data = await authRequest(`/admin/accounting/journal?fromDate=${fromDate}&toDate=${toDate}&limit=500`)
     setJournal(data ?? [])
+    setJournalPage(1)
   }, [authRequest, fromDate, toDate])
 
   const loadAccounts = useCallback(async () => {
@@ -213,6 +262,45 @@ export function AccountingPage() {
     () => partners.filter((partner) => partner.isActive),
     [partners],
   )
+
+  const filteredJournal = useMemo(() => {
+    const q = journalSearch.trim().toLowerCase()
+    return journal.filter((entry) => {
+      if (journalSourceFilter !== 'ALL' && entry.sourceType !== journalSourceFilter) {
+        return false
+      }
+      if (!q) return true
+      const refMatch = String(entry.referenceNumber ?? '').toLowerCase().includes(q)
+      const descMatch = String(entry.description ?? '').toLowerCase().includes(q)
+      const lineMatch = (entry.lines ?? []).some(
+        (l) =>
+          String(l.accountNamePersian ?? '').toLowerCase().includes(q) ||
+          String(l.accountCode ?? '').toLowerCase().includes(q),
+      )
+      return refMatch || descMatch || lineMatch
+    })
+  }, [journal, journalSearch, journalSourceFilter])
+
+  const pagedJournal = useMemo(() => {
+    const start = (journalPage - 1) * JOURNAL_PAGE_SIZE
+    return filteredJournal.slice(start, start + JOURNAL_PAGE_SIZE)
+  }, [filteredJournal, journalPage])
+
+  const pagedLedgerLines = useMemo(() => {
+    const lines = accountLedger?.lines ?? []
+    const start = (ledgerPage - 1) * LEDGER_PAGE_SIZE
+    return lines.slice(start, start + LEDGER_PAGE_SIZE)
+  }, [accountLedger, ledgerPage])
+
+  const pagedClosedPeriods = useMemo(() => {
+    const start = (closingPage - 1) * SIMPLE_PAGE_SIZE
+    return closedPeriods.slice(start, start + SIMPLE_PAGE_SIZE)
+  }, [closedPeriods, closingPage])
+
+  const pagedPartners = useMemo(() => {
+    const start = (partnersPage - 1) * SIMPLE_PAGE_SIZE
+    return partners.slice(start, start + SIMPLE_PAGE_SIZE)
+  }, [partners, partnersPage])
 
   async function handlePartnerSubmit(event) {
     event.preventDefault()
@@ -795,7 +883,7 @@ export function AccountingPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {partners.map((partner) => (
+                  {pagedPartners.map((partner) => (
                     <tr key={partner.id}>
                       <td>{partner.name}</td>
                       <td>{partner.ownershipPercentage.toLocaleString('fa-IR')}%</td>
@@ -815,6 +903,12 @@ export function AccountingPage() {
                 </tbody>
               </table>
             </div>
+            <MiniPager
+              total={partners.length}
+              page={partnersPage}
+              pageSize={SIMPLE_PAGE_SIZE}
+              onPageChange={setPartnersPage}
+            />
           </article>
         </div>
       ) : null}
@@ -997,6 +1091,7 @@ export function AccountingPage() {
                       key={acc.id}
                       onClick={() => {
                         setSelectedLedgerAccountId(acc.id)
+                        setLedgerPage(1)
                         loadAccountLedger(acc.id)
                       }}
                       style={{
@@ -1035,7 +1130,7 @@ export function AccountingPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {accountLedger.lines.map((line, i) => (
+                      {pagedLedgerLines.map((line, i) => (
                         <tr key={`${line.journalEntryId}-${i}`}>
                           <td dir="ltr">{line.referenceNumber}</td>
                           <td>{gregorianIsoToShamsiLabel(line.entryDate)}</td>
@@ -1055,6 +1150,12 @@ export function AccountingPage() {
                     </tbody>
                   </table>
                 </div>
+                <MiniPager
+                  total={accountLedger.lines.length}
+                  page={ledgerPage}
+                  pageSize={LEDGER_PAGE_SIZE}
+                  onPageChange={setLedgerPage}
+                />
               </div>
             ) : null}
           </article>
@@ -1120,7 +1221,7 @@ export function AccountingPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {closedPeriods.map((period) => (
+                  {pagedClosedPeriods.map((period) => (
                     <tr key={period.journalEntryId}>
                       <td dir="ltr">{period.referenceNumber}</td>
                       <td>{gregorianIsoToShamsiLabel(period.closingDate)}</td>
@@ -1151,6 +1252,12 @@ export function AccountingPage() {
                 </tbody>
               </table>
             </div>
+            <MiniPager
+              total={closedPeriods.length}
+              page={closingPage}
+              pageSize={SIMPLE_PAGE_SIZE}
+              onPageChange={setClosingPage}
+            />
           </article>
         </div>
       ) : null}
@@ -1159,56 +1266,141 @@ export function AccountingPage() {
         <article className="panel">
           <div className="panel-head">
             <h3>دفتر روزنامه</h3>
-            <p>هر سند به‌صورت خودکار از POS، خرید انبار، سرمایه شرکا و هزینه‌ها صادر می‌شود.</p>
+            <p>برای مشاهده ردیف‌های بدهکار/بستانکار هر سند، روی آن کلیک کنید.</p>
           </div>
-          {journal.map((entry) => (
-            <div key={entry.id} className="journal-entry-card">
-              <div className="journal-entry-head">
-                <div>
-                  <strong>{entry.referenceNumber}</strong>
-                  <span className="partner-chip">
-                    {SOURCE_TYPE_LABELS[entry.sourceType] ?? entry.sourceType}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <span>{gregorianIsoToShamsiLabel(entry.entryDate)}</span>
-                  <span> — {entry.description}</span>
-                  {canUpdate && entry.sourceType !== 'Reversal' ? (
-                    <button
-                      type="button"
-                      className="ghost-button"
-                      disabled={saving}
-                      onClick={() => handleReverseEntry(entry, entry.referenceNumber)}
-                      title="صدور سند معکوس بدون حذف سابقه حسابداری"
-                    >
-                      سند معکوس
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-              <table className="accounting-table">
-                <thead>
+
+          <div className="acct-toolbar">
+            <input
+              type="search"
+              className="acct-search-input"
+              placeholder="جستجو بر اساس شماره سند، شرح یا نام حساب..."
+              value={journalSearch}
+              onChange={(e) => {
+                setJournalSearch(e.target.value)
+                setJournalPage(1)
+              }}
+            />
+            <select
+              className="acct-filter-select"
+              value={journalSourceFilter}
+              onChange={(e) => {
+                setJournalSourceFilter(e.target.value)
+                setJournalPage(1)
+              }}
+            >
+              <option value="ALL">همه نوع اسناد</option>
+              {Object.entries(SOURCE_TYPE_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+            <span className="acct-count-pill">
+              {filteredJournal.length.toLocaleString('fa-IR')} سند
+            </span>
+          </div>
+
+          <div className="accounting-table-wrap">
+            <table className="accounting-table acct-journal-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 34 }} />
+                  <th>شماره سند</th>
+                  <th>تاریخ</th>
+                  <th>نوع</th>
+                  <th>شرح</th>
+                  <th>مبلغ کل</th>
+                  <th style={{ width: 110 }}>عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pagedJournal.map((entry) => {
+                  const isExpanded = Boolean(expandedJournalIds[entry.id])
+                  const toggle = () =>
+                    setExpandedJournalIds((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))
+                  return (
+                    <Fragment key={entry.id}>
+                      <tr
+                        className={`acct-journal-row ${isExpanded ? 'is-expanded' : ''}`}
+                        onClick={toggle}
+                      >
+                        <td className="acct-expand-cell">{isExpanded ? '▾' : '▸'}</td>
+                        <td dir="ltr" className="acct-ref-cell">{entry.referenceNumber}</td>
+                        <td className="acct-nowrap">{gregorianIsoToShamsiLabel(entry.entryDate)}</td>
+                        <td>
+                          <span className="partner-chip acct-type-chip">
+                            {SOURCE_TYPE_LABELS[entry.sourceType] ?? entry.sourceType}
+                          </span>
+                        </td>
+                        <td className="acct-desc-cell">{entry.description}</td>
+                        <td className="acct-nowrap"><strong>{formatMoney(entry.totalDebit)}</strong></td>
+                        <td className="acct-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {canUpdate && entry.sourceType !== 'Reversal' ? (
+                            <button
+                              type="button"
+                              className="ghost-button acct-row-btn"
+                              disabled={saving}
+                              onClick={() => handleReverseEntry(entry, entry.referenceNumber)}
+                              title="صدور سند معکوس بدون حذف سابقه حسابداری"
+                            >
+                              سند معکوس
+                            </button>
+                          ) : (
+                            <span style={{ opacity: 0.45 }}>—</span>
+                          )}
+                        </td>
+                      </tr>
+                      {isExpanded ? (
+                        <tr key={`${entry.id}-lines`} className="acct-journal-detail-row">
+                          <td colSpan={7}>
+                            <div className="acct-journal-detail-box">
+                              <table className="accounting-table acct-inner-table">
+                                <thead>
+                                  <tr>
+                                    <th>حساب</th>
+                                    <th>بدهکار</th>
+                                    <th>بستانکار</th>
+                                    <th>شریک</th>
+                                    <th>توضیح</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {(entry.lines ?? []).map((line) => (
+                                    <tr key={line.id}>
+                                      <td>
+                                        <span className="acct-code-tag" dir="ltr">{line.accountCode}</span>{' '}
+                                        {line.accountNamePersian}
+                                      </td>
+                                      <td className="acct-nowrap">{line.debit ? formatMoney(line.debit) : '—'}</td>
+                                      <td className="acct-nowrap">{line.credit ? formatMoney(line.credit) : '—'}</td>
+                                      <td>{line.partnerName ?? '—'}</td>
+                                      <td>{line.description ?? '—'}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  )
+                })}
+                {pagedJournal.length === 0 && !loading ? (
                   <tr>
-                    <th>حساب</th>
-                    <th>بدهکار</th>
-                    <th>بستانکار</th>
-                    <th>شریک</th>
+                    <td colSpan={7} style={{ textAlign: 'center', opacity: 0.7, padding: '24px 0' }}>
+                      سندی مطابق فیلتر در این بازه ثبت نشده است.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {entry.lines.map((line) => (
-                    <tr key={line.id}>
-                      <td>{line.accountNamePersian}</td>
-                      <td>{line.debit ? formatMoney(line.debit) : '—'}</td>
-                      <td>{line.credit ? formatMoney(line.credit) : '—'}</td>
-                      <td>{line.partnerName ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-          {journal.length === 0 && !loading ? <p className="feedback">سندی در این بازه ثبت نشده است.</p> : null}
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+
+          <MiniPager
+            total={filteredJournal.length}
+            page={journalPage}
+            pageSize={JOURNAL_PAGE_SIZE}
+            onPageChange={setJournalPage}
+          />
         </article>
       ) : null}
 

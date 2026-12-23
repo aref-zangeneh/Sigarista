@@ -23,7 +23,9 @@ public enum JournalSourceType
     InventoryWaste,
     WalletTopUp,
     SubscriptionSale,
-    SubscriptionRefund
+    SubscriptionRefund,
+    Reversal,
+    PeriodClosing
 }
 
 public enum PartnerCapitalTransactionType

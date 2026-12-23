@@ -136,3 +136,71 @@
   background: var(--warn-soft);
   font-size: 0.82rem;
 }
+
+.acct-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.acct-presets button {
+  font-size: 0.8rem;
+  padding: 6px 12px;
+}
+
+.acct-voucher-form {
+  display: grid;
+  gap: 14px;
+}
+
+.acct-voucher-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.acct-voucher-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.acct-balance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-balance-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.acct-balance-badge.is-ok {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.acct-balance-badge.is-warn {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+
+[data-theme='dark'] .acct-balance-badge.is-ok {
+  color: #4ade80;
+}
+
+[data-theme='dark'] .acct-balance-badge.is-warn {
+  color: #f87171;
+}

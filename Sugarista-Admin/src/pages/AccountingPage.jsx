@@ -7,11 +7,43 @@ import './accounting.css'
 
 const TABS = [
   { id: 'overview', label: 'نمای کلی' },
-  { id: 'partners', label: 'شرکا' },
+  { id: 'voucher', label: 'سند حسابداری دستی' },
   { id: 'journal', label: 'دفتر روزنامه' },
+  { id: 'closing', label: 'بستن حساب ماه' },
+  { id: 'partners', label: 'شرکا' },
   { id: 'reports', label: 'گزارش‌ها' },
   { id: 'profit', label: 'تقسیم سود' },
 ]
+
+const SOURCE_TYPE_LABELS = {
+  Manual: 'سند دستی',
+  OrderPayment: 'فروش سفارش',
+  InventoryPurchase: 'خرید انبار',
+  PartnerCapital: 'آورده سرمایه',
+  PartnerWithdrawal: 'برداشت شریک',
+  ProfitDistribution: 'تقسیم سود',
+  OperatingExpense: 'هزینه جاری',
+  AffiliateCommission: 'پورسانت معرف',
+  AffiliatePayout: 'تسویه معرف',
+  InventoryWaste: 'ضایعات (Waste)',
+  WalletTopUp: 'شارژ کیف پول',
+  SubscriptionSale: 'فروش اشتراک',
+  SubscriptionRefund: 'لغو اشتراک',
+  Reversal: 'سند معکوس (اصلاحی)',
+  PeriodClosing: 'سند اختتامیه دوره',
+}
+
+const VOUCHER_PRESETS = [
+  { label: 'هزینه کافه از صندوق', debitCode: '5100', creditCode: '1010', desc: 'پرداخت نقدی هزینه جاری کافه' },
+  { label: 'هزینه کافه از کارت‌خوان', debitCode: '5100', creditCode: '1020', desc: 'پرداخت هزینه جاری کافه از حساب کارت‌خوان' },
+  { label: 'انتقال کارت‌خوان به صندوق', debitCode: '1010', creditCode: '1020', desc: 'برداشت نقدی از کارت‌خوان و واریز به صندوق' },
+  { label: 'پرداخت بدهی تأمین‌کننده', debitCode: '2010', creditCode: '1010', desc: 'تسویه فاکتور تأمین‌کننده از صندوق' },
+  { label: 'ثبت هزینه نسیه', debitCode: '5100', creditCode: '2010', desc: 'ثبت هزینه پرداخت‌نشده در حساب‌های پرداختنی' },
+]
+
+function emptyVoucherLine() {
+  return { accountId: '', debit: '', credit: '', description: '' }
+}
 
 function formatMoney(value) {
   const amount = Number(value ?? 0)
@@ -71,6 +103,21 @@ export function AccountingPage() {
     paidFromCash: true,
   })
 
+  const [accounts, setAccounts] = useState([])
+  const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState('')
+  const [accountLedger, setAccountLedger] = useState(null)
+  const [closedPeriods, setClosedPeriods] = useState([])
+  const [voucherForm, setVoucherForm] = useState({
+    entryDate: todayIso(),
+    description: '',
+    lines: [emptyVoucherLine(), emptyVoucherLine()],
+  })
+  const [closingForm, setClosingForm] = useState({
+    periodStart: monthStartIso(),
+    periodEnd: todayIso(),
+    description: '',
+  })
+
   const canCreate = hasPermission(session, PERMISSIONS.accounting?.create)
   const canUpdate = hasPermission(session, PERMISSIONS.accounting?.update)
 
@@ -94,6 +141,25 @@ export function AccountingPage() {
     setJournal(data ?? [])
   }, [authRequest, fromDate, toDate])
 
+  const loadAccounts = useCallback(async () => {
+    const data = await authRequest(`/admin/accounting/accounts?asOfDate=${asOfDate}`)
+    setAccounts(data ?? [])
+  }, [authRequest, asOfDate])
+
+  const loadAccountLedger = useCallback(async (accountId) => {
+    if (!accountId) {
+      setAccountLedger(null)
+      return
+    }
+    const data = await authRequest(`/admin/accounting/accounts/${accountId}/ledger?fromDate=${fromDate}&toDate=${toDate}`)
+    setAccountLedger(data)
+  }, [authRequest, fromDate, toDate])
+
+  const loadClosedPeriods = useCallback(async () => {
+    const data = await authRequest('/admin/accounting/periods')
+    setClosedPeriods(data ?? [])
+  }, [authRequest])
+
   const loadReports = useCallback(async () => {
     const [trial, income, balance] = await Promise.all([
       authRequest(`/admin/accounting/reports/trial-balance?asOfDate=${asOfDate}`),
@@ -111,6 +177,13 @@ export function AccountingPage() {
     try {
       if (activeTab === 'overview') {
         await loadOverview()
+      } else if (activeTab === 'voucher') {
+        await loadAccounts()
+        if (selectedLedgerAccountId) {
+          await loadAccountLedger(selectedLedgerAccountId)
+        }
+      } else if (activeTab === 'closing') {
+        await loadClosedPeriods()
       } else if (activeTab === 'partners') {
         await loadPartners()
       } else if (activeTab === 'journal') {
@@ -130,7 +203,7 @@ export function AccountingPage() {
     } finally {
       setLoading(false)
     }
-  }, [activeTab, fromDate, getReadableError, loadJournal, loadOverview, loadPartners, loadReports, toDate, authRequest])
+  }, [activeTab, fromDate, getReadableError, loadAccountLedger, loadAccounts, loadClosedPeriods, loadJournal, loadOverview, loadPartners, loadReports, selectedLedgerAccountId, toDate, authRequest])
 
   useEffect(() => {
     refreshActiveTab()
@@ -255,6 +328,134 @@ export function AccountingPage() {
       setMessage('هزینه جاری ثبت شد.')
       setExpenseForm((current) => ({ ...current, amount: '', description: '' }))
       await Promise.all([loadOverview(), loadJournal(), loadReports()])
+    } catch (error) {
+      setError(getReadableError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const voucherTotals = useMemo(() => {
+    const debit = voucherForm.lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0)
+    const credit = voucherForm.lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0)
+    const diff = Math.round((debit - credit) * 100) / 100
+    return { debit, credit, diff, balanced: debit > 0 && diff === 0 }
+  }, [voucherForm.lines])
+
+  function applyVoucherPreset(preset) {
+    const debitAcc = accounts.find((a) => a.code === preset.debitCode)
+    const creditAcc = accounts.find((a) => a.code === preset.creditCode)
+    setVoucherForm((current) => ({
+      ...current,
+      description: preset.desc,
+      lines: [
+        { accountId: debitAcc?.id ?? '', debit: current.lines[0]?.debit || '', credit: '', description: preset.desc },
+        { accountId: creditAcc?.id ?? '', debit: '', credit: current.lines[0]?.debit || '', description: preset.desc },
+      ],
+    }))
+  }
+
+  function updateVoucherLine(index, patch) {
+    setVoucherForm((current) => ({
+      ...current,
+      lines: current.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+    }))
+  }
+
+  async function handleVoucherSubmit(event) {
+    event.preventDefault()
+    if (!canCreate || !voucherTotals.balanced) return
+
+    const lines = voucherForm.lines
+      .filter((l) => l.accountId && ((Number(l.debit) || 0) > 0 || (Number(l.credit) || 0) > 0))
+      .map((l) => ({
+        accountId: l.accountId,
+        debit: Number(l.debit) || 0,
+        credit: Number(l.credit) || 0,
+        description: l.description.trim() || null,
+      }))
+
+    if (lines.length < 2) {
+      setError('حداقل دو ردیف معتبر (بدهکار و بستانکار) وارد کنید.')
+      return
+    }
+
+    setSaving(true)
+    setError('')
+    try {
+      await authRequest('/admin/accounting/journal', {
+        method: 'POST',
+        body: {
+          entryDate: voucherForm.entryDate,
+          description: voucherForm.description.trim(),
+          lines,
+        },
+      })
+      setMessage('سند حسابداری دستی با موفقیت ثبت شد و روی مانده حساب‌ها اعمال گردید.')
+      setVoucherForm((current) => ({
+        ...current,
+        description: '',
+        lines: [emptyVoucherLine(), emptyVoucherLine()],
+      }))
+      await Promise.all([loadAccounts(), loadOverview(), loadJournal()])
+      if (selectedLedgerAccountId) {
+        await loadAccountLedger(selectedLedgerAccountId)
+      }
+    } catch (error) {
+      setError(getReadableError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleReverseEntry(entry, label) {
+    if (!canUpdate) return
+    const reason = window.prompt(`علت صدور سند معکوس برای ${label}:`, 'اصلاح سند')
+    if (reason === null) return
+
+    setSaving(true)
+    setError('')
+    try {
+      await authRequest(`/admin/accounting/journal/${entry.id ?? entry.journalEntryId}/reverse`, {
+        method: 'POST',
+        body: {
+          reversalDate: entry.entryDate ?? entry.closingDate ?? todayIso(),
+          reason: reason.trim() || null,
+        },
+      })
+      setMessage(`سند معکوس برای ${label} با موفقیت صادر شد.`)
+      await Promise.all([loadJournal(), loadOverview(), loadClosedPeriods(), loadAccounts()])
+    } catch (error) {
+      setError(getReadableError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleClosePeriodSubmit(event) {
+    event.preventDefault()
+    if (!canUpdate) return
+    const ok = window.confirm(
+      `آیا از بستن حساب دوره ${gregorianIsoToShamsiLabel(closingForm.periodStart)} تا ${gregorianIsoToShamsiLabel(closingForm.periodEnd)} مطمئن هستید؟\nپس از بستن دوره، ثبت سند جدید در این بازه قفل می‌شود.`,
+    )
+    if (!ok) return
+
+    setSaving(true)
+    setError('')
+    try {
+      const res = await authRequest('/admin/accounting/periods/close', {
+        method: 'POST',
+        body: {
+          periodStart: closingForm.periodStart,
+          periodEnd: closingForm.periodEnd,
+          description: closingForm.description.trim() || null,
+        },
+      })
+      setMessage(
+        `دوره بسته شد (سند ${res.referenceNumber}) — سود/زیان خالص منتقل‌شده به سود انباشته: ${formatMoney(res.netProfit)}`,
+      )
+      setClosingForm((current) => ({ ...current, description: '' }))
+      await Promise.all([loadClosedPeriods(), loadOverview(), loadJournal()])
     } catch (error) {
       setError(getReadableError(error))
     } finally {
@@ -618,6 +819,342 @@ export function AccountingPage() {
         </div>
       ) : null}
 
+      {activeTab === 'voucher' ? (
+        <div className="panel-stack">
+          <article className="panel">
+            <div className="panel-head">
+              <h3>ثبت سند حسابداری دستی (دوبل)</h3>
+              <p>مبالغ مستقیماً روی موجودی نقد، کارت‌خوان، هزینه‌ها و ترازنامه اعمال می‌شوند.</p>
+            </div>
+
+            <div className="acct-presets">
+              {VOUCHER_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => applyVoucherPreset(preset)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleVoucherSubmit} className="acct-voucher-form">
+              <div className="acct-voucher-meta">
+                <label>
+                  تاریخ سند
+                  <ShamsiDatePicker
+                    required
+                    value={voucherForm.entryDate}
+                    onChange={(entryDate) => setVoucherForm((c) => ({ ...c, entryDate }))}
+                    showHint={false}
+                  />
+                </label>
+                <label>
+                  شرح کلی سند
+                  <input
+                    required
+                    placeholder="مثلاً: پرداخت اجاره دی‌ماه، خرید لیوان و لوازم مصرفی..."
+                    value={voucherForm.description}
+                    onChange={(e) => setVoucherForm((c) => ({ ...c, description: e.target.value }))}
+                  />
+                </label>
+              </div>
+
+              <div className="accounting-table-wrap">
+                <table className="accounting-table">
+                  <thead>
+                    <tr>
+                      <th style={{ minWidth: 210 }}>حساب</th>
+                      <th style={{ width: 150 }}>بدهکار (تومان)</th>
+                      <th style={{ width: 150 }}>بستانکار (تومان)</th>
+                      <th>شرح ردیف</th>
+                      <th style={{ width: 52 }} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {voucherForm.lines.map((line, index) => (
+                      <tr key={index}>
+                        <td>
+                          <select
+                            required
+                            value={line.accountId}
+                            onChange={(e) => updateVoucherLine(index, { accountId: e.target.value })}
+                          >
+                            <option value="">انتخاب حساب...</option>
+                            {accounts.map((acc) => (
+                              <option key={acc.id} value={acc.id}>
+                                {acc.code} — {acc.namePersian}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="۰"
+                            value={line.debit}
+                            onChange={(e) =>
+                              updateVoucherLine(index, {
+                                debit: e.target.value,
+                                credit: Number(e.target.value) > 0 ? '' : line.credit,
+                              })
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            placeholder="۰"
+                            value={line.credit}
+                            onChange={(e) =>
+                              updateVoucherLine(index, {
+                                credit: e.target.value,
+                                debit: Number(e.target.value) > 0 ? '' : line.debit,
+                              })
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            placeholder="توضیح اختیاری..."
+                            value={line.description}
+                            onChange={(e) => updateVoucherLine(index, { description: e.target.value })}
+                          />
+                        </td>
+                        <td>
+                          {voucherForm.lines.length > 2 ? (
+                            <button
+                              type="button"
+                              className="ghost-button"
+                              onClick={() =>
+                                setVoucherForm((c) => ({
+                                  ...c,
+                                  lines: c.lines.filter((_, i) => i !== index),
+                                }))
+                              }
+                              title="حذف ردیف"
+                            >
+                              ×
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="acct-voucher-footer">
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => setVoucherForm((c) => ({ ...c, lines: [...c.lines, emptyVoucherLine()] }))}
+                >
+                  + افزودن ردیف
+                </button>
+                <div className="acct-balance-summary">
+                  <span>جمع بدهکار: <strong>{formatMoney(voucherTotals.debit)}</strong></span>
+                  <span>جمع بستانکار: <strong>{formatMoney(voucherTotals.credit)}</strong></span>
+                  <span className={`acct-balance-badge ${voucherTotals.balanced ? 'is-ok' : 'is-warn'}`}>
+                    {voucherTotals.balanced
+                      ? '✓ تراز است'
+                      : `اختلاف: ${formatMoney(Math.abs(voucherTotals.diff))}`}
+                  </span>
+                </div>
+                {canCreate ? (
+                  <button type="submit" disabled={saving || !voucherTotals.balanced}>
+                    ثبت نهایی سند
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          </article>
+
+          <article className="panel">
+            <div className="panel-head">
+              <h3>مانده زنده حساب‌ها و دفتر کل</h3>
+              <p>برای مشاهده گردش و مانده در گردش هر حساب (مثلاً صندوق)، روی آن کلیک کنید.</p>
+            </div>
+            <div className="accounting-table-wrap">
+              <table className="accounting-table">
+                <thead>
+                  <tr>
+                    <th>کد</th>
+                    <th>نام حساب</th>
+                    <th>نوع</th>
+                    <th>مانده فعلی</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {accounts.map((acc) => (
+                    <tr
+                      key={acc.id}
+                      onClick={() => {
+                        setSelectedLedgerAccountId(acc.id)
+                        loadAccountLedger(acc.id)
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        background: selectedLedgerAccountId === acc.id ? 'rgba(170, 49, 113, 0.08)' : undefined,
+                      }}
+                    >
+                      <td dir="ltr">{acc.code}</td>
+                      <td><strong>{acc.namePersian}</strong></td>
+                      <td>{acc.type}</td>
+                      <td><strong>{formatMoney(acc.balance)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {accountLedger ? (
+              <div style={{ marginTop: 16 }}>
+                <h4>
+                  دفتر کل: {accountLedger.code} — {accountLedger.namePersian}
+                  <small style={{ marginRight: 8, opacity: 0.75 }}>
+                    (مانده اول دوره: {formatMoney(accountLedger.openingBalance)} | مانده پایان: {formatMoney(accountLedger.closingBalance)})
+                  </small>
+                </h4>
+                <div className="accounting-table-wrap">
+                  <table className="accounting-table">
+                    <thead>
+                      <tr>
+                        <th>سند</th>
+                        <th>تاریخ</th>
+                        <th>شرح</th>
+                        <th>بدهکار</th>
+                        <th>بستانکار</th>
+                        <th>مانده در گردش</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accountLedger.lines.map((line, i) => (
+                        <tr key={`${line.journalEntryId}-${i}`}>
+                          <td dir="ltr">{line.referenceNumber}</td>
+                          <td>{gregorianIsoToShamsiLabel(line.entryDate)}</td>
+                          <td>{line.description}</td>
+                          <td>{line.debit ? formatMoney(line.debit) : '—'}</td>
+                          <td>{line.credit ? formatMoney(line.credit) : '—'}</td>
+                          <td><strong>{formatMoney(line.runningBalance)}</strong></td>
+                        </tr>
+                      ))}
+                      {accountLedger.lines.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} style={{ textAlign: 'center', opacity: 0.7 }}>
+                            گردشی در این بازه ثبت نشده است.
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+          </article>
+        </div>
+      ) : null}
+
+      {activeTab === 'closing' ? (
+        <div className="panel-stack">
+          <article className="panel">
+            <div className="panel-head">
+              <h3>بستن حساب ماه / دوره مالی</h3>
+              <p>با بستن دوره، سود یا زیان خالص به حساب «سود انباشته (3200)» منتقل شده و ثبت سند جدید در این بازه قفل می‌شود.</p>
+            </div>
+            <form onSubmit={handleClosePeriodSubmit} className="acct-voucher-meta">
+              <label>
+                شروع دوره
+                <ShamsiDatePicker
+                  required
+                  value={closingForm.periodStart}
+                  onChange={(periodStart) => setClosingForm((c) => ({ ...c, periodStart }))}
+                  showHint={false}
+                />
+              </label>
+              <label>
+                پایان دوره
+                <ShamsiDatePicker
+                  required
+                  value={closingForm.periodEnd}
+                  onChange={(periodEnd) => setClosingForm((c) => ({ ...c, periodEnd }))}
+                  showHint={false}
+                />
+              </label>
+              <label>
+                توضیحات (اختیاری)
+                <input
+                  placeholder="مثلاً: بستن حساب آذرماه ۱۴۰۵"
+                  value={closingForm.description}
+                  onChange={(e) => setClosingForm((c) => ({ ...c, description: e.target.value }))}
+                />
+              </label>
+              {canUpdate ? (
+                <button type="submit" disabled={saving}>
+                  بستن حساب و صدور سند اختتامیه
+                </button>
+              ) : null}
+            </form>
+          </article>
+
+          <article className="panel">
+            <div className="panel-head">
+              <h3>دوره‌های بسته‌شده</h3>
+            </div>
+            <div className="accounting-table-wrap">
+              <table className="accounting-table">
+                <thead>
+                  <tr>
+                    <th>شماره سند</th>
+                    <th>تاریخ اختتامیه</th>
+                    <th>شرح</th>
+                    <th>سود/زیان منتقل‌شده</th>
+                    <th>وضعیت</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {closedPeriods.map((period) => (
+                    <tr key={period.journalEntryId}>
+                      <td dir="ltr">{period.referenceNumber}</td>
+                      <td>{gregorianIsoToShamsiLabel(period.closingDate)}</td>
+                      <td>{period.description}</td>
+                      <td><strong>{formatMoney(period.netProfitTransferred)}</strong></td>
+                      <td>{period.isReversed ? 'بازگشایی‌شده' : 'بسته (قفل)'}</td>
+                      <td>
+                        {canUpdate && !period.isReversed ? (
+                          <button
+                            type="button"
+                            className="ghost-button"
+                            disabled={saving}
+                            onClick={() => handleReverseEntry(period, period.referenceNumber)}
+                          >
+                            بازگشایی (سند معکوس)
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                  {closedPeriods.length === 0 && !loading ? (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', opacity: 0.7 }}>
+                        هنوز هیچ دوره‌ای بسته نشده است.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      ) : null}
+
       {activeTab === 'journal' ? (
         <article className="panel">
           <div className="panel-head">
@@ -630,12 +1167,23 @@ export function AccountingPage() {
                 <div>
                   <strong>{entry.referenceNumber}</strong>
                   <span className="partner-chip">
-                    {entry.sourceType === 'InventoryWaste' ? 'ضایعات (Waste)' : entry.sourceType}
+                    {SOURCE_TYPE_LABELS[entry.sourceType] ?? entry.sourceType}
                   </span>
                 </div>
-                <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <span>{gregorianIsoToShamsiLabel(entry.entryDate)}</span>
                   <span> — {entry.description}</span>
+                  {canUpdate && entry.sourceType !== 'Reversal' ? (
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      disabled={saving}
+                      onClick={() => handleReverseEntry(entry, entry.referenceNumber)}
+                      title="صدور سند معکوس بدون حذف سابقه حسابداری"
+                    >
+                      سند معکوس
+                    </button>
+                  ) : null}
                 </div>
               </div>
               <table className="accounting-table">

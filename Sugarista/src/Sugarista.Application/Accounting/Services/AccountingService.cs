@@ -3,8 +3,25 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
+using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Application.Accounting.Services;
+
+public record ManualJournalLineInput(
+    Guid AccountId,
+    decimal Debit,
+    decimal Credit,
+    string? Description = null,
+    Guid? PartnerId = null);
+
+public record CloseAccountingPeriodResult(
+    Guid JournalEntryId,
+    string ReferenceNumber,
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    decimal TotalRevenue,
+    decimal TotalExpenses,
+    decimal NetProfit);
 
 public interface IAccountingService
 {
@@ -90,6 +107,24 @@ public interface IAccountingService
         decimal refundAmount,
         string description,
         CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
+
+    Task<Guid> PostManualJournalEntryAsync(
+        DateOnly entryDate,
+        string description,
+        IReadOnlyCollection<ManualJournalLineInput> lines,
+        CancellationToken cancellationToken = default);
+
+    Task<Guid> ReverseJournalEntryAsync(
+        Guid journalEntryId,
+        DateOnly reversalDate,
+        string? reason,
+        CancellationToken cancellationToken = default);
+
+    Task<CloseAccountingPeriodResult> CloseAccountingPeriodAsync(
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        string? description,
+        CancellationToken cancellationToken = default);
 }
 
 internal sealed class AccountingService : IAccountingService
@@ -511,6 +546,7 @@ internal sealed class AccountingService : IAccountingService
         CancellationToken cancellationToken = default)
     {
         await EnsureAccountsSeededAsync(cancellationToken);
+        await EnsurePeriodOpenAsync(entryDate, cancellationToken);
 
         var expenseAccount = await GetAccountAsync(AccountingAccountCodes.OperatingExpense, cancellationToken);
         var cashAccount = await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken);
@@ -526,6 +562,287 @@ internal sealed class AccountingService : IAccountingService
         entry.ValidateBalanced();
         await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
         return entry.Id;
+    }
+
+    public async Task EnsurePeriodOpenAsync(DateOnly entryDate, CancellationToken cancellationToken = default)
+    {
+        var closingEntries = await _dbContext.JournalEntries
+            .AsNoTracking()
+            .Where(e => e.IsPosted && e.SourceType == JournalSourceType.PeriodClosing && e.EntryDate >= entryDate)
+            .Select(e => new { e.Id, e.EntryDate })
+            .ToListAsync(cancellationToken);
+
+        if (closingEntries.Count == 0)
+        {
+            return;
+        }
+
+        var closingIds = closingEntries.Select(e => e.Id).ToList();
+        var reversedClosingIds = await _dbContext.JournalEntries
+            .AsNoTracking()
+            .Where(e => e.IsPosted && e.SourceType == JournalSourceType.Reversal && e.SourceId != null && closingIds.Contains(e.SourceId.Value))
+            .Select(e => e.SourceId!.Value)
+            .ToListAsync(cancellationToken);
+
+        var activeLock = closingEntries
+            .Where(e => !reversedClosingIds.Contains(e.Id))
+            .OrderByDescending(e => e.EntryDate)
+            .FirstOrDefault();
+
+        if (activeLock is not null)
+        {
+            throw new DomainException(
+                $"دوره مالی تا تاریخ {activeLock.EntryDate:yyyy-MM-dd} بسته شده است و امکان ثبت سند در تاریخ {entryDate:yyyy-MM-dd} وجود ندارد.");
+        }
+    }
+
+    public async Task<Guid> PostManualJournalEntryAsync(
+        DateOnly entryDate,
+        string description,
+        IReadOnlyCollection<ManualJournalLineInput> lines,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            throw new DomainException("شرح سند حسابداری الزامی است.");
+        }
+
+        if (lines is null || lines.Count < 2)
+        {
+            throw new DomainException("سند حسابداری باید حداقل شامل دو ردیف (بدهکار و بستانکار) باشد.");
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+        await EnsurePeriodOpenAsync(entryDate, cancellationToken);
+
+        var accountIds = lines.Select(l => l.AccountId).Distinct().ToList();
+        var validAccounts = await _dbContext.Accounts
+            .AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id) && a.IsActive)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+        if (validAccounts.Count != accountIds.Count)
+        {
+            throw new DomainException("یک یا چند حساب انتخاب‌شده معتبر یا فعال نیست.");
+        }
+
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+        var entry = new JournalEntry(reference, entryDate, JournalSourceType.Manual, description.Trim());
+
+        foreach (var line in lines)
+        {
+            var debit = Math.Round(line.Debit, 2, MidpointRounding.AwayFromZero);
+            var credit = Math.Round(line.Credit, 2, MidpointRounding.AwayFromZero);
+            entry.AddLine(new JournalLine(
+                entry.Id,
+                line.AccountId,
+                debit,
+                credit,
+                string.IsNullOrWhiteSpace(line.Description) ? description.Trim() : line.Description.Trim(),
+                line.PartnerId));
+        }
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+        return entry.Id;
+    }
+
+    public async Task<Guid> ReverseJournalEntryAsync(
+        Guid journalEntryId,
+        DateOnly reversalDate,
+        string? reason,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var original = await _dbContext.JournalEntries
+            .Include(e => e.Lines)
+            .FirstOrDefaultAsync(e => e.Id == journalEntryId, cancellationToken)
+            ?? throw new KeyNotFoundException("سند حسابداری موردنظر یافت نشد.");
+
+        if (original.SourceType == JournalSourceType.Reversal)
+        {
+            throw new DomainException("امکان معکوس کردن یک سند معکوس وجود ندارد.");
+        }
+
+        var alreadyReversed = await _dbContext.JournalEntries
+            .AsNoTracking()
+            .AnyAsync(e => e.SourceType == JournalSourceType.Reversal && e.SourceId == original.Id, cancellationToken);
+
+        if (alreadyReversed)
+        {
+            throw new DomainException($"سند {original.ReferenceNumber} قبلاً معکوس شده است.");
+        }
+
+        // Only enforce open-period check on non-closing entries (reversing a PeriodClosing entry is how you reopen a month).
+        if (original.SourceType != JournalSourceType.PeriodClosing)
+        {
+            await EnsurePeriodOpenAsync(reversalDate, cancellationToken);
+        }
+
+        var memo = string.IsNullOrWhiteSpace(reason)
+            ? $"سند معکوس / اصلاحی برای سند {original.ReferenceNumber}"
+            : $"سند معکوس برای {original.ReferenceNumber} — {reason.Trim()}";
+
+        var reference = await NextReferenceAsync(reversalDate, cancellationToken);
+        var reversal = new JournalEntry(reference, reversalDate, JournalSourceType.Reversal, memo, original.Id);
+
+        foreach (var line in original.Lines)
+        {
+            reversal.AddLine(new JournalLine(
+                reversal.Id,
+                line.AccountId,
+                debit: line.Credit,
+                credit: line.Debit,
+                description: string.IsNullOrWhiteSpace(line.Description)
+                    ? $"معکوس {original.ReferenceNumber}"
+                    : $"معکوس: {line.Description}",
+                partnerId: line.PartnerId));
+        }
+
+        reversal.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(reversal, reversalDate, cancellationToken);
+        return reversal.Id;
+    }
+
+    public async Task<CloseAccountingPeriodResult> CloseAccountingPeriodAsync(
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        string? description,
+        CancellationToken cancellationToken = default)
+    {
+        if (periodEnd < periodStart)
+        {
+            throw new DomainException("تاریخ پایان دوره نمی‌تواند قبل از تاریخ شروع باشد.");
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        // Prevent closing a period that is already actively closed.
+        var existingClosings = await _dbContext.JournalEntries
+            .AsNoTracking()
+            .Where(e => e.IsPosted && e.SourceType == JournalSourceType.PeriodClosing && e.EntryDate == periodEnd)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+        if (existingClosings.Count > 0)
+        {
+            var reversedIds = await _dbContext.JournalEntries
+                .AsNoTracking()
+                .Where(e => e.IsPosted && e.SourceType == JournalSourceType.Reversal && e.SourceId != null && existingClosings.Contains(e.SourceId.Value))
+                .Select(e => e.SourceId!.Value)
+                .ToListAsync(cancellationToken);
+
+            if (existingClosings.Any(id => !reversedIds.Contains(id)))
+            {
+                throw new DomainException($"دوره منتهی به تاریخ {periodEnd:yyyy-MM-dd} قبلاً بسته شده است.");
+            }
+        }
+
+        var revenueAccounts = await _dbContext.Accounts
+            .AsNoTracking()
+            .Where(a => a.IsActive && a.Type == AccountType.Revenue)
+            .ToListAsync(cancellationToken);
+
+        var expenseAccounts = await _dbContext.Accounts
+            .AsNoTracking()
+            .Where(a => a.IsActive && a.Type == AccountType.Expense)
+            .ToListAsync(cancellationToken);
+
+        var plAccountIds = revenueAccounts.Select(a => a.Id)
+            .Concat(expenseAccounts.Select(a => a.Id))
+            .ToList();
+
+        var lines = await _dbContext.JournalLines
+            .AsNoTracking()
+            .Where(l =>
+                l.JournalEntry.IsPosted &&
+                l.JournalEntry.EntryDate >= periodStart &&
+                l.JournalEntry.EntryDate <= periodEnd &&
+                plAccountIds.Contains(l.AccountId))
+            .GroupBy(l => l.AccountId)
+            .Select(g => new
+            {
+                AccountId = g.Key,
+                TotalDebit = g.Sum(l => l.Debit),
+                TotalCredit = g.Sum(l => l.Credit),
+            })
+            .ToListAsync(cancellationToken);
+
+        var totalsByAccount = lines.ToDictionary(x => x.AccountId);
+        var retainedAccount = await GetAccountAsync(AccountingAccountCodes.RetainedEarnings, cancellationToken);
+
+        var reference = await NextReferenceAsync(periodEnd, cancellationToken);
+        var entryMemo = string.IsNullOrWhiteSpace(description)
+            ? $"سند اختتامیه بستن حساب دوره {periodStart:yyyy-MM-dd} تا {periodEnd:yyyy-MM-dd}"
+            : description.Trim();
+
+        var entry = new JournalEntry(reference, periodEnd, JournalSourceType.PeriodClosing, entryMemo);
+
+        decimal totalRevenue = 0m;
+        decimal totalExpenses = 0m;
+
+        // Close Revenue accounts: normally Credit > Debit -> Debit the Revenue account to zero it out.
+        foreach (var account in revenueAccounts)
+        {
+            if (!totalsByAccount.TryGetValue(account.Id, out var total)) continue;
+            var balance = Math.Round(total.TotalCredit - total.TotalDebit, 2, MidpointRounding.AwayFromZero);
+            if (balance == 0m) continue;
+            totalRevenue += balance;
+            if (balance > 0m)
+            {
+                entry.AddLine(new JournalLine(entry.Id, account.Id, balance, 0m, $"بستن حساب {account.NamePersian}"));
+            }
+            else
+            {
+                entry.AddLine(new JournalLine(entry.Id, account.Id, 0m, Math.Abs(balance), $"بستن حساب {account.NamePersian}"));
+            }
+        }
+
+        // Close Expense accounts: normally Debit > Credit -> Credit the Expense account to zero it out.
+        foreach (var account in expenseAccounts)
+        {
+            if (!totalsByAccount.TryGetValue(account.Id, out var total)) continue;
+            var balance = Math.Round(total.TotalDebit - total.TotalCredit, 2, MidpointRounding.AwayFromZero);
+            if (balance == 0m) continue;
+            totalExpenses += balance;
+            if (balance > 0m)
+            {
+                entry.AddLine(new JournalLine(entry.Id, account.Id, 0m, balance, $"بستن حساب {account.NamePersian}"));
+            }
+            else
+            {
+                entry.AddLine(new JournalLine(entry.Id, account.Id, Math.Abs(balance), 0m, $"بستن حساب {account.NamePersian}"));
+            }
+        }
+
+        var netProfit = Math.Round(totalRevenue - totalExpenses, 2, MidpointRounding.AwayFromZero);
+        if (entry.Lines.Count == 0)
+        {
+            throw new DomainException("در این بازه زمانی هیچ گردش درآمد یا هزینه‌ای برای بستن حساب وجود ندارد.");
+        }
+
+        if (netProfit > 0m)
+        {
+            entry.AddLine(new JournalLine(entry.Id, retainedAccount.Id, 0m, netProfit, "انتقال سود خالص دوره به سود انباشته"));
+        }
+        else if (netProfit < 0m)
+        {
+            entry.AddLine(new JournalLine(entry.Id, retainedAccount.Id, Math.Abs(netProfit), 0m, "انتقال زیان خالص دوره به سود انباشته"));
+        }
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, periodEnd, cancellationToken);
+
+        return new CloseAccountingPeriodResult(
+            entry.Id,
+            entry.ReferenceNumber,
+            periodStart,
+            periodEnd,
+            totalRevenue,
+            totalExpenses,
+            netProfit);
     }
 
     public async Task<Guid> PostProfitDistributionAsync(

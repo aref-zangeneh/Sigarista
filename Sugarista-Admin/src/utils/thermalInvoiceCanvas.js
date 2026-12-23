@@ -197,7 +197,7 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
   ctx.font = `800 30px ${FONT}`
-  ctx.fillText('شوگاریستا', W / 2, y + 18)
+  ctx.fillText('شوگریستا', W / 2, y + 18)
   y += 42
 
   ctx.font = `400 16px ${FONT}`

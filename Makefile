@@ -1,4 +1,4 @@
-.PHONY: up up-all admin-reload pos-print-server test-pos-print deploy backup restore release server-deploy
+.PHONY: up up-all admin-reload pos-print-server test-pos-print deploy backup restore release server-deploy cleanup
 
 # Rebuild UI containers and apply local source changes.
 up:
@@ -31,6 +31,10 @@ release:
 # On the server: pull the pushed images, back up the DB, restart, verify.
 server-deploy:
 	./scripts/server-deploy.sh
+
+# Safe disk cleanup (Docker build cache, dangling images, old logs; volumes & backups untouched).
+cleanup:
+	./scripts/cleanup-disk.sh
 
 # Local automatic receipt printer agent (customer + barista).
 pos-print-server:

@@ -100,7 +100,8 @@ printf '  /health      -> %s\n  /admin/      -> %s\n  /            -> %s\n  /mag
 
 say "Cleaning up old unused Docker images (volumes untouched)"
 docker image prune -f >/dev/null 2>&1 || true
-docker builder prune --filter "until=168h" --keep-storage=1GB -f >/dev/null 2>&1 || true
+docker builder prune --filter "until=48h" -f >/dev/null 2>&1 || true
+docker builder prune --keep-storage=2GB -f >/dev/null 2>&1 || true
 
 say "Deployed $REV successfully."
 printf '\nRollback code:   git checkout <previous-commit> && SKIP_PULL=1 ./scripts/deploy.sh\n'

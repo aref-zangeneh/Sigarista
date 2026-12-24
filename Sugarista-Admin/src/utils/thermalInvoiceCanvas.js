@@ -109,8 +109,9 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
 
   const W = 576 // Standard 80mm printable dots at 203dpi
   const SCALE = 2 // 2x oversampling -> razor sharp 1152px bitmap
-  const PAD_X = 28
+  const PAD_X = 20
   const CONTENT_W = W - PAD_X * 2
+  const QTY_X = PAD_X + 188
   const FONT = '"SugaristaReceipt", Vazirmatn, Tahoma, sans-serif'
 
   const lines = Array.isArray(invoice?.lines) ? invoice.lines : []
@@ -121,11 +122,11 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
   measureCanvas.height = 16
   const mctx = measureCanvas.getContext('2d')
 
-  let h = 26 // top padding
-  h += 42 // Brand title
-  h += 24 // Subtitle
-  h += 42 // Source pill badge
-  h += 18 // Divider
+  let h = 28 // top padding
+  h += 54 // Brand title
+  h += 32 // Subtitle
+  h += 58 // Source pill badge
+  h += 22 // Divider
 
   // Meta rows
   const metaRows = [
@@ -136,21 +137,21 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
   if (invoice?.customerPhone) {
     metaRows.push({ label: 'تلفن', value: invoice.customerPhone, ltr: true })
   }
-  h += metaRows.length * 28 + 14
+  h += metaRows.length * 36 + 16
 
   // Table header
-  h += 38
+  h += 48
 
   // Measure each item line (with wrapping for long names)
-  mctx.font = `700 18px ${FONT}`
+  mctx.font = `700 23px ${FONT}`
   const measuredItems = lines.map((l) => {
     const qtyText = toPersianNumber(l.quantity)
     const priceText = formatToman(l.lineTotal ?? Number(l.unitPrice || 0) * Number(l.quantity || 0))
-    const wrapped = wrapTextLines(mctx, l.itemName || 'آیتم', CONTENT_W - 195)
-    const rowHeight = Math.max(36, wrapped.length * 24 + 14)
+    const wrapped = wrapTextLines(mctx, l.itemName || 'آیتم', CONTENT_W - 235)
+    const rowHeight = Math.max(46, wrapped.length * 30 + 18)
     return { wrapped, qtyText, priceText, rowHeight }
   })
-  h += measuredItems.reduce((acc, r) => acc + r.rowHeight, 0) + 12
+  h += measuredItems.reduce((acc, r) => acc + r.rowHeight, 0) + 16
 
   // Summary rows
   const summaryRows = [{ label: 'جمع اقلام', value: formatToman(invoice?.subtotal || 0) }]
@@ -160,23 +161,23 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
   if (Number(invoice?.discountAmount) > 0) {
     summaryRows.push({ label: 'تخفیف', value: `- ${formatToman(invoice.discountAmount)}` })
   }
-  h += 14 + summaryRows.length * 28 + 56 // Grand total pill
+  h += 18 + summaryRows.length * 36 + 74 // Grand total pill
 
   // Optional note
   let noteLines = []
   if (invoice?.note) {
-    mctx.font = `400 16px ${FONT}`
+    mctx.font = `400 20px ${FONT}`
     noteLines = wrapTextLines(mctx, invoice.note, CONTENT_W - 28)
-    h += 24 + 28 + noteLines.length * 22 + 12
+    h += 32 + 34 + noteLines.length * 28 + 16
   }
 
   // Optional internal box
   if (includeInternal) {
-    h += 24 + 34 + 4 * 26 + 18
+    h += 30 + 44 + 4 * 34 + 22
   }
 
   // Footer
-  h += 44 + 28
+  h += 54 + 32
 
   // Second pass: crisp white-background, pure black-ink render
   const canvas = document.createElement('canvas')
@@ -191,65 +192,65 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
   ctx.fillStyle = '#000000'
   ctx.textBaseline = 'middle'
 
-  let y = 26
+  let y = 28
 
   // Header Brand
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
-  ctx.font = `800 30px ${FONT}`
-  ctx.fillText('شوگریستا', W / 2, y + 18)
-  y += 42
+  ctx.font = `800 40px ${FONT}`
+  ctx.fillText('شوگریستا', W / 2, y + 22)
+  y += 54
 
-  ctx.font = `400 16px ${FONT}`
-  ctx.fillText('فاکتور فروش', W / 2, y + 8)
-  y += 26
+  ctx.font = `400 22px ${FONT}`
+  ctx.fillText('فاکتور فروش', W / 2, y + 10)
+  y += 32
 
   // Channel Pill Badge
   const badgeText = `کانال فروش: ${invoice?.sourceName || ''}`
-  ctx.font = `700 16px ${FONT}`
-  const badgeW = Math.min(CONTENT_W, Math.max(180, ctx.measureText(badgeText).width + 38))
-  const badgeH = 30
-  drawRoundedRect(ctx, (W - badgeW) / 2, y, badgeW, badgeH, 15)
+  ctx.font = `700 22px ${FONT}`
+  const badgeW = Math.min(CONTENT_W, Math.max(220, ctx.measureText(badgeText).width + 44))
+  const badgeH = 42
+  drawRoundedRect(ctx, (W - badgeW) / 2, y, badgeW, badgeH, 21)
   ctx.strokeStyle = '#000000'
-  ctx.lineWidth = 1.8
+  ctx.lineWidth = 2.2
   ctx.stroke()
   ctx.fillStyle = '#000000'
   ctx.fillText(badgeText, W / 2, y + badgeH / 2 + 1)
-  y += badgeH + 16
+  y += badgeH + 18
 
-  drawDashedRule(ctx, PAD_X, W - PAD_X, y, [7, 5], 1.6)
-  y += 16
+  drawDashedRule(ctx, PAD_X, W - PAD_X, y, [8, 6], 1.8)
+  y += 18
 
   // Metadata rows
   for (const row of metaRows) {
     ctx.direction = 'rtl'
     ctx.textAlign = 'right'
-    ctx.font = `700 16px ${FONT}`
-    ctx.fillText(`${row.label}:`, W - PAD_X, y + 11)
+    ctx.font = `700 22px ${FONT}`
+    ctx.fillText(`${row.label}:`, W - PAD_X, y + 15)
 
     ctx.direction = row.ltr ? 'ltr' : 'rtl'
     ctx.textAlign = 'left'
-    ctx.font = `400 16px ${FONT}`
-    ctx.fillText(String(row.value), PAD_X, y + 11)
-    y += 28
+    ctx.font = `400 22px ${FONT}`
+    ctx.fillText(String(row.value), PAD_X, y + 15)
+    y += 36
   }
 
-  y += 6
+  y += 8
 
   // Minimal table header
-  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 2)
-  y += 19
+  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 2.2)
+  y += 24
   ctx.direction = 'rtl'
-  ctx.font = `800 15px ${FONT}`
+  ctx.font = `800 20px ${FONT}`
   ctx.textAlign = 'right'
   ctx.fillText('شرح کالا', W - PAD_X, y)
   ctx.textAlign = 'center'
-  ctx.fillText('تعداد', PAD_X + 148, y)
+  ctx.fillText('تعداد', QTY_X, y)
   ctx.textAlign = 'left'
   ctx.fillText('مبلغ', PAD_X, y)
-  y += 17
-  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 1.4)
-  y += 4
+  y += 21
+  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 1.6)
+  y += 6
 
   // Table rows
   for (let i = 0; i < measuredItems.length; i++) {
@@ -258,79 +259,79 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
 
     ctx.direction = 'rtl'
     ctx.fillStyle = '#000000'
-    ctx.font = `700 17px ${FONT}`
+    ctx.font = `700 23px ${FONT}`
     ctx.textAlign = 'right'
-    const textStartY = rowMidY - ((item.wrapped.length - 1) * 22) / 2
+    const textStartY = rowMidY - ((item.wrapped.length - 1) * 30) / 2
     item.wrapped.forEach((ln, idx) => {
-      ctx.fillText(ln, W - PAD_X, textStartY + idx * 22)
+      ctx.fillText(ln, W - PAD_X, textStartY + idx * 30)
     })
 
-    ctx.font = `700 17px ${FONT}`
+    ctx.font = `700 23px ${FONT}`
     ctx.textAlign = 'center'
-    ctx.fillText(item.qtyText, PAD_X + 148, rowMidY)
+    ctx.fillText(item.qtyText, QTY_X, rowMidY)
 
-    ctx.font = `700 17px ${FONT}`
+    ctx.font = `700 22px ${FONT}`
     ctx.textAlign = 'left'
     ctx.fillText(item.priceText, PAD_X, rowMidY)
 
     y += item.rowHeight
     if (i < measuredItems.length - 1) {
-      drawDashedRule(ctx, PAD_X, W - PAD_X, y, [3, 4], 1)
+      drawDashedRule(ctx, PAD_X, W - PAD_X, y, [4, 5], 1.1)
     }
   }
 
-  y += 8
-  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 2)
-  y += 16
+  y += 10
+  drawSolidRule(ctx, PAD_X, W - PAD_X, y, 2.2)
+  y += 18
 
   // Summary rows
   for (const row of summaryRows) {
     ctx.direction = 'rtl'
-    ctx.font = `400 16px ${FONT}`
+    ctx.font = `400 22px ${FONT}`
     ctx.textAlign = 'right'
-    ctx.fillText(row.label, W - PAD_X, y + 10)
-    ctx.font = `700 16px ${FONT}`
+    ctx.fillText(row.label, W - PAD_X, y + 14)
+    ctx.font = `700 22px ${FONT}`
     ctx.textAlign = 'left'
-    ctx.fillText(row.value, PAD_X, y + 10)
-    y += 28
+    ctx.fillText(row.value, PAD_X, y + 14)
+    y += 36
   }
 
   // Grand total inverted black pill (razor-sharp on thermal paper)
-  y += 4
-  const totalBoxH = 44
-  drawRoundedRect(ctx, PAD_X, y, CONTENT_W, totalBoxH, 10)
+  y += 8
+  const totalBoxH = 58
+  drawRoundedRect(ctx, PAD_X, y, CONTENT_W, totalBoxH, 12)
   ctx.fillStyle = '#000000'
   ctx.fill()
   ctx.fillStyle = '#FFFFFF'
   ctx.direction = 'rtl'
-  ctx.font = `800 19px ${FONT}`
+  ctx.font = `800 26px ${FONT}`
   ctx.textAlign = 'right'
-  ctx.fillText('جمع کل فاکتور', W - PAD_X - 14, y + totalBoxH / 2 + 1)
+  ctx.fillText('جمع کل فاکتور', W - PAD_X - 16, y + totalBoxH / 2 + 1)
   ctx.textAlign = 'left'
-  ctx.fillText(formatToman(invoice?.grossAmount || 0), PAD_X + 14, y + totalBoxH / 2 + 1)
+  ctx.fillText(formatToman(invoice?.grossAmount || 0), PAD_X + 16, y + totalBoxH / 2 + 1)
   ctx.fillStyle = '#000000'
-  y += totalBoxH + 14
+  y += totalBoxH + 18
 
   // Note box
   if (noteLines.length > 0) {
-    const noteH = 26 + noteLines.length * 22 + 10
+    const noteH = 34 + noteLines.length * 28 + 12
     ctx.save()
-    drawRoundedRect(ctx, PAD_X, y, CONTENT_W, noteH, 8)
-    ctx.setLineDash([5, 4])
+    drawRoundedRect(ctx, PAD_X, y, CONTENT_W, noteH, 10)
+    ctx.setLineDash([6, 5])
     ctx.strokeStyle = '#000000'
-    ctx.lineWidth = 1.4
+    ctx.lineWidth = 1.6
     ctx.stroke()
     ctx.restore()
 
     ctx.direction = 'rtl'
     ctx.textAlign = 'right'
-    ctx.font = `700 15px ${FONT}`
-    ctx.fillText('یادداشت:', W - PAD_X - 12, y + 18)
-    ctx.font = `400 15px ${FONT}`
+    ctx.font = `700 20px ${FONT}`
+    ctx.fillText('یادداشت:', W - PAD_X - 14, y + 22)
+    ctx.font = `400 20px ${FONT}`
     noteLines.forEach((ln, idx) => {
-      ctx.fillText(ln, W - PAD_X - 12, y + 40 + idx * 22)
+      ctx.fillText(ln, W - PAD_X - 14, y + 50 + idx * 28)
     })
-    y += noteH + 12
+    y += noteH + 16
   }
 
   // Internal management box
@@ -341,40 +342,40 @@ export async function renderThermalInvoicePng(invoice, { includeInternal = false
       { label: 'بهای تمام‌شده (COGS)', value: `- ${formatToman(invoice?.totalCogs || 0)}` },
       { label: 'سود خالص واقعی', value: formatToman(invoice?.netProfit || 0) },
     ]
-    const boxH = 34 + intRows.length * 26 + 12
+    const boxH = 44 + intRows.length * 34 + 14
     ctx.save()
-    drawRoundedRect(ctx, PAD_X, y, CONTENT_W, boxH, 8)
-    ctx.setLineDash([6, 4])
+    drawRoundedRect(ctx, PAD_X, y, CONTENT_W, boxH, 10)
+    ctx.setLineDash([7, 5])
     ctx.strokeStyle = '#000000'
-    ctx.lineWidth = 1.6
+    ctx.lineWidth = 1.8
     ctx.stroke()
     ctx.restore()
 
     ctx.direction = 'rtl'
     ctx.textAlign = 'center'
-    ctx.font = `800 14px ${FONT}`
-    ctx.fillText('اطلاعات داخلی مدیریت (غیرقابل ارائه به مشتری)', W / 2, y + 18)
-    drawSolidRule(ctx, PAD_X + 12, W - PAD_X - 12, y + 30, 1)
+    ctx.font = `800 19px ${FONT}`
+    ctx.fillText('اطلاعات داخلی مدیریت (غیرقابل ارائه به مشتری)', W / 2, y + 23)
+    drawSolidRule(ctx, PAD_X + 12, W - PAD_X - 12, y + 38, 1.2)
 
-    let iy = y + 45
+    let iy = y + 57
     for (const r of intRows) {
-      ctx.font = `400 14px ${FONT}`
+      ctx.font = `400 19px ${FONT}`
       ctx.textAlign = 'right'
-      ctx.fillText(r.label, W - PAD_X - 12, iy)
-      ctx.font = `700 14px ${FONT}`
+      ctx.fillText(r.label, W - PAD_X - 14, iy)
+      ctx.font = `700 19px ${FONT}`
       ctx.textAlign = 'left'
-      ctx.fillText(r.value, PAD_X + 12, iy)
-      iy += 26
+      ctx.fillText(r.value, PAD_X + 14, iy)
+      iy += 34
     }
-    y += boxH + 12
+    y += boxH + 16
   }
 
   // Clean minimal footer
-  drawDashedRule(ctx, PAD_X, W - PAD_X, y + 6, [5, 5], 1.2)
+  drawDashedRule(ctx, PAD_X, W - PAD_X, y + 8, [6, 6], 1.4)
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
-  ctx.font = `700 15px ${FONT}`
-  ctx.fillText('از انتخاب شما سپاسگزاریم', W / 2, y + 28)
+  ctx.font = `700 21px ${FONT}`
+  ctx.fillText('از انتخاب شما سپاسگزاریم', W / 2, y + 36)
 
   return canvas.toDataURL('image/png')
 }

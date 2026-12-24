@@ -8,6 +8,8 @@
 
 set -euo pipefail
 
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLEANUP_SCRIPT="${SCRIPT_DIR}/cleanup-disk.sh"
 LOCK_FILE="/tmp/sugarista-cleanup-watcher.lock"

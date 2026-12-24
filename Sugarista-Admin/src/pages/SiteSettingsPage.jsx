@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { settingsSections } from '../constants/adminForms'
 import { ReceiptLayoutPanel } from '../components/ReceiptLayoutPanel'
+import { ServerMaintenancePanel } from '../components/ServerMaintenancePanel'
 import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
 import { PaymentMethodsPanel } from '../components/PaymentMethodsPanel.jsx'
@@ -2328,6 +2329,13 @@ export function SiteSettingsPage() {
         onLayoutSaved={(nextLayout) =>
           setSiteSettings((current) => ({ ...current, receiptLayout: nextLayout }))
         }
+        apiRequest={apiRequest}
+        getReadableError={getReadableError}
+      />
+
+      {/* ---------- فضای دیسک و پاکسازی امن سرور ---------- */}
+      <ServerMaintenancePanel
+        session={session}
         apiRequest={apiRequest}
         getReadableError={getReadableError}
       />

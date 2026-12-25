@@ -463,6 +463,10 @@ document.addEventListener("alpine:init", () => {
         pPetal: `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 2c3.2 1.6 5.2 4.6 4.2 7.8-.9 2.7-3.4 4.2-4.2 4.2s-3.3-1.5-4.2-4.2C2.8 6.6 4.8 3.6 8 2Z" fill="currentColor" opacity="0.85"/></svg>`,
         pLeaf: `<svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 13C3 6.5 7.5 3 13 3c0 5.5-3.5 10-10 10Z" fill="#10b981" opacity="0.72"/></svg>`,
         pSnow: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.8l11.2 6.4M13.6 4.8 2.4 11.2"/></svg>`,
+        // Larger, natural winter snowflakes for Christmas (layered crystal + soft snow puff)
+        pSnowCrystalLg: `<svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><path d="M14 2v24M3.6 8l20.8 12M24.4 8 3.6 20"/><path d="M11.2 4.8 14 7.5l2.8-2.7M11.2 23.2 14 20.5l2.8 2.7M6.3 12.1 9.8 11.4 8.9 7.8M21.7 15.9l-3.5.7.9 3.6M19.1 7.8l-.9 3.6 3.5.7M8.9 20.2l.9-3.6-3.5-.7"/><circle cx="14" cy="14" r="2.2" fill="currentColor" opacity="0.55"/></svg>`,
+        pSnowCrystalMd: `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8"/><path d="M9.6 5.2 12 7.4l2.4-2.2M9.6 18.8 12 16.6l2.4 2.2M5.7 10.7l3-.6-.6-3M18.3 13.3l-3 .6.6 3"/></svg>`,
+        pSnowFluff: `<svg viewBox="0 0 20 20" width="16" height="16" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="sf" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="currentColor" stop-opacity="0.95"/><stop offset="55%" stop-color="currentColor" stop-opacity="0.55"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs><circle cx="10" cy="10" r="8.5" fill="url(#sf)"/></svg>`,
         pHeart: `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 13.4S2.5 9.9 2.5 6.1C2.5 4 4.1 2.5 5.9 2.5c1.1 0 2.1.6 2.1 1.5 0-.9 1-1.5 2.1-1.5 1.8 0 3.4 1.5 3.4 3.6 0 3.8-5.5 7.3-5.5 7.3Z"/></svg>`,
         // Subtle luxury header corner watermarks
         yaldaOrnament: `<svg viewBox="0 0 180 120" width="180" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 98c24-28 52-42 94-44" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M74 26l4-7 4.5 5 4.5-5 4 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="82.5" cy="52" r="24" stroke="currentColor" stroke-width="1.6"/><circle cx="76" cy="48" r="2.2" fill="currentColor"/><circle cx="84" cy="44" r="2" fill="currentColor"/><circle cx="89" cy="53" r="2.2" fill="currentColor"/><circle cx="80" cy="58" r="2" fill="currentColor"/><path d="M116 86A28 28 0 0 0 166 86L141 61 116 86Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M112 89A32 32 0 0 0 170 89" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="136" cy="79" r="1.5" fill="currentColor"/><circle cx="144" cy="75" r="1.5" fill="currentColor"/><circle cx="148" cy="82" r="1.5" fill="currentColor"/></svg>`,
@@ -497,8 +501,8 @@ document.addEventListener("alpine:init", () => {
           primarySvg: SVG.pine,
           secondarySvg: SVG.snowflake,
           ornamentSvg: SVG.christmasOrnament,
-          particleSvgs: [SVG.pSnow],
-          count: 12,
+          particleSvgs: [SVG.pSnowCrystalLg, SVG.pSnowCrystalMd, SVG.pSnowFluff, SVG.pSnowCrystalMd, SVG.pSnowFluff],
+          count: 18,
         },
         valentine: {
           crestLabel: "ویژه روز عشق",

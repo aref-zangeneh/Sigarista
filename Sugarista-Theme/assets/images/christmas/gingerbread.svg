@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <!-- Baked Gingerbread Man Cookie Silhouette -->
+  <path d="M18 3.2 C14.3 3.2 11.6 6 11.6 9.5 C11.6 11.4 12.5 13.1 13.8 14.1 L7.2 15.6 C5.4 16 4.4 17.7 4.8 19.4 C5.2 21.1 6.9 22 8.6 21.6 L12.7 20.7 L12.1 26.2 L9.7 30.8 C8.9 32.3 9.5 34.1 11 34.8 C12.5 35.5 14.3 34.9 15 33.4 L17.3 28.8 L18.7 28.8 L21 33.4 C21.7 34.9 23.5 35.5 25 34.8 C26.5 34.1 27.1 32.3 26.3 30.8 L23.9 26.2 L23.3 20.7 L27.4 21.6 C29.1 22 30.8 21.1 31.2 19.4 C31.6 17.7 30.6 16 28.8 15.6 L22.2 14.1 C23.5 13.1 24.4 11.4 24.4 9.5 C24.4 6 21.7 3.2 18 3.2 Z" fill="#c17438" stroke="#8b4a1c" stroke-width="1.35" stroke-linejoin="round"/>
+
+  <!-- Subtle warm baked top highlight -->
+  <ellipse cx="16.5" cy="7.5" rx="3" ry="1.8" fill="#d99155" opacity="0.45"/>
+
+  <!-- White royal-icing smile & eyes -->
+  <circle cx="15.5" cy="8.7" r="1.25" fill="#ffffff"/>
+  <circle cx="20.5" cy="8.7" r="1.25" fill="#ffffff"/>
+  <circle cx="15.6" cy="8.8" r="0.5" fill="#3f210b"/>
+  <circle cx="20.6" cy="8.8" r="0.5" fill="#3f210b"/>
+  <path d="M15.2 11.5 Q18 13.8 20.8 11.5" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+
+  <!-- Cute red icing bow-tie -->
+  <path d="M18 15.5 L15.2 14.1 L15.2 16.9 Z M18 15.5 L20.8 14.1 L20.8 16.9 Z" fill="#dc2626"/>
+  <circle cx="18" cy="15.5" r="1.05" fill="#fef2f2"/>
+
+  <!-- White icing wavy cuffs on wrists & ankles -->
+  <path d="M8.6 16.1 Q9.5 18.6 9.8 20.8" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <path d="M27.4 16.1 Q26.5 18.6 26.2 20.8" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <path d="M10.9 29.4 Q12.8 30.1 14.9 31.1" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+  <path d="M25.1 29.4 Q23.2 30.1 21.1 31.1" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+
+  <!-- Festive candy icing buttons (green & red) -->
+  <circle cx="18" cy="20.2" r="1.5" fill="#16a34a" stroke="#ffffff" stroke-width="0.6"/>
+  <circle cx="18" cy="24.5" r="1.5" fill="#dc2626" stroke="#ffffff" stroke-width="0.6"/>
+</svg>

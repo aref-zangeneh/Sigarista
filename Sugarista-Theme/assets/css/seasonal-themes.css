@@ -423,62 +423,114 @@ html[data-seasonal-theme="christmas"] .menu-page-header {
 }
 
 html[data-seasonal-theme="christmas"] .seasonal-particle {
-  color: #94a3b8;
+  color: #64748b;
+  opacity: 0.72;
 }
 
 html[data-seasonal-theme="christmas"][data-theme="dark"] .seasonal-particle {
-  color: #e2e8f0;
+  color: #f0f9ff;
+  opacity: 0.88;
 }
 
-/* Illustrated 3-layer glossy snow cap hugging the top edge of product cards */
+/* Warm, natural fairy string lights draped softly along the top of menu cards */
 html[data-seasonal-theme="christmas"] .product-card,
 html[data-seasonal-theme="christmas"] .featured-card {
   position: relative;
   overflow: visible;
-  border-top-color: rgba(255, 255, 255, 0.92);
 }
 
 html[data-seasonal-theme="christmas"] .product-card::before,
 html[data-seasonal-theme="christmas"] .featured-card::before {
   content: "";
   position: absolute;
-  top: -10px;
-  left: -2px;
-  right: -2px;
-  height: 52px;
+  top: -3px;
+  left: 6px;
+  right: 6px;
+  height: 30px;
   pointer-events: none;
   z-index: 4;
   background-repeat: no-repeat;
   background-size: 100% auto;
   background-position: top center;
-  background-image: url("../images/christmas/snow-cap-1.svg");
+  background-image: url("../images/christmas/fairy-lights.svg");
+  animation: xmasFairyTwinkle 4.2s ease-in-out infinite;
 }
 
-/* Alternating shapes so neighboring cards feel naturally varied */
 html[data-seasonal-theme="christmas"] .product-card:nth-child(2n)::before {
-  background-image: url("../images/christmas/snow-cap-2.svg");
+  animation-delay: -1.4s;
+  transform: scaleX(-1);
 }
 
 html[data-seasonal-theme="christmas"] .product-card:nth-child(3n)::before {
-  background-image: url("../images/christmas/snow-cap-3.svg");
+  animation-delay: -2.8s;
 }
 
-/* Light mode: subtle soft tint on the snow lip so white stands out cleanly on white cards */
-html[data-seasonal-theme="christmas"]:not([data-theme="dark"]) .product-card::before,
-html[data-seasonal-theme="christmas"]:not([data-theme="dark"]) .featured-card::before {
-  filter: drop-shadow(0 2px 3px rgba(30, 64, 100, 0.14));
+@keyframes xmasFairyTwinkle {
+  0%, 100% { opacity: 0.84; }
+  50% { opacity: 1; }
 }
 
-/* Dark mode: crisp frosty edge on deep evergreen cards */
-html[data-seasonal-theme="christmas"][data-theme="dark"] .product-card,
-html[data-seasonal-theme="christmas"][data-theme="dark"] .featured-card {
-  border-top-color: rgba(203, 230, 250, 0.65);
+/* Give top inner spacing so draped bulbs never overlap product titles or photos */
+html[data-seasonal-theme="christmas"] .product-card-main {
+  padding-top: 18px;
 }
 
-/* Keep extra breathing room between stacked cards so snow caps never collide */
-html[data-seasonal-theme="christmas"] .product-grid {
-  row-gap: 26px;
-  padding-top: 12px;
+html[data-seasonal-theme="christmas"] .featured-card {
+  padding-top: 14px;
+}
+
+/* Cute Christmas Gingerbread Man cookie placed neatly beside item prices */
+html[data-seasonal-theme="christmas"] .price-single::before,
+html[data-seasonal-theme="christmas"] .price-matrix-values::before,
+html[data-seasonal-theme="christmas"] .featured-card-price::before {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  background-image: url("../images/christmas/gingerbread.svg");
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+}
+
+html[data-seasonal-theme="christmas"] .price-single {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+html[data-seasonal-theme="christmas"] .price-single::before {
+  width: 22px;
+  height: 22px;
+}
+
+html[data-seasonal-theme="christmas"] .price-matrix-values {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html[data-seasonal-theme="christmas"] .price-matrix-values::before {
+  width: 17px;
+  height: 17px;
+}
+
+html[data-seasonal-theme="christmas"] .featured-card-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html[data-seasonal-theme="christmas"] .featured-card-price::before {
+  width: 20px;
+  height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-seasonal-theme="christmas"] .product-card::before,
+  html[data-seasonal-theme="christmas"] .featured-card::before {
+    animation: none;
+  }
 }
 
 /* ==========================================================================

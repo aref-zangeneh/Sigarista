@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 36" fill="none">
+  <defs>
+    <radialGradient id="gw" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fffbeb" stop-opacity="1"/>
+      <stop offset="38%" stop-color="#fde68a" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gr" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff1f2" stop-opacity="1"/>
+      <stop offset="40%" stop-color="#fb7185" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#e11d48" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f0fdf4" stop-opacity="1"/>
+      <stop offset="40%" stop-color="#4ade80" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#16a34a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ga" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff7ed" stop-opacity="1"/>
+      <stop offset="42%" stop-color="#fbbf24" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Delicate draped pine-green fairy light wire -->
+  <path d="M4 4 Q64 18 122 6 Q180 19 238 6 Q296 18 356 4" stroke="#1e3a2f" stroke-width="1.35" stroke-linecap="round" opacity="0.82"/>
+
+  <!-- Soft warm glows behind bulbs -->
+  <circle cx="32" cy="14" r="11" fill="url(#gw)"/>
+  <circle cx="72" cy="17" r="10.5" fill="url(#gr)"/>
+  <circle cx="114" cy="12" r="11" fill="url(#ga)"/>
+  <circle cx="156" cy="16" r="10.5" fill="url(#gg)"/>
+  <circle cx="198" cy="17" r="11.5" fill="url(#gw)"/>
+  <circle cx="240" cy="12" r="10.5" fill="url(#gr)"/>
+  <circle cx="282" cy="17" r="11" fill="url(#ga)"/>
+  <circle cx="324" cy="14" r="10.5" fill="url(#gw)"/>
+
+  <!-- Tiny dark sockets + warm teardrop incandescent bulbs -->
+  <g stroke-width="0.6">
+    <!-- Bulb 1: Champagne Gold -->
+    <rect x="30.2" y="8.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="32" cy="14.2" rx="2.7" ry="4.1" fill="#fef08a" stroke="#f59e0b"/>
+    <ellipse cx="31.2" cy="13.1" rx="0.9" ry="1.6" fill="#ffffff" opacity="0.85"/>
+
+    <!-- Bulb 2: Warm Crimson -->
+    <rect x="70.2" y="11.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="72" cy="17.2" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
+    <ellipse cx="71.2" cy="16.1" rx="0.85" ry="1.5" fill="#ffffff" opacity="0.8"/>
+
+    <!-- Bulb 3: Candle Amber -->
+    <rect x="112.2" y="6.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="114" cy="12.2" rx="2.7" ry="4.1" fill="#fde68a" stroke="#d97706"/>
+    <ellipse cx="113.2" cy="11.1" rx="0.9" ry="1.6" fill="#ffffff" opacity="0.85"/>
+
+    <!-- Bulb 4: Pine Emerald -->
+    <rect x="154.2" y="10.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="156" cy="16.2" rx="2.6" ry="3.9" fill="#86efac" stroke="#16a34a"/>
+    <ellipse cx="155.2" cy="15.1" rx="0.85" ry="1.5" fill="#ffffff" opacity="0.8"/>
+
+    <!-- Bulb 5: Champagne Gold -->
+    <rect x="196.2" y="11.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="198" cy="17.2" rx="2.8" ry="4.2" fill="#fef08a" stroke="#f59e0b"/>
+    <ellipse cx="197.2" cy="16.1" rx="0.95" ry="1.6" fill="#ffffff" opacity="0.88"/>
+
+    <!-- Bulb 6: Warm Crimson -->
+    <rect x="238.2" y="6.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="240" cy="12.2" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
+    <ellipse cx="239.2" cy="11.1" rx="0.85" ry="1.5" fill="#ffffff" opacity="0.8"/>
+
+    <!-- Bulb 7: Candle Amber -->
+    <rect x="280.2" y="11.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="282" cy="17.2" rx="2.7" ry="4.1" fill="#fde68a" stroke="#d97706"/>
+    <ellipse cx="281.2" cy="16.1" rx="0.9" ry="1.6" fill="#ffffff" opacity="0.85"/>
+
+    <!-- Bulb 8: Warm White -->
+    <rect x="322.2" y="8.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
+    <ellipse cx="324" cy="14.2" rx="2.6" ry="4" fill="#fef3c7" stroke="#f59e0b"/>
+    <ellipse cx="323.2" cy="13.1" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.88"/>
+  </g>
+</svg>

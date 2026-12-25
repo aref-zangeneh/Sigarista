@@ -1,15 +1,17 @@
 /* ============================================================================
-   Sugarista Admin — Unified Mobile-First Polish & Responsive Design System
-   Loaded LAST so all 60+ admin pages share a refined, native-feeling mobile UI
-   without altering desktop (> 992px) layouts.
+   Sugarista Admin — Pro Mobile-First UI/UX & Responsive Architecture
+   Loaded LAST in App.jsx so every single one of the 60+ admin pages shares
+   a cohesive, clipped-zero, app-grade mobile experience without affecting
+   desktop (> 992px) layouts.
    ============================================================================ */
 
 /* Hidden on desktop — revealed strictly on mobile / tablet (<= 992px) */
-.mobile-bottom-nav {
+.mobile-bottom-nav,
+.sidebar-refresh-btn {
   display: none;
 }
 
-/* Defensive global overflow safety (clip preserves position: sticky) */
+/* Global viewport & grid-containment safety (clip preserves position: sticky) */
 html,
 body,
 #root,
@@ -17,6 +19,10 @@ body,
 .main-wrap {
   max-width: 100%;
   overflow-x: clip;
+}
+
+.content {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .content > * {
@@ -28,6 +34,54 @@ body,
    Tablet & Mobile Shell (<= 992px)
    ============================================================================ */
 @media (max-width: 992px) {
+  /* Universal Grid & Flex Containment — prevents ANY implicit CSS Grid child
+     (wide tables, code blocks, long strings) from expanding past 100vw and
+     getting sliced in half on mobile screens. */
+  .admin-shell .content section,
+  .admin-shell .content article,
+  .admin-shell .content form,
+  .admin-shell .content .panel,
+  .admin-shell .content .panel > *,
+  .admin-shell .content [class*='-grid'] > *,
+  .admin-shell .content [class*='-columns'] > *,
+  .admin-shell .content [class*='-layout'] > *,
+  .admin-shell .content [class*='-stack'] > *,
+  .admin-shell .content [class*='-wrap'] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-shell .content img {
+    max-width: 100%;
+  }
+
+  .admin-shell .content code,
+  .admin-shell .content pre,
+  .admin-shell .content .ltr-text {
+    overflow-wrap: anywhere;
+  }
+
+  /* Inside data tables, NEVER break phone numbers, codes, prices, or status pills mid-word */
+  .admin-shell .content table .ltr-text,
+  .admin-shell .content table code,
+  .admin-shell .content table th,
+  .admin-shell .content table [class*='badge'],
+  .admin-shell .content table [class*='pill'],
+  .admin-shell .content table [class*='status'],
+  .admin-shell .content table .table-actions,
+  .admin-shell .content table .table-actions button {
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap !important;
+  }
+
+  /* Lift ALL sticky page save bars cleanly above the fixed mobile bottom nav */
+  .settings-savebar,
+  .landing-savebar {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 8px) !important;
+    z-index: 80 !important;
+  }
+
   /* Glassy, uncluttered sticky topbar */
   .topbar {
     position: sticky;
@@ -37,9 +91,10 @@ body,
     padding: 0 12px;
     gap: 8px;
     background: var(--glass, rgba(255, 255, 255, 0.92));
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 10px rgba(15, 23, 42, 0.04);
   }
 
   .topbar-start {
@@ -90,8 +145,8 @@ body,
     width: min(312px, 86vw);
     height: 100dvh;
     border-inline-end: none;
-    border-top-left-radius: 20px;
-    border-bottom-left-radius: 20px;
+    border-top-left-radius: 22px;
+    border-bottom-left-radius: 22px;
     transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
   }
 
@@ -110,9 +165,9 @@ body,
   }
 
   .sidebar-search {
-    height: 40px;
+    height: 42px;
     font-size: 16px;
-    border-radius: 10px;
+    border-radius: 11px;
     padding: 0 12px;
   }
 
@@ -122,18 +177,18 @@ body,
   }
 
   .nav-group-toggle {
-    height: 40px;
-    font-size: 0.82rem;
+    height: 42px;
+    font-size: 0.83rem;
     padding: 0 10px;
     border-radius: 10px;
   }
 
   .nav-link {
-    min-height: 42px;
+    min-height: 44px;
     height: auto;
-    padding: 8px 10px;
+    padding: 9px 11px;
     margin-bottom: 3px;
-    border-radius: 10px;
+    border-radius: 11px;
     font-size: 0.88rem;
     gap: 10px;
   }
@@ -148,13 +203,13 @@ body,
   }
 
   .sidebar-footer .logout-button {
-    min-height: 40px;
-    border-radius: 10px;
+    min-height: 42px;
+    border-radius: 11px;
   }
 
-  /* Clear room above the fixed bottom navigation bar */
+  /* Clean room above fixed bottom navigation bar */
   .content {
-    padding: 14px 12px calc(84px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 12px calc(86px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
   }
 
@@ -168,18 +223,18 @@ body,
     right: 0;
     bottom: 0;
     z-index: 100;
-    height: calc(62px + env(safe-area-inset-bottom, 0px));
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
     background: var(--glass, rgba(255, 255, 255, 0.94));
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     border-top: 1px solid var(--border);
     box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
     direction: rtl;
   }
 
   :root[data-theme='dark'] .mobile-bottom-nav {
-    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
   }
 
   .mobile-bottom-nav-item {
@@ -205,7 +260,7 @@ body,
   }
 
   .mobile-bottom-nav-item:active {
-    transform: scale(0.94);
+    transform: scale(0.93);
   }
 
   .mobile-bottom-nav-item.is-active {
@@ -221,7 +276,7 @@ body,
 
   .mobile-bottom-nav-item.is-active .nav-link-icon {
     opacity: 1;
-    stroke-width: 2.1;
+    stroke-width: 2.15;
   }
 
   .mobile-bottom-nav-icon-wrap {
@@ -271,12 +326,17 @@ body,
   /* Lift floating toast stacks cleanly above the bottom nav bar */
   .moq-toast-stack,
   .st-toast-stack {
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
     left: 12px !important;
     right: 12px !important;
     width: auto !important;
     max-width: 420px;
     margin: 0 auto;
+  }
+
+  /* Prevent Jalali date picker popover from overflowing narrow screens */
+  jdp-container {
+    max-width: calc(100vw - 16px) !important;
   }
 }
 
@@ -291,6 +351,7 @@ body,
     font-size: max(16px, 0.94rem);
     min-height: 42px;
     border-radius: 10px;
+    max-width: 100%;
   }
 
   .admin-shell textarea {
@@ -299,12 +360,12 @@ body,
     padding-bottom: 10px;
   }
 
-  .admin-shell button:not(.topbar-icon-btn):not(.topbar-burger):not(.mobile-bottom-nav-item):not(.moq-toast-pill-btn):not(.order-alert-chip):not(.hap-btn) {
+  .admin-shell button:not(.topbar-icon-btn):not(.topbar-burger):not(.mobile-bottom-nav-item):not(.moq-toast-pill-btn):not(.order-alert-chip):not(.hap-btn):not(.dashboard-stat):not(.dashboard-text-link) {
     min-height: 38px;
     border-radius: 10px;
   }
 
-  /* Crisp, consistent mobile card containers */
+  /* Refined soft-elevated mobile cards */
   .panel,
   .bkp-card,
   .bkp-header,
@@ -316,11 +377,27 @@ body,
   .sl-card,
   .sm-card {
     padding: 14px !important;
-    border-radius: 14px !important;
+    border-radius: 15px !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
   }
 
-  /* Cleanly stacked panel & page headers */
-  .panel-head,
+  /* Fix .panel-head (which is display:grid in App.css!) so headers never clip */
+  .panel-head {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  /* Dashboard panel heads stay sleek horizontal rows (title + tiny badge/link) */
+  .dashboard-panel .panel-head {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    margin-bottom: 0;
+  }
+
   .page-header,
   .section-head,
   .bkp-header,
@@ -331,13 +408,26 @@ body,
   .wv-header,
   .wh-header,
   .sl-header,
-  .sm-header {
+  .sm-header,
+  .settings-switch-row {
     flex-direction: column;
     align-items: stretch !important;
     gap: 10px;
   }
 
-  .panel-head > div:last-child,
+  /* Keep toggle switches tidy side-by-side on SiteSettingsPage */
+  .settings-switch-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .settings-switch-text {
+    min-width: 0;
+    flex: 1;
+  }
+
   .bkp-head-actions,
   .form-actions,
   .panel-actions,
@@ -353,9 +443,10 @@ body,
     flex: 1 1 auto;
   }
 
-  /* Swipeable horizontal pill tabs (never ugly multi-row brick walls) */
+  /* Swipeable horizontal pill tab bars (never ugly multi-row walls) */
   .tabs,
   .tab-bar,
+  .tab-list,
   .accounting-tabs,
   .bkp-tabs,
   .hr-tabs,
@@ -384,6 +475,7 @@ body,
 
   .tabs::-webkit-scrollbar,
   .tab-bar::-webkit-scrollbar,
+  .tab-list::-webkit-scrollbar,
   .accounting-tabs::-webkit-scrollbar,
   .bkp-tabs::-webkit-scrollbar,
   .hr-tabs::-webkit-scrollbar,
@@ -403,6 +495,7 @@ body,
   .tabs > button,
   .tabs > a,
   .tab-bar > button,
+  .tab-list > button,
   .accounting-tabs > button,
   .bkp-tabs > button,
   .hr-tabs > button,
@@ -421,8 +514,9 @@ body,
     white-space: nowrap !important;
   }
 
-  /* Balanced 2-column KPI / Stat cards on mobile */
+  /* Balanced 2-column KPI / Stat cards on mobile (using minmax(0,1fr)!) */
   .stat-grid,
+  .snapshot-grid,
   .kpi-grid,
   .summary-grid,
   .metrics-grid,
@@ -433,23 +527,52 @@ body,
   .ord-stats,
   .cust-stats,
   .bkp-kpi-grid,
-  .eos-kpis {
+  .eos-kpis,
+  .aff-admin-kpis,
+  .cc-kpi-grid,
+  .cd-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
 
-  /* Single-column forms, split layouts & multi-column cards */
+  /* Single-column forms, split layouts & multi-column cards (ALWAYS minmax(0, 1fr)!) */
   .two-column-layout,
   .panel-grid,
   .settings-grid,
+  .settings-choice-grid,
+  .event-banner-grid,
+  .receipt-layout-grid,
+  .receipt-layout-grid--3,
+  .receipt-layout-body,
   .field-grid,
   .form-grid,
   .bkp-form-grid,
+  .bkp-form-grid-2,
+  .bkp-form-grid-3,
+  .bkp-run-bar,
   .acct-voucher-meta,
   .tier-row,
   .variant-grid,
   .compact-grid,
   .split-grid,
+  .builder-option-grid,
+  .option-template-grid,
+  .abc-editor-grid,
+  .abc-fields-2,
+  .bundle-studio-grid,
+  .oem-fields-grid,
+  .pmp-callback-grid,
+  .rq-ingredients-grid,
+  .stp-grid-2,
+  .au-workspace,
+  .ar-form-grid,
+  .category-modal-grid,
+  .cc-grid-2,
+  .cc-live-grid,
+  .cc-price-row,
+  .cd-add-grid,
+  .cd-add-row2,
+  .cd-filters,
   .eos-grid,
   .wv-grid,
   .wh-grid,
@@ -460,14 +583,20 @@ body,
   .sm-grid,
   .cust-grid,
   .ord-grid,
-  .ord-quick-selects {
+  .ord-quick-selects,
+  .order-line-editor {
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 10px !important;
+  }
+
+  .full-width {
+    grid-column: 1 / -1;
   }
 
   /* DataTable mobile polish */
   .data-table {
     border-radius: 14px;
+    max-width: 100%;
   }
 
   .data-table-toolbar {
@@ -516,7 +645,7 @@ body,
     padding: 6px 10px;
   }
 
-  /* Safe horizontal scroll for all custom & bare tables */
+  /* Safe horizontal scroll with momentum + subtle scroll-edge shadow cue */
   .accounting-table-wrap,
   .table-wrap,
   .table-responsive,
@@ -526,24 +655,78 @@ body,
   .cd-table-wrap,
   .wv-table-wrap,
   .hr-table-wrap,
-  .sl-table-wrap {
+  .sl-table-wrap,
+  .dashboard-table-scroll {
+    width: 100%;
     max-width: 100%;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
+    background-image:
+      linear-gradient(to left, var(--panel, #fff) 30%, transparent),
+      linear-gradient(to right, var(--panel, #fff) 30%, transparent),
+      radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.12), transparent),
+      radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.12), transparent);
+    background-position: right center, left center, right center, left center;
+    background-repeat: no-repeat;
+    background-size: 20px 100%, 20px 100%, 10px 100%, 10px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+
+  :root[data-theme='dark'] .accounting-table-wrap,
+  :root[data-theme='dark'] .table-wrap,
+  :root[data-theme='dark'] .table-responsive,
+  :root[data-theme='dark'] .dashboard-table-scroll {
+    background-image:
+      linear-gradient(to left, var(--panel) 30%, transparent),
+      linear-gradient(to right, var(--panel) 30%, transparent),
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.36), transparent),
+      radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.36), transparent);
   }
 
   .accounting-table th,
   .accounting-table td {
-    padding: 8px 9px;
-    font-size: 0.79rem;
+    padding: 7px 6px;
+    font-size: 0.76rem;
+  }
+
+  .panel > table,
+  .admin-shell table.admin-table,
+  .special-routes-table {
+    table-layout: auto !important;
   }
 
   .panel > table,
   .special-routes-table {
     display: block;
+    width: 100%;
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .table-wrap > table.admin-table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .table-wrap > table.admin-table th,
+  .table-wrap > table.admin-table td {
+    padding: 9px 10px;
+    font-size: 0.78rem;
+  }
+
+  /* Compact sticky bottom savebars above mobile-bottom-nav */
+  .settings-savebar,
+  .landing-savebar {
+    padding: 9px 12px !important;
+    gap: 8px !important;
+    border-radius: 14px !important;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.12) !important;
+  }
+
+  .settings-savebar button,
+  .landing-savebar button {
+    min-height: 40px !important;
   }
 
   .special-routes-page {
@@ -597,19 +780,18 @@ body,
     width: 100%;
   }
 
+  /* Wrap accounting preset pills cleanly so every chip is readable without edge clipping */
   .acct-presets {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-  }
-
-  .acct-presets::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 6px;
   }
 
   .acct-presets button {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-height: 34px !important;
+    padding: 5px 10px !important;
+    font-size: 0.75rem !important;
     white-space: nowrap;
   }
 
@@ -665,16 +847,23 @@ body,
   /* Login card breathing room on small screens */
   .login-shell {
     padding: 16px;
+    min-height: 100dvh;
   }
 
   .login-card {
-    padding: 22px 18px;
+    padding: 24px 18px;
     border-radius: 18px;
+    width: 100%;
+  }
+
+  .login-card input {
+    font-size: 16px;
+    min-height: 44px;
   }
 
   /* Cost dashboard embedded frame height accounts for bottom nav */
   .costdash-wrap {
-    height: calc(100dvh - 56px - 76px - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 56px - 78px - env(safe-area-inset-bottom, 0px));
     min-height: 420px;
   }
 }
@@ -683,16 +872,19 @@ body,
    Compact Phones (<= 640px) — Unclutter Topbar So Title & Attendance Shine
    ============================================================================ */
 @media (max-width: 640px) {
-  /* User profile & logout live inside the slide-over drawer footer */
   .topbar-user {
     display: none !important;
   }
 
+  .settings-savebar p {
+    display: none;
+  }
+
   .hap-btn {
     height: 32px;
-    padding: 0 0.58rem;
+    padding: 0 0.56rem;
     font-size: 0.72rem;
-    gap: 0.3rem;
+    gap: 0.28rem;
   }
 
   .hap-timer {
@@ -708,41 +900,79 @@ body,
 
 @media (max-width: 480px) {
   .topbar {
-    padding: 0 10px;
+    padding: 0 9px;
     gap: 6px;
   }
 
-  .topbar-title {
-    font-size: 0.88rem;
+  .topbar-start {
+    gap: 6px;
   }
 
-  /* Show compact icon + unread badge for My Portal on very small screens */
+  .topbar-end {
+    gap: 4px;
+  }
+
+  .topbar-title {
+    font-size: 0.87rem;
+  }
+
+  .topbar-portal-pill {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
   .topbar-portal-pill > span:not(.topbar-portal-badge) {
     display: none;
   }
 
   .topbar-icon-btn,
   .topbar-burger {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+
+  .hap-btn {
+    height: 30px;
+    padding: 0 0.46rem;
+    font-size: 0.7rem;
   }
 
   .content {
-    padding: 12px 10px calc(82px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 10px calc(84px + env(safe-area-inset-bottom, 0px));
     gap: 12px;
+  }
+}
+
+@media (max-width: 430px) {
+  /* Move refresh action into slide-over drawer header on compact phones so page titles stay unclipped */
+  .topbar-refresh-btn {
+    display: none !important;
+  }
+
+  .sidebar-refresh-btn {
+    display: inline-flex !important;
+    margin-inline-start: auto;
+  }
+
+  .sidebar-close {
+    margin-inline-start: 0 !important;
   }
 }
 
 @media (max-width: 360px) {
   .stat-grid,
+  .snapshot-grid,
   .kpi-grid,
   .summary-grid,
   .metrics-grid,
   .overview-grid,
   .accounting-kpis,
   .bkp-kpi-grid,
-  .eos-kpis {
-    grid-template-columns: 1fr !important;
+  .eos-kpis,
+  .punch-widget-body {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }

@@ -1,6 +1,16 @@
 .dashboard {
   display: grid;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dashboard > *,
+.dashboard-section > *,
+.dashboard-columns > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dashboard-error-state {
@@ -70,7 +80,9 @@
 /* Sections */
 .dashboard-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .dashboard-section-title {
@@ -213,6 +225,8 @@
   border-radius: 14px;
   border: 1px solid var(--border);
   box-shadow: none;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dashboard-panel .panel-head {
@@ -520,7 +534,9 @@
 /* Alerts */
 .dashboard-alerts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
 }
 
 .dashboard-alert {
@@ -532,17 +548,25 @@
   border-radius: 10px;
   border: 1px solid var(--border);
   border-right-width: 3px;
+  min-width: 0;
+}
+
+.dashboard-alert-body {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .dashboard-alert-body strong {
   font-size: 0.84rem;
   color: var(--heading);
+  word-break: break-word;
 }
 
 .dashboard-alert-body p {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 0.78rem;
+  word-break: break-word;
 }
 
 .dashboard-alert--critical {
@@ -638,23 +662,96 @@
 }
 
 @media (max-width: 680px) {
-  .dashboard-stat-grid--4,
-  .dashboard-stat-grid--3,
-  .dashboard-skeleton-grid,
-  .dashboard-columns {
-    grid-template-columns: 1fr;
+  .dashboard {
+    gap: 16px;
   }
 
-  .dashboard-stat-grid--compact {
+  .dashboard-stat-grid--4,
+  .dashboard-stat-grid--3,
+  .dashboard-stat-grid--compact,
+  .dashboard-skeleton-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* Hero full-width cash balance card above 2 side-by-side Receivables & Payables cards */
+  .dashboard-stat-grid--3 > .dashboard-stat:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .dashboard-stat {
+    padding: 13px 14px;
+    gap: 5px;
+  }
+
+  .dashboard-stat strong {
+    font-size: 1.05rem;
+  }
+
+  .dashboard-stat-label {
+    font-size: 0.73rem;
+  }
+
+  .dashboard-stat-hint {
+    font-size: 0.69rem;
   }
 
   .dashboard-head {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .dashboard-head h3 {
+    font-size: 1.08rem;
+  }
+
+  .dashboard-head p {
+    font-size: 0.76rem;
   }
 
   .dashboard-refresh-btn {
-    justify-content: center;
+    padding: 7px 11px;
+    font-size: 0.76rem;
+    flex-shrink: 0;
+  }
+
+  .dashboard-table th,
+  .dashboard-table td {
+    padding: 7px 5px;
+    font-size: 0.74rem;
+  }
+
+  .dashboard-table th:first-child,
+  .dashboard-table td:first-child {
+    display: none;
+  }
+
+  .dashboard-mini-bar {
+    display: none;
+  }
+
+  .dashboard-peak-row {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .dashboard-alert {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .dashboard-stat-grid--4,
+  .dashboard-stat-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

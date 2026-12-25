@@ -551,6 +551,21 @@ export function AdminLayout() {
           <img className="sidebar-logo" src={brandLogo} alt="" width="34" height="43" />
           <span className="sidebar-brand-text">Sugarista</span>
           <button
+            type="button"
+            className="topbar-icon-btn sidebar-refresh-btn"
+            onClick={() => {
+              loadAdminData()
+              setMobileNavOpen(false)
+            }}
+            title="تازه‌سازی اطلاعات"
+            aria-label="تازه‌سازی اطلاعات"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M20 11a8 8 0 1 0-.7 4.3" />
+              <path d="M20 5v6h-6" />
+            </svg>
+          </button>
+          <button
             ref={sidebarCloseRef}
             type="button"
             className="topbar-icon-btn sidebar-close"
@@ -775,7 +790,7 @@ export function AdminLayout() {
             </button>
             <button
               type="button"
-              className="topbar-icon-btn"
+              className="topbar-icon-btn topbar-refresh-btn"
               onClick={() => loadAdminData()}
               title="تازه‌سازی اطلاعات"
               aria-label="تازه‌سازی اطلاعات"

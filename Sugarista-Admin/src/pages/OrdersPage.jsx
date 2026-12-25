@@ -240,7 +240,8 @@ export function OrdersPage() {
         ) : null}
 
         {activeOrderList.length > 0 ? (
-          <table className="admin-table">
+          <div className="table-wrap">
+            <table className="admin-table">
             <thead>
               <tr>
                 <th>ردیف</th>
@@ -424,7 +425,8 @@ export function OrdersPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         ) : null}
       </section>
 

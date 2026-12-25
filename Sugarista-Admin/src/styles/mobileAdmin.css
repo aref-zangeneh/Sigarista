@@ -1,0 +1,748 @@
+/* ============================================================================
+   Sugarista Admin — Unified Mobile-First Polish & Responsive Design System
+   Loaded LAST so all 60+ admin pages share a refined, native-feeling mobile UI
+   without altering desktop (> 992px) layouts.
+   ============================================================================ */
+
+/* Hidden on desktop — revealed strictly on mobile / tablet (<= 992px) */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* Defensive global overflow safety (clip preserves position: sticky) */
+html,
+body,
+#root,
+.admin-shell,
+.main-wrap {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ============================================================================
+   Tablet & Mobile Shell (<= 992px)
+   ============================================================================ */
+@media (max-width: 992px) {
+  /* Glassy, uncluttered sticky topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 95;
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+    background: var(--glass, rgba(255, 255, 255, 0.92));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-start {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .topbar-heading {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .topbar-sub,
+  .topbar-chip,
+  .topbar-user-meta {
+    display: none !important;
+  }
+
+  .topbar-end {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .topbar-burger,
+  .topbar-icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Polished full-height slide-over drawer (100dvh respects mobile browser bars) */
+  .sidebar {
+    width: min(312px, 86vw);
+    height: 100dvh;
+    border-inline-end: none;
+    border-top-left-radius: 20px;
+    border-bottom-left-radius: 20px;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+  }
+
+  .sidebar-overlay {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .sidebar-head {
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .sidebar-search-wrap {
+    padding: 10px 12px 6px;
+  }
+
+  .sidebar-search {
+    height: 40px;
+    font-size: 16px;
+    border-radius: 10px;
+    padding: 0 12px;
+  }
+
+  .sidebar-nav {
+    padding: 8px 10px 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nav-group-toggle {
+    height: 40px;
+    font-size: 0.82rem;
+    padding: 0 10px;
+    border-radius: 10px;
+  }
+
+  .nav-link {
+    min-height: 42px;
+    height: auto;
+    padding: 8px 10px;
+    margin-bottom: 3px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    gap: 10px;
+  }
+
+  .nav-link-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .sidebar-footer {
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sidebar-footer .logout-button {
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  /* Clear room above the fixed bottom navigation bar */
+  .content {
+    padding: 14px 12px calc(84px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
+  }
+
+  /* Native-feeling glassy Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--glass, rgba(255, 255, 255, 0.94));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+    direction: rtl;
+  }
+
+  :root[data-theme='dark'] .mobile-bottom-nav {
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42);
+  }
+
+  .mobile-bottom-nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border-radius: 12px;
+    padding: 4px 2px;
+    cursor: pointer;
+    transition: color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-bottom-nav-item:active {
+    transform: scale(0.94);
+  }
+
+  .mobile-bottom-nav-item.is-active {
+    color: var(--accent);
+    background: var(--brand-accent-soft, rgba(170, 49, 113, 0.1));
+  }
+
+  .mobile-bottom-nav-item .nav-link-icon {
+    width: 20px;
+    height: 20px;
+    opacity: 0.85;
+  }
+
+  .mobile-bottom-nav-item.is-active .nav-link-icon {
+    opacity: 1;
+    stroke-width: 2.1;
+  }
+
+  .mobile-bottom-nav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mobile-bottom-nav-label {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+  }
+
+  .mobile-bottom-nav-badge {
+    position: absolute;
+    top: -5px;
+    left: -9px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent, #aa3171);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(170, 49, 113, 0.4);
+  }
+
+  .mobile-bottom-nav-dot {
+    position: absolute;
+    top: -2px;
+    left: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #ef4444;
+    border: 1.5px solid var(--surface);
+  }
+
+  /* Lift floating toast stacks cleanly above the bottom nav bar */
+  .moq-toast-stack,
+  .st-toast-stack {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+}
+
+/* ============================================================================
+   Mobile Screens (<= 768px) — Universal Page, Form, Table, Tab & Modal Polish
+   ============================================================================ */
+@media (max-width: 768px) {
+  /* Zero iOS Safari auto-zoom on input focus + comfortable touch height */
+  .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  .admin-shell select,
+  .admin-shell textarea {
+    font-size: max(16px, 0.94rem);
+    min-height: 42px;
+    border-radius: 10px;
+  }
+
+  .admin-shell textarea {
+    min-height: 84px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .admin-shell button:not(.topbar-icon-btn):not(.topbar-burger):not(.mobile-bottom-nav-item):not(.moq-toast-pill-btn):not(.order-alert-chip):not(.hap-btn) {
+    min-height: 38px;
+    border-radius: 10px;
+  }
+
+  /* Crisp, consistent mobile card containers */
+  .panel,
+  .bkp-card,
+  .bkp-header,
+  .eos-card,
+  .sp-card,
+  .wv-card,
+  .wh-card,
+  .cd-card,
+  .sl-card,
+  .sm-card {
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  /* Cleanly stacked panel & page headers */
+  .panel-head,
+  .page-header,
+  .section-head,
+  .bkp-header,
+  .bkp-card-head,
+  .eos-header,
+  .ord-header,
+  .cust-header,
+  .wv-header,
+  .wh-header,
+  .sl-header,
+  .sm-header {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px;
+  }
+
+  .panel-head > div:last-child,
+  .bkp-head-actions,
+  .form-actions,
+  .panel-actions,
+  .tier-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .bkp-head-actions > *,
+  .form-actions > button {
+    flex: 1 1 auto;
+  }
+
+  /* Swipeable horizontal pill tabs (never ugly multi-row brick walls) */
+  .tabs,
+  .tab-bar,
+  .accounting-tabs,
+  .bkp-tabs,
+  .hr-tabs,
+  .sp-tabs,
+  .eos-tabs,
+  .wv-tabs,
+  .cd-tabs,
+  .ord-tabs,
+  .cc-tabs,
+  .cust-tabs,
+  .sms-tabs,
+  .modal-tabs,
+  .settings-toc,
+  .settings-nav,
+  .ord-presets {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 6px;
+    margin-inline: -2px;
+    padding-inline: 2px;
+  }
+
+  .tabs::-webkit-scrollbar,
+  .tab-bar::-webkit-scrollbar,
+  .accounting-tabs::-webkit-scrollbar,
+  .bkp-tabs::-webkit-scrollbar,
+  .hr-tabs::-webkit-scrollbar,
+  .sp-tabs::-webkit-scrollbar,
+  .eos-tabs::-webkit-scrollbar,
+  .wv-tabs::-webkit-scrollbar,
+  .cd-tabs::-webkit-scrollbar,
+  .ord-tabs::-webkit-scrollbar,
+  .cc-tabs::-webkit-scrollbar,
+  .cust-tabs::-webkit-scrollbar,
+  .sms-tabs::-webkit-scrollbar,
+  .settings-toc::-webkit-scrollbar,
+  .ord-presets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs > button,
+  .tabs > a,
+  .tab-bar > button,
+  .accounting-tabs > button,
+  .bkp-tabs > button,
+  .hr-tabs > button,
+  .sp-tabs > button,
+  .eos-tabs > button,
+  .wv-tabs > button,
+  .cd-tabs > button,
+  .ord-tabs > button,
+  .cc-tabs > button,
+  .cust-tabs > button,
+  .sms-tabs > button,
+  .settings-toc > a,
+  .settings-toc > button,
+  .ord-presets > button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* Balanced 2-column KPI / Stat cards on mobile */
+  .stat-grid,
+  .kpi-grid,
+  .summary-grid,
+  .metrics-grid,
+  .overview-grid,
+  .accounting-kpis,
+  .sms-stats,
+  .hr-stats,
+  .ord-stats,
+  .cust-stats,
+  .bkp-kpi-grid,
+  .eos-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  /* Single-column forms, split layouts & multi-column cards */
+  .two-column-layout,
+  .panel-grid,
+  .settings-grid,
+  .field-grid,
+  .form-grid,
+  .bkp-form-grid,
+  .acct-voucher-meta,
+  .tier-row,
+  .variant-grid,
+  .compact-grid,
+  .split-grid,
+  .eos-grid,
+  .wv-grid,
+  .wh-grid,
+  .hr-grid,
+  .sp-grid,
+  .cd-grid,
+  .sl-grid,
+  .sm-grid,
+  .cust-grid,
+  .ord-grid,
+  .ord-quick-selects {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  /* DataTable mobile polish */
+  .data-table {
+    border-radius: 14px;
+  }
+
+  .data-table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .data-table-search {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .data-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table-grid thead th {
+    padding: 10px;
+    font-size: 0.72rem;
+  }
+
+  .data-table-grid tbody td {
+    padding: 9px 10px;
+    font-size: 0.79rem;
+  }
+
+  .data-table-pagination {
+    justify-content: space-between;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .data-table-page-size {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .data-table-page-btn {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 6px 10px;
+  }
+
+  /* Safe horizontal scroll for all custom & bare tables */
+  .accounting-table-wrap,
+  .table-wrap,
+  .table-responsive,
+  .ord-table-wrap,
+  .bkp-table-wrap,
+  .eos-table-wrap,
+  .cd-table-wrap,
+  .wv-table-wrap,
+  .hr-table-wrap,
+  .sl-table-wrap {
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .accounting-table th,
+  .accounting-table td {
+    padding: 8px 9px;
+    font-size: 0.79rem;
+  }
+
+  .panel > table,
+  .special-routes-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .special-routes-page {
+    padding: 4px 0 16px;
+  }
+
+  .punch-widget-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .punch-widget-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table-actions {
+    white-space: nowrap;
+  }
+
+  .table-actions button {
+    min-height: 34px !important;
+    padding: 4px 10px !important;
+    font-size: 0.76rem !important;
+  }
+
+  /* Override desktop-only min-width constraints that cause horizontal page overflow */
+  .ovc-chart-inner,
+  .cd-table,
+  .sl-table {
+    min-width: 0 !important;
+  }
+
+  .ovc-chart-scroll,
+  .cd-table-wrap,
+  .sl-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Accounting voucher & filter toolbars */
+  .acct-toolbar,
+  .acct-voucher-footer,
+  .acct-pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acct-search-input,
+  .acct-filter-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .acct-presets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .acct-presets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .acct-presets button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Native bottom-sheet feel for all admin modals on mobile */
+  .modal-backdrop,
+  .modal-overlay,
+  .oe-backdrop,
+  .cd-modal-backdrop,
+  .cpm-backdrop,
+  .bkp-modal-backdrop,
+  .wv-modal-backdrop,
+  .sp-modal-backdrop,
+  .rk-modal-backdrop {
+    padding: 8px !important;
+    align-items: flex-end !important;
+  }
+
+  .modal-card,
+  .modal-dialog,
+  .modal-content,
+  .oe-modal,
+  .cd-modal,
+  .cpm-modal,
+  .bkp-modal,
+  .wv-modal,
+  .sp-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 18px 18px 12px 12px !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Compact top alert bars on mobile */
+  .order-alerts-strip {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .order-alerts-counters {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .order-alerts-counters::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Login card breathing room on small screens */
+  .login-shell {
+    padding: 16px;
+  }
+
+  .login-card {
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+
+  /* Cost dashboard embedded frame height accounts for bottom nav */
+  .costdash-wrap {
+    height: calc(100dvh - 56px - 76px - env(safe-area-inset-bottom, 0px));
+    min-height: 420px;
+  }
+}
+
+/* ============================================================================
+   Compact Phones (<= 640px) — Unclutter Topbar So Title & Attendance Shine
+   ============================================================================ */
+@media (max-width: 640px) {
+  /* User profile & logout live inside the slide-over drawer footer */
+  .topbar-user {
+    display: none !important;
+  }
+
+  .hap-btn {
+    height: 32px;
+    padding: 0 0.58rem;
+    font-size: 0.72rem;
+    gap: 0.3rem;
+  }
+
+  .hap-timer {
+    display: none;
+  }
+
+  .topbar-portal-pill {
+    padding: 0 8px !important;
+    height: 32px !important;
+    font-size: 0.72rem !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .topbar-title {
+    font-size: 0.88rem;
+  }
+
+  /* Show compact icon + unread badge for My Portal on very small screens */
+  .topbar-portal-pill > span:not(.topbar-portal-badge) {
+    display: none;
+  }
+
+  .topbar-icon-btn,
+  .topbar-burger {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+
+  .content {
+    padding: 12px 10px calc(82px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .stat-grid,
+  .kpi-grid,
+  .summary-grid,
+  .metrics-grid,
+  .overview-grid,
+  .accounting-kpis,
+  .bkp-kpi-grid,
+  .eos-kpis {
+    grid-template-columns: 1fr !important;
+  }
+}

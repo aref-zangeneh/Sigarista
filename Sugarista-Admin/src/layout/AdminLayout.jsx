@@ -515,6 +515,29 @@ export function AdminLayout() {
     </NavLink>
   )
 
+  const mobileQuickRoutes = (() => {
+    const priorityIds = ['overview', 'pos', 'orders', 'menu-items', 'inventory', 'customers', 'my-portal', 'accounting']
+    const shortLabels = {
+      overview: 'داشبورد',
+      pos: 'صندوق',
+      orders: 'سفارش‌ها',
+      'menu-items': 'منو',
+      inventory: 'انبار',
+      customers: 'مشتریان',
+      'my-portal': 'پورتال من',
+      accounting: 'حسابداری',
+    }
+    const picked = []
+    for (const id of priorityIds) {
+      if (picked.length >= 4) break
+      const route = visibleRoutes.find((r) => r.id === id)
+      if (route) {
+        picked.push({ ...route, shortLabel: shortLabels[id] || route.label })
+      }
+    }
+    return picked
+  })()
+
   return (
     <div className="admin-shell">
       <a className="skip-link" href="#admin-main">
@@ -834,6 +857,54 @@ export function AdminLayout() {
             onSnapshotChange={(snap) => setMoqAlertCount(snap?.totalAlertsCount ?? 0)}
           />
         </main>
+
+        <nav className="mobile-bottom-nav" aria-label="ناوبری سریع موبایل">
+          {mobileQuickRoutes.map((route) => (
+            <NavLink
+              key={route.id}
+              to={`/${route.path}`}
+              className={({ isActive }) =>
+                `mobile-bottom-nav-item${isActive ? ' is-active' : ''}`
+              }
+              onClick={() => setMobileNavOpen(false)}
+            >
+              <span className="mobile-bottom-nav-icon-wrap">
+                {ROUTE_ICONS[route.id] ?? ROUTE_ICONS.overview}
+                {route.id === 'orders' && orderAlerts?.pendingKitchenCount > 0 ? (
+                  <span className="mobile-bottom-nav-badge">
+                    {toPersianNumber(orderAlerts.pendingKitchenCount)}
+                  </span>
+                ) : null}
+              </span>
+              <span className="mobile-bottom-nav-label">{route.shortLabel}</span>
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            className={`mobile-bottom-nav-item${mobileNavOpen ? ' is-active' : ''}`}
+            onClick={() => setMobileNavOpen((open) => !open)}
+            aria-label="باز کردن منوی کامل"
+          >
+            <span className="mobile-bottom-nav-icon-wrap">
+              <svg
+                className="nav-link-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+              {moqAlertCount > 0 ? (
+                <span className="mobile-bottom-nav-dot" aria-hidden="true" />
+              ) : null}
+            </span>
+            <span className="mobile-bottom-nav-label">همه بخش‌ها</span>
+          </button>
+        </nav>
       </div>
     </div>
   )

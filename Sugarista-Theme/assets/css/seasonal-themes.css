@@ -443,10 +443,10 @@ html[data-seasonal-theme="christmas"] .product-card::before,
 html[data-seasonal-theme="christmas"] .featured-card::before {
   content: "";
   position: absolute;
-  top: -3px;
-  left: 6px;
-  right: 6px;
-  height: 30px;
+  top: -4px;
+  left: 8px;
+  right: 8px;
+  height: 68px;
   pointer-events: none;
   z-index: 4;
   background-repeat: no-repeat;
@@ -470,13 +470,13 @@ html[data-seasonal-theme="christmas"] .product-card:nth-child(3n)::before {
   50% { opacity: 1; }
 }
 
-/* Give top inner spacing so draped bulbs never overlap product titles or photos */
+/* Give top inner spacing so draped bulbs sit cleanly above product titles and photos */
 html[data-seasonal-theme="christmas"] .product-card-main {
-  padding-top: 18px;
+  padding-top: 32px;
 }
 
 html[data-seasonal-theme="christmas"] .featured-card {
-  padding-top: 14px;
+  padding-top: 26px;
 }
 
 /* Cute Christmas Gingerbread Man cookie placed neatly beside item prices */

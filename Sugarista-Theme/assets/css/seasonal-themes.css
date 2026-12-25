@@ -430,6 +430,55 @@ html[data-seasonal-theme="christmas"][data-theme="dark"] .seasonal-particle {
   color: #e2e8f0;
 }
 
+/* Realistic settled snow drift resting along the top edge of product cards */
+html[data-seasonal-theme="christmas"] .product-card,
+html[data-seasonal-theme="christmas"] .featured-card {
+  position: relative;
+  overflow: visible;
+  border-top-color: rgba(255, 255, 255, 0.9);
+}
+
+html[data-seasonal-theme="christmas"] .product-card::before,
+html[data-seasonal-theme="christmas"] .featured-card::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 6px;
+  right: 6px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-position: top center;
+  /* Variant A: organic asymmetric snow drift with soft shadow built into SVG (zero GPU drop-shadow lag) */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 26' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='65%25' stop-color='%23f4f8fc'/%3E%3Cstop offset='100%25' stop-color='%23d7e4f0'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e3a5f' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%231e3a5f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 15 Q16 5 38 11 Q62 17 86 8 Q112 0 144 9 Q172 16 202 7 Q234 -1 264 10 Q288 18 308 10 Q316 7 320 14 L320 22 Q298 25 276 20 Q248 26 220 21 Q186 27 154 20 Q120 26 88 21 Q56 26 26 21 Q10 24 0 20 Z' fill='url(%23s)' transform='translate(0,2)'/%3E%3Cpath d='M0 13 Q16 3 38 9 Q62 15 86 6 Q112 -1 144 7 Q172 14 202 5 Q234 -1 264 8 Q288 16 308 8 Q316 5 320 12 L320 18 Q298 21 276 16 Q248 22 220 17 Q186 23 154 16 Q120 22 88 17 Q56 22 26 17 Q10 20 0 16 Z' fill='url(%23g)'/%3E%3Cpath d='M18 9 Q36 5 54 10 M92 6 Q118 1 146 8 M206 5 Q236 1 266 9' stroke='%23ffffff' stroke-width='1.4' stroke-linecap='round' fill='none' opacity='0.95'/%3E%3C/svg%3E");
+}
+
+/* Variant B: slightly different natural drift shape on alternating cards */
+html[data-seasonal-theme="christmas"] .product-card:nth-child(2n)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 26' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='68%25' stop-color='%23f2f7fb'/%3E%3Cstop offset='100%25' stop-color='%23d4e2ef'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e3a5f' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%231e3a5f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 14 Q28 2 58 10 Q86 17 116 6 Q146 -1 178 10 Q212 19 242 8 Q272 0 302 10 Q314 14 320 12 L320 21 Q288 25 256 20 Q222 26 186 20 Q150 26 116 20 Q80 26 44 21 Q18 24 0 19 Z' fill='url(%23s)' transform='translate(0,2)'/%3E%3Cpath d='M0 12 Q28 0 58 8 Q86 15 116 4 Q146 -1 178 8 Q212 17 242 6 Q272 -1 302 8 Q314 12 320 10 L320 17 Q288 21 256 16 Q222 22 186 16 Q150 22 116 16 Q80 22 44 17 Q18 20 0 15 Z' fill='url(%23g)'/%3E%3Cpath d='M24 6 Q52 2 76 10 M122 4 Q148 0 176 8 M248 6 Q276 1 304 9' stroke='%23ffffff' stroke-width='1.4' stroke-linecap='round' fill='none' opacity='0.95'/%3E%3C/svg%3E");
+}
+
+/* Variant C: soft mounded corners on every third card */
+html[data-seasonal-theme="christmas"] .product-card:nth-child(3n)::before {
+  height: 19px;
+  top: -8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 26' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='64%25' stop-color='%23f5f9fd'/%3E%3Cstop offset='100%25' stop-color='%23d8e5f2'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e3a5f' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%231e3a5f' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 16 Q22 3 48 11 Q74 18 106 10 Q138 1 168 8 Q198 15 228 6 Q258 -1 290 9 Q308 15 320 11 L320 21 Q294 26 264 20 Q232 25 198 19 Q164 26 128 20 Q92 25 56 20 Q26 25 0 20 Z' fill='url(%23s)' transform='translate(0,2)'/%3E%3Cpath d='M0 14 Q22 1 48 9 Q74 16 106 8 Q138 -1 168 6 Q198 13 228 4 Q258 -1 290 7 Q308 13 320 9 L320 17 Q294 22 264 16 Q232 21 198 15 Q164 22 128 16 Q92 21 56 16 Q26 21 0 16 Z' fill='url(%23g)'/%3E%3Cpath d='M16 7 Q42 2 68 11 M136 4 Q166 1 192 8 M236 4 Q264 0 294 8' stroke='%23ffffff' stroke-width='1.4' stroke-linecap='round' fill='none' opacity='0.95'/%3E%3C/svg%3E");
+}
+
+/* Dark mode: crisp frosty glow on deep evergreen cards */
+html[data-seasonal-theme="christmas"][data-theme="dark"] .product-card,
+html[data-seasonal-theme="christmas"][data-theme="dark"] .featured-card {
+  border-top-color: rgba(236, 246, 255, 0.52);
+}
+
+/* Keep snowdrift visible even inside product grid gaps */
+html[data-seasonal-theme="christmas"] .product-grid {
+  row-gap: 22px;
+  padding-top: 8px;
+}
+
 /* ==========================================================================
    3. 💝 VALENTINE (ولنتاین — Velvet Rose, Blush Silk & Rose Gold)
    ========================================================================== */

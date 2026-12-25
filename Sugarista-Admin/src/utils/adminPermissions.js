@@ -336,6 +336,12 @@ export const PERMISSIONS = {
     view: 'admin.activity-logs.view',
     delete: 'admin.activity-logs.delete',
   },
+  'ai-assistant': {
+    view: 'admin.ai-agent.use',
+    use: 'admin.ai-agent.use',
+    manage: 'admin.ai-agent.manage',
+    logs: 'admin.ai-agent.logs',
+  },
 }
 
 export function viewPermissionForRoute(routeId) {
@@ -387,6 +393,14 @@ export function hasAnyPermission(session, permissions = []) {
 }
 
 export function canViewRoute(session, routeId) {
+  if (routeId === 'ai-assistant') {
+    return hasAnyPermission(session, [
+      PERMISSIONS['ai-assistant'].use,
+      PERMISSIONS['ai-assistant'].manage,
+      PERMISSIONS['ai-assistant'].logs,
+    ])
+  }
+
   return hasPermission(session, viewPermissionForRoute(routeId))
 }
 

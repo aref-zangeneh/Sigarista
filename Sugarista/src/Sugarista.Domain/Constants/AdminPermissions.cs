@@ -371,6 +371,13 @@ public static class AdminPermissions
         public const string SmsManage = "admin.content-calendar.sms-manage";
     }
 
+    public static class AiAgent
+    {
+        public const string Use = "admin.ai-agent.use";
+        public const string Manage = "admin.ai-agent.manage";
+        public const string ViewLogs = "admin.ai-agent.logs";
+    }
+
     public static readonly IReadOnlyList<AdminPermissionDefinition> Catalog =
     [
         // ── ۱. اصلی ─────────────────────────────────────────────────────────
@@ -565,6 +572,11 @@ public static class AdminPermissions
         new(SystemLogs.View, "system-logs", "view", "لاگ‌های سیستمی", "مشاهده لاگ سرور", "system", "سیستم و تنظیمات"),
         new(SystemLogs.Delete, "system-logs", "delete", "لاگ‌های سیستمی", "حذف فایل لاگ", "system", "سیستم و تنظیمات"),
         new(Uploads.Create, "uploads", "create", "آپلود فایل و تصاویر", "آپلود فایل / تصویر", "system", "سیستم و تنظیمات"),
+
+        // ── ۹. هوش مصنوعی و ایجنت هوشمند ───────────────────────────────────
+        new(AiAgent.Use, "ai-assistant", "use", "هوش مصنوعی و ایجنت", "استفاده از دستیار هوشمند و تأیید پیشنهادها (در چارچوب دسترسی کاربر)", "ai", "هوش مصنوعی و ایجنت"),
+        new(AiAgent.Manage, "ai-assistant", "manage", "هوش مصنوعی و ایجنت", "تنظیم اتصال، کلید API، پراکسی لحظه‌ای و کنترل داینامیک دسترسی‌های ایجنت", "ai", "هوش مصنوعی و ایجنت"),
+        new(AiAgent.ViewLogs, "ai-assistant", "logs", "هوش مصنوعی و ایجنت", "مشاهده گزارش و تاریخچه عملیات ایجنت", "ai", "هوش مصنوعی و ایجنت"),
     ];
 
     public static readonly HashSet<string> AllKeys = Catalog

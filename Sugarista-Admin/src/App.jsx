@@ -73,6 +73,7 @@ import { LiveVisitorsPage } from './pages/LiveVisitorsPage.jsx'
 import { SystemMonitoringPage } from './pages/SystemMonitoringPage.jsx'
 import { BackupsPage } from './pages/BackupsPage.jsx'
 import { ContentCalendarPage } from './pages/ContentCalendarPage.jsx'
+import { AiAssistantPage } from './pages/AiAssistantPage.jsx'
 import './App.css'
 import './styles/toggleCheckbox.css'
 import './styles/mobileAdmin.css'
@@ -146,6 +147,7 @@ const pageComponents = {
   'sms-settings': SmsSettingsPage,
   'admin-users': AdminUsersPage,
   'activity-log': ActivityLogPage,
+  'ai-assistant': AiAssistantPage,
 }
 
 function ProtectedRoute({ route, children }) {

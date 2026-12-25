@@ -1,80 +1,139 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 44" fill="none">
   <defs>
+    <style>
+      .g-odd, .l-odd {
+        animation: xmasAltOdd 2.2s ease-in-out infinite;
+      }
+      .g-even, .l-even {
+        animation: xmasAltEven 2.2s ease-in-out infinite;
+      }
+
+      /* Odd bulbs: bright ON first half, dim OFF second half */
+      @keyframes xmasAltOdd {
+        0%, 42%   { opacity: 1; }
+        50%, 92%  { opacity: 0; }
+        100%      { opacity: 1; }
+      }
+
+      /* Even bulbs: dim OFF first half, bright ON second half */
+      @keyframes xmasAltEven {
+        0%, 42%   { opacity: 0; }
+        50%, 92%  { opacity: 1; }
+        100%      { opacity: 0; }
+      }
+
+      /* Subtle dimmed glass body always visible underneath when bulb is off */
+      .bulb-off {
+        opacity: 0.24;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .g-odd, .l-odd, .g-even, .l-even {
+          animation: none;
+          opacity: 1;
+        }
+      }
+    </style>
+
     <radialGradient id="gw" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fffbeb" stop-opacity="1"/>
-      <stop offset="36%" stop-color="#fde68a" stop-opacity="0.72"/>
+      <stop offset="38%" stop-color="#fde047" stop-opacity="0.86"/>
       <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="gr" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fff1f2" stop-opacity="1"/>
-      <stop offset="38%" stop-color="#fb7185" stop-opacity="0.68"/>
+      <stop offset="40%" stop-color="#fb7185" stop-opacity="0.84"/>
       <stop offset="100%" stop-color="#e11d48" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="gg" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#f0fdf4" stop-opacity="1"/>
-      <stop offset="38%" stop-color="#4ade80" stop-opacity="0.62"/>
+      <stop offset="40%" stop-color="#4ade80" stop-opacity="0.8"/>
       <stop offset="100%" stop-color="#16a34a" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="ga" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fff7ed" stop-opacity="1"/>
-      <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.7"/>
+      <stop offset="42%" stop-color="#fbbf24" stop-opacity="0.86"/>
       <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
   <!-- Delicate draped pine-green fairy light wire -->
-  <path d="M4 5 Q64 16 122 6 Q180 17 238 6 Q296 16 356 5" stroke="#1e3a2f" stroke-width="1.35" stroke-linecap="round" opacity="0.85"/>
+  <path d="M4 5 Q64 16 122 6 Q180 17 238 6 Q296 16 356 5" stroke="#1e3a2f" stroke-width="1.35" stroke-linecap="round" opacity="0.88"/>
 
-  <!-- Soft warm glows behind bulbs (plenty of bottom space inside viewBox=44 so halos never clip) -->
-  <circle cx="32" cy="14" r="11" fill="url(#gw)"/>
-  <circle cx="72" cy="16.5" r="10.5" fill="url(#gr)"/>
-  <circle cx="114" cy="12" r="11" fill="url(#ga)"/>
-  <circle cx="156" cy="16" r="10.5" fill="url(#gg)"/>
-  <circle cx="198" cy="16.5" r="11.5" fill="url(#gw)"/>
-  <circle cx="240" cy="12" r="10.5" fill="url(#gr)"/>
-  <circle cx="282" cy="16.5" r="11" fill="url(#ga)"/>
-  <circle cx="324" cy="14" r="10.5" fill="url(#gw)"/>
+  <!-- Soft warm glows behind bulbs (alternating Odd / Even) -->
+  <g class="g-odd">
+    <circle cx="32" cy="14" r="13.5" fill="url(#gw)"/>
+    <circle cx="114" cy="12" r="13.5" fill="url(#ga)"/>
+    <circle cx="198" cy="16.5" r="14" fill="url(#gw)"/>
+    <circle cx="282" cy="16.5" r="13.5" fill="url(#ga)"/>
+  </g>
+  <g class="g-even">
+    <circle cx="72" cy="16.5" r="13" fill="url(#gr)"/>
+    <circle cx="156" cy="16" r="13" fill="url(#gg)"/>
+    <circle cx="240" cy="12" r="13" fill="url(#gr)"/>
+    <circle cx="324" cy="14" r="13" fill="url(#gw)"/>
+  </g>
 
-  <!-- Tiny dark sockets + warm teardrop incandescent bulbs -->
+  <!-- Steady sockets + dimmed unlit glass shells underneath -->
   <g stroke-width="0.6">
-    <!-- Bulb 1: Champagne Gold -->
+    <!-- Sockets -->
     <rect x="30.2" y="8.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="32" cy="14.2" rx="2.7" ry="4" fill="#fef08a" stroke="#f59e0b"/>
-    <ellipse cx="31.2" cy="13.1" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.88"/>
-
-    <!-- Bulb 2: Warm Crimson -->
     <rect x="70.2" y="10.6" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="72" cy="16.5" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
-    <ellipse cx="71.2" cy="15.4" rx="0.85" ry="1.4" fill="#ffffff" opacity="0.82"/>
-
-    <!-- Bulb 3: Candle Amber -->
     <rect x="112.2" y="6.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="114" cy="12.1" rx="2.7" ry="4" fill="#fde68a" stroke="#d97706"/>
-    <ellipse cx="113.2" cy="11" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.88"/>
-
-    <!-- Bulb 4: Pine Emerald -->
     <rect x="154.2" y="10" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="156" cy="15.9" rx="2.6" ry="3.9" fill="#86efac" stroke="#16a34a"/>
-    <ellipse cx="155.2" cy="14.8" rx="0.85" ry="1.4" fill="#ffffff" opacity="0.82"/>
-
-    <!-- Bulb 5: Champagne Gold -->
     <rect x="196.2" y="10.6" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="198" cy="16.6" rx="2.8" ry="4.1" fill="#fef08a" stroke="#f59e0b"/>
-    <ellipse cx="197.2" cy="15.5" rx="0.95" ry="1.5" fill="#ffffff" opacity="0.9"/>
-
-    <!-- Bulb 6: Warm Crimson -->
     <rect x="238.2" y="6.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="240" cy="12.1" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
-    <ellipse cx="239.2" cy="11" rx="0.85" ry="1.4" fill="#ffffff" opacity="0.82"/>
-
-    <!-- Bulb 7: Candle Amber -->
     <rect x="280.2" y="10.6" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="282" cy="16.5" rx="2.7" ry="4" fill="#fde68a" stroke="#d97706"/>
-    <ellipse cx="281.2" cy="15.4" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.88"/>
-
-    <!-- Bulb 8: Warm White -->
     <rect x="322.2" y="8.2" width="3.6" height="2.6" rx="0.8" fill="#334155"/>
-    <ellipse cx="324" cy="14.1" rx="2.6" ry="3.9" fill="#fef3c7" stroke="#f59e0b"/>
-    <ellipse cx="323.2" cy="13" rx="0.9" ry="1.4" fill="#ffffff" opacity="0.9"/>
+
+    <!-- Dim glass shells visible when a bulb is off -->
+    <g class="bulb-off">
+      <ellipse cx="32" cy="14.2" rx="2.7" ry="4" fill="#92400e" stroke="#78350f"/>
+      <ellipse cx="72" cy="16.5" rx="2.6" ry="3.9" fill="#881337" stroke="#4c0519"/>
+      <ellipse cx="114" cy="12.1" rx="2.7" ry="4" fill="#92400e" stroke="#78350f"/>
+      <ellipse cx="156" cy="15.9" rx="2.6" ry="3.9" fill="#14532d" stroke="#052e16"/>
+      <ellipse cx="198" cy="16.6" rx="2.8" ry="4.1" fill="#92400e" stroke="#78350f"/>
+      <ellipse cx="240" cy="12.1" rx="2.6" ry="3.9" fill="#881337" stroke="#4c0519"/>
+      <ellipse cx="282" cy="16.5" rx="2.7" ry="4" fill="#92400e" stroke="#78350f"/>
+      <ellipse cx="324" cy="14.1" rx="2.6" ry="3.9" fill="#92400e" stroke="#78350f"/>
+    </g>
+
+    <!-- Odd Lit Bulbs: 1, 3, 5, 7 -->
+    <g class="l-odd">
+      <!-- Bulb 1: Champagne Gold -->
+      <ellipse cx="32" cy="14.2" rx="2.7" ry="4" fill="#fef08a" stroke="#f59e0b"/>
+      <ellipse cx="31.2" cy="13.1" rx="0.95" ry="1.55" fill="#ffffff" opacity="0.95"/>
+
+      <!-- Bulb 3: Candle Amber -->
+      <ellipse cx="114" cy="12.1" rx="2.7" ry="4" fill="#fde68a" stroke="#d97706"/>
+      <ellipse cx="113.2" cy="11" rx="0.95" ry="1.55" fill="#ffffff" opacity="0.95"/>
+
+      <!-- Bulb 5: Champagne Gold -->
+      <ellipse cx="198" cy="16.6" rx="2.8" ry="4.1" fill="#fef08a" stroke="#f59e0b"/>
+      <ellipse cx="197.2" cy="15.5" rx="1" ry="1.6" fill="#ffffff" opacity="0.96"/>
+
+      <!-- Bulb 7: Candle Amber -->
+      <ellipse cx="282" cy="16.5" rx="2.7" ry="4" fill="#fde68a" stroke="#d97706"/>
+      <ellipse cx="281.2" cy="15.4" rx="0.95" ry="1.55" fill="#ffffff" opacity="0.95"/>
+    </g>
+
+    <!-- Even Lit Bulbs: 2, 4, 6, 8 -->
+    <g class="l-even">
+      <!-- Bulb 2: Warm Crimson -->
+      <ellipse cx="72" cy="16.5" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
+      <ellipse cx="71.2" cy="15.4" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.92"/>
+
+      <!-- Bulb 4: Pine Emerald -->
+      <ellipse cx="156" cy="15.9" rx="2.6" ry="3.9" fill="#86efac" stroke="#16a34a"/>
+      <ellipse cx="155.2" cy="14.8" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.92"/>
+
+      <!-- Bulb 6: Warm Crimson -->
+      <ellipse cx="240" cy="12.1" rx="2.6" ry="3.9" fill="#fda4af" stroke="#e11d48"/>
+      <ellipse cx="239.2" cy="11" rx="0.9" ry="1.5" fill="#ffffff" opacity="0.92"/>
+
+      <!-- Bulb 8: Warm White -->
+      <ellipse cx="324" cy="14.1" rx="2.6" ry="3.9" fill="#fef3c7" stroke="#f59e0b"/>
+      <ellipse cx="323.2" cy="13" rx="0.95" ry="1.5" fill="#ffffff" opacity="0.96"/>
+    </g>
   </g>
 </svg>

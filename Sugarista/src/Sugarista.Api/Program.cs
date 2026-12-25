@@ -243,6 +243,7 @@ app.UseSerilogRequestLogging(options =>
 });
 
 app.UseMiddleware<PrintAgentKeyMiddleware>();
+app.UseMiddleware<PricingSyncKeyMiddleware>();
 
 app.Use(async (context, next) =>
 {

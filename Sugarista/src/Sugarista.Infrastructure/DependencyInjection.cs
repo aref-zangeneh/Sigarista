@@ -182,6 +182,18 @@ public static class DependencyInjection
         services.AddScoped<ISmsGateway, SmsGateway>();
         services.AddHostedService<SmsCampaignRunnerService>();
 
+        // ---- Standalone AI Agent Hub ------------------------------------
+        // Isolated per-request proxy transport, DataProtection-encrypted
+        // secrets, dynamic per-section scope policy, and human-in-the-loop
+        // write proposals.
+        services.AddSingleton<Sugarista.Application.AiAgent.IAiAgentPolicyEvaluator, Sugarista.Application.AiAgent.AiAgentPolicyEvaluator>();
+        services.AddSingleton<Sugarista.Application.AiAgent.IAiAgentSettingsStore, Sugarista.Infrastructure.AiAgent.AiAgentSettingsStore>();
+        services.AddSingleton<Sugarista.Application.AiAgent.IAiAgentActionStore, Sugarista.Infrastructure.AiAgent.AiAgentActionStore>();
+        services.AddSingleton<Sugarista.Application.AiAgent.IAiAgentAuditStore, Sugarista.Infrastructure.AiAgent.AiAgentAuditStore>();
+        services.AddSingleton<Sugarista.Infrastructure.AiAgent.AiAgentHttpClientFactory>();
+        services.AddScoped<Sugarista.Application.AiAgent.IAiAgentLlmClient, Sugarista.Infrastructure.AiAgent.AiAgentLlmClient>();
+        services.AddScoped<Sugarista.Application.AiAgent.IAiAgentService, Sugarista.Infrastructure.AiAgent.AiAgentService>();
+
         return services;
     }
 }

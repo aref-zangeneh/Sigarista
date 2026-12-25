@@ -452,22 +452,11 @@ html[data-seasonal-theme="christmas"] .featured-card::before {
   background-repeat: no-repeat;
   background-size: 100% auto;
   background-position: top center;
-  background-image: url("../images/christmas/fairy-lights.svg");
-  animation: xmasFairyTwinkle 4.2s ease-in-out infinite;
+  background-image: url("../images/christmas/fairy-lights.svg?v=2");
 }
 
 html[data-seasonal-theme="christmas"] .product-card:nth-child(2n)::before {
-  animation-delay: -1.4s;
   transform: scaleX(-1);
-}
-
-html[data-seasonal-theme="christmas"] .product-card:nth-child(3n)::before {
-  animation-delay: -2.8s;
-}
-
-@keyframes xmasFairyTwinkle {
-  0%, 100% { opacity: 0.84; }
-  50% { opacity: 1; }
 }
 
 /* Give top inner spacing so draped bulbs sit cleanly above product titles and photos */

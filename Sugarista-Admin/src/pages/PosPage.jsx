@@ -1443,28 +1443,72 @@ export function PosPage() {
   }, [])
 
   const saveCustomerNote = useCallback(async () => {
+    if (customerNoteSaving) return
     const customerId = customerLookup?.customerId
-    if (!customerId || customerNoteSaving) return
+    const phoneForNewCustomer = (customerLookup?.normalizedPhone || customerPhone || '').trim()
     const trimmed = customerNoteDraft.trim()
+
+    if (!customerId && !phoneForNewCustomer) return
+    if (!customerId && !trimmed) {
+      setCustomerNoteEditing(false)
+      return
+    }
+
     setCustomerNoteSaving(true)
     setError('')
     try {
-      const data = await apiRequest(`/admin/pos/customers/${customerId}/note`, {
-        method: 'PUT',
-        token: session.token,
-        body: { note: trimmed || null },
-      })
-      const savedNote = data?.note ?? (trimmed || null)
-      setCustomerLookup((current) => (current ? { ...current, note: savedNote } : current))
-      setCustomerNoteDraft(savedNote ?? '')
-      setCustomerNoteEditing(false)
-      setMessage(savedNote ? 'هشدار مشتری ذخیره شد و از این پس در صندوق نمایش داده می‌شود.' : 'هشدار مشتری پاک شد.')
+      if (customerId) {
+        const data = await apiRequest(`/admin/pos/customers/${customerId}/note`, {
+          method: 'PUT',
+          token: session.token,
+          body: { note: trimmed || null },
+        })
+        const savedNote = data?.note ?? (trimmed || null)
+        setCustomerLookup((current) => (current ? { ...current, note: savedNote } : current))
+        setCustomerNoteDraft(savedNote ?? '')
+        setCustomerNoteEditing(false)
+        setMessage(savedNote ? 'هشدار مشتری ذخیره شد و از این پس در صندوق نمایش داده می‌شود.' : 'هشدار مشتری پاک شد.')
+      } else {
+        const data = await apiRequest('/admin/pos/customers/note-by-phone', {
+          method: 'PUT',
+          token: session.token,
+          body: {
+            customerPhone: phoneForNewCustomer,
+            customerName: customerName.trim() || null,
+            note: trimmed,
+          },
+        })
+        const savedNote = data?.note ?? trimmed
+        setCustomerLookup((current) =>
+          current
+            ? {
+                ...current,
+                exists: Boolean(data?.customerId) || current.exists,
+                customerId: data?.customerId ?? current.customerId,
+                normalizedPhone: data?.normalizedPhone ?? current.normalizedPhone,
+                persianName: current.persianName || data?.persianName || customerName.trim() || null,
+                note: savedNote,
+              }
+            : current,
+        )
+        setCustomerNoteDraft(savedNote ?? '')
+        setCustomerNoteEditing(false)
+        setMessage('مشتری ثبت و هشدار او ذخیره شد؛ از این پس در صندوق نمایش داده می‌شود.')
+      }
     } catch (requestError) {
       setError(getReadableError(requestError))
     } finally {
       setCustomerNoteSaving(false)
     }
-  }, [customerLookup?.customerId, customerNoteDraft, customerNoteSaving, session.token])
+  }, [
+    customerLookup?.customerId,
+    customerLookup?.normalizedPhone,
+    customerName,
+    customerNoteDraft,
+    customerNoteSaving,
+    customerPhone,
+    session.token,
+  ])
 
   const selectedBankCard = useMemo(
     () => adminBankCards.find((c) => c.id === selectedBankCardId) || adminBankCards[0] || null,
@@ -2852,6 +2896,57 @@ export function PosPage() {
                           ✨ مخاطب جدید — با ثبت سفارش خودکار به <strong>مشتریان</strong> و{' '}
                           <strong>مخاطبین پیامک</strong> اضافه می‌شود.
                         </span>
+                        {customerLookup.note ? (
+                          <div className="pos-customer-note" role="note" aria-live="polite">
+                            ⚠️ {customerLookup.note}
+                          </div>
+                        ) : null}
+                        {canEditCustomerNote ? (
+                          customerNoteEditing ? (
+                            <form
+                              className="pos-customer-note-editor"
+                              onSubmit={(event) => {
+                                event.preventDefault()
+                                saveCustomerNote()
+                              }}
+                            >
+                              <input
+                                type="text"
+                                aria-label="هشدار مشتری"
+                                value={customerNoteDraft}
+                                maxLength={500}
+                                placeholder="هشدار مشتری برای مراجعه بعدی..."
+                                onChange={(event) => setCustomerNoteDraft(event.target.value)}
+                                autoFocus
+                              />
+                              <button type="submit" disabled={customerNoteSaving}>
+                                {customerNoteSaving ? '...' : 'ذخیره'}
+                              </button>
+                              <button
+                                type="button"
+                                className="pos-customer-note-cancel"
+                                disabled={customerNoteSaving}
+                                onClick={() => {
+                                  setCustomerNoteDraft(customerLookup.note ?? '')
+                                  setCustomerNoteEditing(false)
+                                }}
+                              >
+                                انصراف
+                              </button>
+                            </form>
+                          ) : (
+                            <button
+                              type="button"
+                              className="pos-customer-note-edit-btn"
+                              onClick={() => {
+                                setCustomerNoteDraft(customerLookup.note ?? '')
+                                setCustomerNoteEditing(true)
+                              }}
+                            >
+                              {customerLookup.note ? '✎ ویرایش هشدار مشتری' : '＋ ثبت هشدار مشتری'}
+                            </button>
+                          )
+                        ) : null}
                         {customerLookup.totalDebtAmount > 0 ? (
                           <div className="pos-customer-debt-alert" role="alert" aria-live="assertive">
                             <div className="pos-debt-alert-head">

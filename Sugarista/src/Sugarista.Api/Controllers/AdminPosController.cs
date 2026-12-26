@@ -23,6 +23,8 @@ public sealed record UpdateManagerNoteBody(string? ManagerNote);
 
 public sealed record UpdateCustomerNoteBody(string? Note);
 
+public sealed record UpsertCustomerNoteByPhoneBody(string CustomerPhone, string? CustomerName, string? Note);
+
 public sealed record PosCustomerSearchItemDto(
     Guid Id,
     string PersianName,
@@ -113,6 +115,30 @@ public class AdminPosController : ApiControllerBase
             new UpdatePosCustomerNoteCommand(customerId, body.Note),
             cancellationToken);
         return Ok(new { customerId, note });
+    }
+
+    [HttpPut("customers/note-by-phone")]
+    [RequireAnyPermission(
+        AdminPermissions.Pos.Create,
+        AdminPermissions.Pos.Update,
+        AdminPermissions.Pos.Pay,
+        AdminPermissions.Orders.Update,
+        AdminPermissions.Customers.Update)]
+    public async Task<ActionResult<UpsertPosCustomerNoteByPhoneResultDto>> UpsertCustomerNoteByPhone(
+        [FromBody] UpsertCustomerNoteByPhoneBody body,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await Mediator.Send(
+                new UpsertPosCustomerNoteByPhoneCommand(body.CustomerPhone, body.CustomerName, body.Note),
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (DomainException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     /// <summary>

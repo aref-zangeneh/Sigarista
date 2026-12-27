@@ -470,4 +470,10 @@ public class SiteSettings : BaseAuditableEntity
 
     /// <summary>Whether subtle CSS-only ambient particles (snow/petals/sparkles) are shown for the seasonal theme.</summary>
     public bool SeasonalThemeParticlesEnabled { get; set; } = true;
+
+    /// <summary>
+    /// When true, items that are currently unavailable / out-of-stock (effective IsOrderable == false)
+    /// are completely hidden from the customer-facing digital menu, while remaining visible in POS and Admin.
+    /// </summary>
+    public bool HideUnavailableItemsInPublicMenu { get; set; }
 }

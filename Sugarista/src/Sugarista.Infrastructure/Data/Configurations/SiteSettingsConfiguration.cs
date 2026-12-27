@@ -77,5 +77,6 @@ public class SiteSettingsConfiguration : IEntityTypeConfiguration<SiteSettings>
         builder.Property(settings => settings.SeasonalThemeEnabled).HasDefaultValue(false).IsRequired();
         builder.Property(settings => settings.SeasonalThemeBannerText).HasMaxLength(240).HasDefaultValue(string.Empty).IsRequired();
         builder.Property(settings => settings.SeasonalThemeParticlesEnabled).HasDefaultValue(true).IsRequired();
+        builder.Property(settings => settings.HideUnavailableItemsInPublicMenu).HasDefaultValue(false).IsRequired();
     }
 }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.MenuItems.Bundles;
 using Sugarista.Application.MenuItems.Bundles.Commands.ReplaceMenuItemBundle;
 using Sugarista.Application.MenuItems.Bundles.Queries.GetMenuItemBundle;
@@ -301,5 +303,44 @@ public class AdminMenuItemsController : ApiControllerBase
     {
         await Mediator.Send(new DeleteMenuItemCommand(id), cancellationToken);
         return NoContent();
+    }
+
+    public sealed record PublicMenuVisibilitySettingsDto(bool HideUnavailableItemsInPublicMenu);
+
+    [HttpGet("public-visibility-settings")]
+    [RequireAnyPermission(AdminPermissions.MenuItems.View, AdminPermissions.SiteSettings.View)]
+    public async Task<ActionResult<PublicMenuVisibilitySettingsDto>> GetPublicVisibilitySettings(
+        [FromServices] IApplicationDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        var hideUnavailable = await dbContext.SiteSettings
+            .AsNoTracking()
+            .Select(s => (bool?)s.HideUnavailableItemsInPublicMenu)
+            .FirstOrDefaultAsync(cancellationToken) ?? false;
+
+        return Ok(new PublicMenuVisibilitySettingsDto(hideUnavailable));
+    }
+
+    [HttpPut("public-visibility-settings")]
+    [RequireAnyPermission(AdminPermissions.MenuItems.Update, AdminPermissions.SiteSettings.Update)]
+    public async Task<ActionResult<PublicMenuVisibilitySettingsDto>> UpdatePublicVisibilitySettings(
+        [FromServices] IApplicationDbContext dbContext,
+        [FromBody] PublicMenuVisibilitySettingsDto request,
+        CancellationToken cancellationToken)
+    {
+        var settings = await dbContext.SiteSettings
+            .OrderBy(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (settings is null)
+        {
+            settings = new Sugarista.Domain.Entities.SiteSettings();
+            dbContext.SiteSettings.Add(settings);
+        }
+
+        settings.HideUnavailableItemsInPublicMenu = request.HideUnavailableItemsInPublicMenu;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(new PublicMenuVisibilitySettingsDto(settings.HideUnavailableItemsInPublicMenu));
     }
 }

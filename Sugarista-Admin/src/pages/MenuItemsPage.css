@@ -940,3 +940,61 @@
     display: none;
   }
 }
+
+.mi-public-visibility-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface, rgba(148, 163, 184, 0.08));
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mi-public-visibility-bar.is-active {
+  border-color: rgba(170, 49, 113, 0.45);
+  background: rgba(170, 49, 113, 0.07);
+}
+
+.mi-public-visibility-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.mi-public-visibility-copy strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--heading, var(--text));
+}
+
+.mi-public-visibility-copy span {
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.mi-public-visibility-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mi-public-visibility-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mi-public-visibility-bar.is-active .mi-public-visibility-status {
+  color: var(--accent);
+}

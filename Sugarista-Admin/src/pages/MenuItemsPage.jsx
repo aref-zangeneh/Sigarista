@@ -111,6 +111,10 @@ export function MenuItemsPage() {
   const canCreate = hasPermission(session, PERMISSIONS['menu-items'].create)
   const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
   const canDelete = hasPermission(session, PERMISSIONS['menu-items'].delete)
+  const canTogglePublicUnavailable =
+    canUpdate || hasPermission(session, PERMISSIONS['site-settings'].update)
+  const [hideUnavailableInPublicMenu, setHideUnavailableInPublicMenu] = useState(false)
+  const [hideUnavailableSaving, setHideUnavailableSaving] = useState(false)
   const [pricingItems, setPricingItems] = useState([])
   const [pricingLoading, setPricingLoading] = useState(true)
   const [markupByItem, setMarkupByItem] = useState({})
@@ -132,6 +136,51 @@ export function MenuItemsPage() {
 
     return () => window.clearTimeout(timeoutId)
   }, [menuItemFilters])
+
+  useEffect(() => {
+    if (!session?.token) {
+      return undefined
+    }
+    let active = true
+    apiRequest('/admin/menu-items/public-visibility-settings', { token: session.token })
+      .then((res) => {
+        if (active) {
+          setHideUnavailableInPublicMenu(Boolean(res?.hideUnavailableItemsInPublicMenu))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [apiRequest, session?.token])
+
+  const handleToggleHideUnavailableInPublicMenu = useCallback(
+    async (nextValue) => {
+      if (!canTogglePublicUnavailable || hideUnavailableSaving) return
+      setHideUnavailableSaving(true)
+      setError('')
+      setMessage('')
+      try {
+        const res = await apiRequest('/admin/menu-items/public-visibility-settings', {
+          method: 'PUT',
+          token: session.token,
+          body: { hideUnavailableItemsInPublicMenu: nextValue },
+        })
+        const saved = Boolean(res?.hideUnavailableItemsInPublicMenu)
+        setHideUnavailableInPublicMenu(saved)
+        setMessage(
+          saved
+            ? 'آیتم‌های ناموجود از این پس در منوی مشتری مخفی می‌شوند (در POS همچنان نمایش داده می‌شوند).'
+            : 'نمایش آیتم‌های ناموجود در منوی مشتری دوباره فعال شد.',
+        )
+      } catch (err) {
+        setError(getReadableError(err))
+      } finally {
+        setHideUnavailableSaving(false)
+      }
+    },
+    [apiRequest, canTogglePublicUnavailable, getReadableError, hideUnavailableSaving, session?.token, setError, setMessage],
+  )
 
   useEffect(() => {
     if (!session?.token) {
@@ -1315,6 +1364,31 @@ export function MenuItemsPage() {
                 </button>
               ) : null}
             </div>
+          </div>
+          <div className={`mi-public-visibility-bar ${hideUnavailableInPublicMenu ? 'is-active' : ''}`}>
+            <div className="mi-public-visibility-copy">
+              <strong>مخفی‌کردن خودکار آیتم‌های ناموجود در منوی مشتری</strong>
+              <span>
+                {hideUnavailableInPublicMenu
+                  ? 'روشن — آیتم‌های ناموجود یا غیرقابل سفارش در منوی دیجیتال مشتری نمایش داده نمی‌شوند (در POS و پنل مدیریت بدون تغییر باقی می‌مانند).'
+                  : 'خاموش — آیتم‌های ناموجود در منوی دیجیتال مشتری نمایش داده می‌شوند.'}
+              </span>
+            </div>
+            <label className="mi-public-visibility-switch">
+              <input
+                type="checkbox"
+                checked={hideUnavailableInPublicMenu}
+                disabled={!canTogglePublicUnavailable || hideUnavailableSaving}
+                onChange={(event) => handleToggleHideUnavailableInPublicMenu(event.target.checked)}
+              />
+              <span className="mi-public-visibility-status">
+                {hideUnavailableSaving
+                  ? 'در حال ذخیره...'
+                  : hideUnavailableInPublicMenu
+                    ? 'فعال (فقط منوی مشتری)'
+                    : 'غیرفعال'}
+              </span>
+            </label>
           </div>
           <MenuItemsFilterPanel
             filters={menuItemFilters}

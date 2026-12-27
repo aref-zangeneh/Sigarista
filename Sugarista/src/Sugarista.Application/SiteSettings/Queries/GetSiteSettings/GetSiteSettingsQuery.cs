@@ -144,6 +144,7 @@ public record SiteSettingsDto
     public DateTimeOffset? SeasonalThemeEndsAt { get; init; }
     public string SeasonalThemeBannerText { get; init; } = string.Empty;
     public bool SeasonalThemeParticlesEnabled { get; init; } = true;
+    public bool HideUnavailableItemsInPublicMenu { get; init; }
     /// <summary>Server-evaluated effective theme key ("default" when disabled or outside scheduled window).</summary>
     public string ActiveSeasonalThemeKey { get; init; } = "default";
     public ResolvedReceiptLayout? ReceiptLayout { get; init; }
@@ -293,7 +294,8 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
                 SeasonalThemeStartsAt = settings.SeasonalThemeStartsAt,
                 SeasonalThemeEndsAt = settings.SeasonalThemeEndsAt,
                 SeasonalThemeBannerText = settings.SeasonalThemeBannerText,
-                SeasonalThemeParticlesEnabled = settings.SeasonalThemeParticlesEnabled
+                SeasonalThemeParticlesEnabled = settings.SeasonalThemeParticlesEnabled,
+                HideUnavailableItemsInPublicMenu = settings.HideUnavailableItemsInPublicMenu
             })
             .FirstOrDefaultAsync(cancellationToken);
 

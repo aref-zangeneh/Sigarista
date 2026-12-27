@@ -147,4 +147,52 @@ public class CategoryPublicMenuVisibilityTests
         Assert.Equal(catHiddenItem.Id, hiddenItems.Items.First().Id);
         Assert.False(hiddenItems.Items.First().CategoryShowInPublicMenu);
     }
+
+    [Fact]
+    public async Task HideUnavailableItemsInPublicMenu_HidesOutOfStockAndNonOrderable_OnlyInPublicMenu_NotInPos()
+    {
+        await using var db = CreateDb();
+        var settings = new Domain.Entities.SiteSettings
+        {
+            HideUnavailableItemsInPublicMenu = true,
+        };
+        db.SiteSettings.Add(settings);
+
+        var cat = new Category("desserts", "دسرها", 1, isActive: true, imageUrl: null, showInPublicMenu: true);
+        db.Categories.Add(cat);
+
+        var available = BuildItem(cat.Id, "کیک شکلاتی", "Choc Cake", 150_000m, showInPublicMenu: true);
+        var manuallyUnavailable = new MenuItem(
+            cat.Id, "تارت توت‌فرنگی", "Berry Tart", "", null, [], null, 0m,
+            isOrderable: false, 5, null, [], null,
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            [], null, false, "", "BT", 2, true, 160_000m);
+        var outOfStock = BuildItem(cat.Id, "چیزکیک", "Cheesecake", 180_000m, showInPublicMenu: true);
+        db.MenuItems.AddRange(available, manuallyUnavailable, outOfStock);
+
+        var zeroStock = new MenuItemStock(outOfStock.Id, minAlertQuantity: 1m);
+        db.MenuItemStocks.Add(zeroStock);
+        await db.SaveChangesAsync();
+
+        var handler = new GetPublicMenuQueryHandler(db);
+
+        // Customer digital menu (IncludeHiddenFromPublicMenu = false): ONLY available item is returned
+        var publicMenu = await handler.Handle(new GetPublicMenuQuery(IncludeHiddenFromPublicMenu: false), CancellationToken.None);
+        Assert.Single(publicMenu.Items);
+        Assert.Equal(available.Id, publicMenu.Items.First().Id);
+
+        // POS menu (IncludeHiddenFromPublicMenu = true): ALL 3 items remain visible!
+        var posMenu = await handler.Handle(new GetPublicMenuQuery(IncludeHiddenFromPublicMenu: true), CancellationToken.None);
+        Assert.Equal(3, posMenu.Items.Count);
+        Assert.Contains(posMenu.Items, i => i.Id == available.Id && i.IsOrderable);
+        Assert.Contains(posMenu.Items, i => i.Id == manuallyUnavailable.Id && !i.IsOrderable);
+        Assert.Contains(posMenu.Items, i => i.Id == outOfStock.Id && !i.IsOrderable);
+
+        // Turn toggle OFF -> Customer digital menu shows all 3 items again
+        settings.HideUnavailableItemsInPublicMenu = false;
+        await db.SaveChangesAsync();
+
+        var publicMenuWhenOff = await handler.Handle(new GetPublicMenuQuery(IncludeHiddenFromPublicMenu: false), CancellationToken.None);
+        Assert.Equal(3, publicMenuWhenOff.Items.Count);
+    }
 }

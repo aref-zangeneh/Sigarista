@@ -602,6 +602,29 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
             })
             .ToList();
 
+        if (!request.IncludeHiddenFromPublicMenu)
+        {
+            var hideUnavailable = false;
+            try
+            {
+                hideUnavailable = await _dbContext.SiteSettings
+                    .AsNoTracking()
+                    .Select(s => (bool?)s.HideUnavailableItemsInPublicMenu)
+                    .FirstOrDefaultAsync(cancellationToken) ?? false;
+            }
+            catch (Exception)
+            {
+                // Keep /api/menu working on databases that have not received the
+                // HideUnavailableItemsInPublicMenu migration yet.
+                hideUnavailable = false;
+            }
+
+            if (hideUnavailable)
+            {
+                items = items.Where(item => item.IsOrderable).ToList();
+            }
+        }
+
         List<PublicAddonItemDto> addons;
 
         try

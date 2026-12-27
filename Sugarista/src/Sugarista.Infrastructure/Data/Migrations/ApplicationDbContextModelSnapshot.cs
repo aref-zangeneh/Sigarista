@@ -8296,6 +8296,11 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("HideUnavailableItemsInPublicMenu")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("HowToOrderLabel")
                         .IsRequired()
                         .HasMaxLength(100)

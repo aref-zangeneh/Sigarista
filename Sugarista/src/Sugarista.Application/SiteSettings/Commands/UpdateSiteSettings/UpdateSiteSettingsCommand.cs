@@ -50,6 +50,7 @@ public record UpdateSiteSettingsCommand : IRequest<Guid>
     public string FooterCallLabel { get; init; } = string.Empty;
     public bool IsOnlineSalesEnabled { get; init; } = true;
     public string OnlineSalesNotice { get; init; } = string.Empty;
+    public bool? HideUnavailableItemsInPublicMenu { get; init; }
 
     /// <summary>Event/occasion banner toggle — off = the banner is gone entirely.</summary>
     public bool EventBannerEnabled { get; init; }
@@ -406,6 +407,10 @@ public class UpdateSiteSettingsCommandHandler : IRequestHandler<UpdateSiteSettin
         settings.OrderAlertSoundEnabled = request.OrderAlertSoundEnabled;
         settings.OrderAlertSoundIntervalSeconds = request.OrderAlertSoundIntervalSeconds;
         settings.IsBlogEnabled = request.IsBlogEnabled;
+        if (request.HideUnavailableItemsInPublicMenu.HasValue)
+        {
+            settings.HideUnavailableItemsInPublicMenu = request.HideUnavailableItemsInPublicMenu.Value;
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

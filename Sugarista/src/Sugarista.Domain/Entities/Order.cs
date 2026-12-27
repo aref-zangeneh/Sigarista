@@ -759,6 +759,66 @@ public class Order : BaseAuditableEntity
         return createdPayments;
     }
 
+    /// <summary>
+    /// Applies a post-payment amendment to a paid POS standard order after lines/discounts
+    /// have been updated, updating TotalAmount &amp; AmountPaid while keeping Status=Paid.
+    /// When <paramref name="differenceAmount"/> &gt; 0, records a new paid OrderPayment leg
+    /// for the extra collected difference and returns it so EF tracks the insert cleanly.
+    /// </summary>
+    public OrderPayment? ApplyPaidOrderAmendment(
+        decimal newTotalAmount,
+        decimal differenceAmount,
+        PosPaymentMethod? settlementMethod,
+        string? settlementReference = null)
+    {
+        if (Status != OrderStatus.Paid)
+        {
+            throw new DomainException("فقط سفارش‌های پرداخت‌شده قابل اصلاح و تسویه مابه‌التفاوت هستند.");
+        }
+
+        if (IsNonRevenue)
+        {
+            throw new DomainException("سفارش‌های رایگان یا مصرف داخلی قابل تسویه مابه‌التفاوت نیستند.");
+        }
+
+        var safeTotal = Math.Max(0m, Math.Round(newTotalAmount, 2, MidpointRounding.AwayFromZero));
+        TotalAmount = safeTotal;
+        AmountPaid = safeTotal;
+        PaidAt ??= DateTimeOffset.UtcNow;
+
+        if (differenceAmount > 0m)
+        {
+            var method = settlementMethod
+                ?? throw new DomainException("برای دریافت مابه‌التفاوت، انتخاب روش پرداخت الزامی است.");
+            if (method is not (PosPaymentMethod.Cash or PosPaymentMethod.Card or PosPaymentMethod.CardToCard or PosPaymentMethod.Wallet))
+            {
+                throw new DomainException("روش دریافت مابه‌التفاوت باید نقدی، کارت‌خوان، کارت به کارت یا کیف پول باشد.");
+            }
+
+            if (PaymentMethod.HasValue && PaymentMethod.Value != method)
+            {
+                PaymentMethod = PosPaymentMethod.Split;
+            }
+            else if (!PaymentMethod.HasValue)
+            {
+                PaymentMethod = method;
+            }
+
+            var payment = new OrderPayment(
+                Id,
+                $"pos-amend-{Payments.Count + 1}",
+                "مابه‌التفاوت اصلاح سفارش",
+                Math.Round(differenceAmount, 2, MidpointRounding.AwayFromZero),
+                $"POS-AMEND-{Guid.NewGuid():N}",
+                method);
+            payment.MarkPaid(settlementReference);
+            Payments.Add(payment);
+            return payment;
+        }
+
+        return null;
+    }
+
     public void ConfigureOrderKind(OrderKind orderKind, string? reason = null)
     {
         OrderKind = orderKind;

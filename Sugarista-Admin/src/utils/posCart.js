@@ -119,6 +119,7 @@ export function computeCustomerClubPreview({
   siteSettings = null,
   redeemPoints = 0,
   discountCode = '',
+  excludedAutoDiscounts = [],
 }) {
   const safeItemsTotal = Math.max(0, Number(itemsTotal) || 0)
   let remainingOrderTotal = Math.max(0, Number(grandTotalBeforeDiscounts) || safeItemsTotal)
@@ -128,11 +129,23 @@ export function computeCustomerClubPreview({
       ? Math.max(0, Number(customerLookup.remainingDailyDiscountAllowance))
       : null
 
-  const breakdown = []
+  const excludedSet = new Set(
+    (Array.isArray(excludedAutoDiscounts) ? excludedAutoDiscounts : []).map((k) =>
+      String(k || '').trim().toLowerCase(),
+    ),
+  )
 
-  function applyRow(key, label, rawAmount) {
+  const breakdown = []
+  const excludedBreakdown = []
+
+  function applyRow(key, label, rawAmount, { removableAuto = false } = {}) {
     let amount = Math.max(0, Math.round(Number(rawAmount) || 0))
-    if (amount <= 0 || remainingOrderTotal <= 0) return 0
+    if (amount <= 0) return 0
+    if (removableAuto && excludedSet.has(key.toLowerCase())) {
+      excludedBreakdown.push({ key, label, potentialAmount: amount })
+      return 0
+    }
+    if (remainingOrderTotal <= 0) return 0
     amount = Math.min(amount, remainingOrderTotal)
     if (remainingCap !== null) {
       amount = Math.min(amount, remainingCap)
@@ -142,7 +155,7 @@ export function computeCustomerClubPreview({
     if (remainingCap !== null) {
       remainingCap = Math.max(0, remainingCap - amount)
     }
-    breakdown.push({ key, label, amount })
+    breakdown.push({ key, label, amount, removableAuto })
     return amount
   }
 
@@ -176,6 +189,7 @@ export function computeCustomerClubPreview({
       'stamp',
       `پاداش کارت مهر (${customerLookup.stampRewardPercent}٪)`,
       Math.round((safeItemsTotal * Number(customerLookup.stampRewardPercent)) / 100),
+      { removableAuto: true },
     )
   }
 
@@ -184,6 +198,7 @@ export function computeCustomerClubPreview({
       'tier',
       `${customerLookup.membershipTierName || 'سطح عضویت'} (${customerLookup.membershipTierDiscountPercent}٪)`,
       Math.round((safeItemsTotal * Number(customerLookup.membershipTierDiscountPercent)) / 100),
+      { removableAuto: true },
     )
   }
 
@@ -192,6 +207,7 @@ export function computeCustomerClubPreview({
       'birthday',
       `هدیهٔ تولد (${customerLookup.birthdayDiscountPercent}٪)`,
       Math.round((safeItemsTotal * Number(customerLookup.birthdayDiscountPercent)) / 100),
+      { removableAuto: true },
     )
   }
 
@@ -200,6 +216,7 @@ export function computeCustomerClubPreview({
       'group',
       `${customerLookup.activeGroupName || 'گروه مشتریان'} (${customerLookup.activeGroupDiscountPercent}٪)`,
       Math.round((safeItemsTotal * Number(customerLookup.activeGroupDiscountPercent)) / 100),
+      { removableAuto: true },
     )
   }
 
@@ -216,6 +233,7 @@ export function computeCustomerClubPreview({
     totalClubDiscount,
     afterClubTotal: remainingOrderTotal,
     breakdown,
+    excludedBreakdown,
     cappedRedeemPoints,
   }
 }
@@ -250,6 +268,7 @@ export function buildUpsertPayload({
   customPackagings = null,
   customPackagingFee = null,
   smartPackagings = null,
+  excludedAutoDiscounts = null,
 }) {
   const isNonRevenue =
     action === 'InternalUse' ||
@@ -327,6 +346,10 @@ export function buildUpsertPayload({
     orderKind: resolvedOrderKind,
     complimentaryReason: isNonRevenue ? complimentaryReason?.trim() || null : null,
     excludeFromAccounting: excludeFromAccounting === true,
+    excludedAutoDiscounts:
+      !isNonRevenue && Array.isArray(excludedAutoDiscounts) && excludedAutoDiscounts.length > 0
+        ? Array.from(new Set(excludedAutoDiscounts.map((k) => String(k || '').trim()).filter(Boolean)))
+        : null,
     manualDiscountType: hasManualDiscount ? resolvedManualType : null,
     manualDiscountValue: hasManualDiscount ? parsedManualValue : null,
     manualDiscountReason: hasManualDiscount ? manualDiscountReason?.trim() || null : null,

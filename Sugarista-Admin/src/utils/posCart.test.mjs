@@ -202,3 +202,45 @@ test('buildUpsertPayload builds PayCardToCard, PaySplit allocations, club fields
   assert.equal(cashierPayload.action, 'PayCardToCard')
   assert.equal('managerNote' in cashierPayload, false)
 })
+
+test('computeCustomerClubPreview excludes admin-removed auto discounts and exposes excludedBreakdown for restore', () => {
+  const preview = computeCustomerClubPreview({
+    itemsTotal: 200000,
+    grandTotalBeforeDiscounts: 200000,
+    customerLookup: {
+      exists: true,
+      hasActiveStampReward: true,
+      stampRewardPercent: 20,
+      membershipTierName: 'طلایی',
+      membershipTierDiscountPercent: 10,
+      isBirthdayDiscountActive: true,
+      birthdayDiscountPercent: 15,
+      activeGroupName: 'VIP',
+      activeGroupDiscountPercent: 5,
+    },
+    excludedAutoDiscounts: ['stamp', 'tier', 'birthday'],
+  })
+
+  // Only VIP group (5% = 10,000) remains active; stamp/tier/birthday are moved to excludedBreakdown
+  assert.equal(preview.totalClubDiscount, 10000)
+  assert.equal(preview.afterClubTotal, 190000)
+  assert.deepEqual(
+    preview.breakdown.map((r) => r.key),
+    ['group'],
+  )
+  assert.deepEqual(
+    preview.excludedBreakdown.map((r) => r.key),
+    ['stamp', 'tier', 'birthday'],
+  )
+
+  const payload = buildUpsertPayload({
+    serviceType: 'DineIn',
+    cart: [{ menuItemId: 'item-1', sizeKey: null, quantity: 1, modifierIds: [], optionIds: [] }],
+    action: 'PayCash',
+    excludedAutoDiscounts: ['tier', 'campaign:11111111-1111-1111-1111-111111111111', 'tier'],
+  })
+  assert.deepEqual(payload.excludedAutoDiscounts, [
+    'tier',
+    'campaign:11111111-1111-1111-1111-111111111111',
+  ])
+})

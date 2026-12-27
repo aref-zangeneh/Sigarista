@@ -84,7 +84,8 @@ public record AdminMenuItemDto(
     decimal? StockQuantity = null,
     decimal? MinStockAlert = null,
     int PriceHistoryCount = 0,
-    bool ShowInPublicMenu = true);
+    bool ShowInPublicMenu = true,
+    bool CategoryShowInPublicMenu = true);
 
 public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQuery, PaginatedList<AdminMenuItemDto>>
 {
@@ -130,7 +131,9 @@ public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQu
 
         if (request.ShowInPublicMenu is { } showInPublicMenu)
         {
-            query = query.Where(item => item.ShowInPublicMenu == showInPublicMenu);
+            query = showInPublicMenu
+                ? query.Where(item => item.ShowInPublicMenu && item.Category.ShowInPublicMenu)
+                : query.Where(item => !item.ShowInPublicMenu || !item.Category.ShowInPublicMenu);
         }
 
         if (request.Featured is { } featured)
@@ -351,7 +354,8 @@ public class GetAdminMenuItemsQueryHandler : IRequestHandler<GetAdminMenuItemsQu
                 null,
                 null,
                 0,
-                item.ShowInPublicMenu))
+                item.ShowInPublicMenu,
+                item.Category.ShowInPublicMenu))
             .ToPaginatedListAsync(pagination, cancellationToken);
 
         var pageItemIds = pageResult.Items.Select(item => item.Id).ToList();

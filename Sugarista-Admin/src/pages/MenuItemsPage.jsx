@@ -548,6 +548,7 @@ export function MenuItemsPage() {
                   {categoryOptions.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}
+                      {category.showInPublicMenu === false ? ' (فقط در POS)' : ''}
                     </option>
                   ))}
                 </select>
@@ -1169,6 +1170,11 @@ export function MenuItemsPage() {
                   <span>نمایش در منوی مشتری (خاموش = فقط در POS)</span>
                 </label>
               </div>
+              {selectedCategory?.showInPublicMenu === false ? (
+                <p className="form-hint" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                  دسته‌بندی «{selectedCategory.name}» روی حالت «فقط در POS» قرار دارد؛ بنابراین این آیتم تا زمانی که در این دسته‌بندی است در منوی مشتری نمایش داده نمی‌شود و فقط در POS فعال است.
+                </p>
+              ) : null}
               {getMenuItemOrderableError(menuItemForm) ? (
                 <p className="form-hint mi-orderable-price-hint">
                   {getMenuItemOrderableError(menuItemForm)}

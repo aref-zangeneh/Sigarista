@@ -169,7 +169,9 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
     {
         var categories = await _dbContext.Categories
             .AsNoTracking()
-            .Where(category => category.IsActive)
+            .Where(category =>
+                category.IsActive &&
+                (request.IncludeHiddenFromPublicMenu || category.ShowInPublicMenu))
             .OrderBy(category => category.DisplayOrder)
             .ThenBy(category => category.Name)
             .Select(category => new PublicMenuCategoryDto(
@@ -184,8 +186,8 @@ public class GetPublicMenuQueryHandler : IRequestHandler<GetPublicMenuQuery, Pub
             .AsNoTracking()
             .Where(item =>
                 item.IsActive &&
-                (request.IncludeHiddenFromPublicMenu || item.ShowInPublicMenu) &&
-                item.Category.IsActive)
+                item.Category.IsActive &&
+                (request.IncludeHiddenFromPublicMenu || (item.ShowInPublicMenu && item.Category.ShowInPublicMenu)))
             .OrderBy(item => item.Category.DisplayOrder)
             .ThenBy(item => item.DisplayOrder)
             .ThenBy(item => item.Name)

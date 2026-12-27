@@ -29,6 +29,14 @@ public interface IAccountingService
 
     Task PostOrderPaymentAsync(Order order, CancellationToken cancellationToken = default);
 
+    Task PostOrderAmendmentAsync(
+        Order order,
+        decimal differenceAmount,
+        PosPaymentMethod? settlementMethod,
+        decimal deltaCogs,
+        string? reason = null,
+        CancellationToken cancellationToken = default);
+
     Task UpdateOrderPaymentMethodAccountingAsync(Order order, CancellationToken cancellationToken = default);
 
     Task RemoveOrderJournalEntriesAsync(Guid orderId, CancellationToken cancellationToken = default);
@@ -330,6 +338,105 @@ internal sealed class AccountingService : IAccountingService
         {
             entry.AddLine(new JournalLine(entry.Id, cogsAccount.Id, cogs, 0, "Cost of goods sold"));
             entry.AddLine(new JournalLine(entry.Id, inventoryAccount.Id, 0, cogs, "Inventory reduction"));
+        }
+
+        entry.ValidateBalanced();
+        await AddAndSaveJournalEntryAsync(entry, entryDate, cancellationToken);
+    }
+
+    /// <summary>
+    /// Posts a balanced incremental adjustment journal entry when a paid POS order is amended
+    /// (collect extra payment from customer, refund difference to customer, and/or adjust COGS).
+    /// Historical journal entries remain immutable.
+    /// </summary>
+    public async Task PostOrderAmendmentAsync(
+        Order order,
+        decimal differenceAmount,
+        PosPaymentMethod? settlementMethod,
+        decimal deltaCogs,
+        string? reason = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (order.IsExcludedFromAccounting || order.IsNonRevenue)
+        {
+            return;
+        }
+
+        var roundedDiff = Math.Round(differenceAmount, 2, MidpointRounding.AwayFromZero);
+        var roundedCogs = Math.Round(deltaCogs, 2, MidpointRounding.AwayFromZero);
+        if (roundedDiff == 0m && roundedCogs == 0m)
+        {
+            return;
+        }
+
+        await EnsureAccountsSeededAsync(cancellationToken);
+
+        var cashAccount = await GetAccountAsync(AccountingAccountCodes.Cash, cancellationToken);
+        var cardAccount = await GetAccountAsync(AccountingAccountCodes.CardReceivable, cancellationToken);
+        var walletLiabilityAccount = await GetAccountAsync(AccountingAccountCodes.CustomerWalletLiability, cancellationToken);
+        var revenueAccount = await GetAccountAsync(AccountingAccountCodes.SalesRevenue, cancellationToken);
+        var cogsAccount = await GetAccountAsync(AccountingAccountCodes.CostOfGoodsSold, cancellationToken);
+        var inventoryAccount = await GetAccountAsync(AccountingAccountCodes.Inventory, cancellationToken);
+
+        var entryDate = DateOnly.FromDateTime(_dateTime.UtcNow.UtcDateTime);
+        var reference = await NextReferenceAsync(entryDate, cancellationToken);
+        var directionLabel = roundedDiff > 0m
+            ? "دریافت مابه‌التفاوت اصلاح سفارش"
+            : roundedDiff < 0m
+                ? "استرداد مابه‌التفاوت اصلاح سفارش"
+                : "تعدیل بهای تمام‌شده اصلاح سفارش";
+        var description = string.IsNullOrWhiteSpace(reason)
+            ? $"{directionLabel} #{order.TrackingCode}"
+            : $"{directionLabel} #{order.TrackingCode} ({reason.Trim()})";
+
+        var entry = new JournalEntry(
+            reference,
+            entryDate,
+            JournalSourceType.OrderPayment,
+            description,
+            order.Id);
+
+        if (roundedDiff != 0m)
+        {
+            var effectiveMethod = settlementMethod ?? order.PaymentMethod ?? PosPaymentMethod.Cash;
+            var settlementAccount = effectiveMethod switch
+            {
+                PosPaymentMethod.Cash => cashAccount,
+                PosPaymentMethod.Wallet => walletLiabilityAccount,
+                _ => cardAccount,
+            };
+            var methodLabel = effectiveMethod switch
+            {
+                PosPaymentMethod.Cash => "نقدی صندوق",
+                PosPaymentMethod.Card => "کارت‌خوان (POS)",
+                PosPaymentMethod.CardToCard => "کارت به کارت",
+                PosPaymentMethod.Wallet => "کیف پول مشتری",
+                _ => "حساب بانکی",
+            };
+
+            if (roundedDiff > 0m)
+            {
+                entry.AddLine(new JournalLine(entry.Id, settlementAccount.Id, roundedDiff, 0m, $"دریافت مابه‌التفاوت ({methodLabel})"));
+                entry.AddLine(new JournalLine(entry.Id, revenueAccount.Id, 0m, roundedDiff, "افزایش درآمد فروش (اصلاح سفارش)"));
+            }
+            else
+            {
+                var refund = Math.Abs(roundedDiff);
+                entry.AddLine(new JournalLine(entry.Id, revenueAccount.Id, refund, 0m, "کاهش درآمد فروش (استرداد اصلاح سفارش)"));
+                entry.AddLine(new JournalLine(entry.Id, settlementAccount.Id, 0m, refund, $"استرداد مابه‌التفاوت ({methodLabel})"));
+            }
+        }
+
+        if (roundedCogs > 0m)
+        {
+            entry.AddLine(new JournalLine(entry.Id, cogsAccount.Id, roundedCogs, 0m, "افزایش بهای تمام‌شده (اصلاح سفارش)"));
+            entry.AddLine(new JournalLine(entry.Id, inventoryAccount.Id, 0m, roundedCogs, "کاهش موجودی انبار (اصلاح سفارش)"));
+        }
+        else if (roundedCogs < 0m)
+        {
+            var restored = Math.Abs(roundedCogs);
+            entry.AddLine(new JournalLine(entry.Id, inventoryAccount.Id, restored, 0m, "بازگشت موجودی انبار (اصلاح سفارش)"));
+            entry.AddLine(new JournalLine(entry.Id, cogsAccount.Id, 0m, restored, "کاهش بهای تمام‌شده (اصلاح سفارش)"));
         }
 
         entry.ValidateBalanced();

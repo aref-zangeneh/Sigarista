@@ -6,6 +6,7 @@ using Sugarista.Api.Authorization;
 using Sugarista.Application.Affiliates.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Pos;
+using Sugarista.Application.Pos.Commands.AmendPaidPosOrder;
 using Sugarista.Application.Pos.Commands.CancelPosOrder;
 using Sugarista.Application.Pos.Commands.CopyPosOrder;
 using Sugarista.Application.Pos.Commands.UpdatePosCustomerNote;
@@ -14,6 +15,7 @@ using Sugarista.Application.Pos.Commands.UpsertPosOrder;
 using Sugarista.Application.Pos.Queries.GetPosBootstrap;
 using Sugarista.Application.Pos.Queries.GetPosCustomerByPhone;
 using Sugarista.Application.Pos.Queries.GetPosOrder;
+using Sugarista.Application.Pos.Queries.PreviewPosAutoDiscounts;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Exceptions;
 
@@ -97,6 +99,15 @@ public class AdminPosController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(new GetPosCustomerByPhoneQuery(phone), cancellationToken));
+    }
+
+    [HttpPost("discounts/preview-auto")]
+    [RequirePermission(AdminPermissions.Pos.View)]
+    public async Task<ActionResult<IReadOnlyList<PosAutoDiscountPreviewDto>>> PreviewAutoDiscounts(
+        [FromBody] PreviewPosAutoDiscountsQuery query,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(query, cancellationToken));
     }
 
     [HttpPut("customers/{customerId:guid}/note")]
@@ -270,6 +281,26 @@ public class AdminPosController : ApiControllerBase
         return Ok(await Mediator.Send(
             command with { OrderId = id, ServedByAdminUserId = adminUserId },
             cancellationToken));
+    }
+
+    [HttpPost("orders/{id:guid}/amend")]
+    [RequireAnyPermission(AdminPermissions.Pos.Update, AdminPermissions.Orders.Update)]
+    public async Task<ActionResult<AmendPaidPosOrderResultDto>> AmendPaidOrder(
+        Guid id,
+        [FromBody] AmendPaidPosOrderCommand command,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var adminUserId = ResolveAdminUserId();
+            return Ok(await Mediator.Send(
+                command with { OrderId = id, AmendedByAdminUserId = adminUserId },
+                cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPatch("orders/{id:guid}/manager-note")]

@@ -134,7 +134,7 @@ public class AdminCostControlController : ApiControllerBase
                 CategoryId: m.CategoryId,
                 CategoryName: m.Category?.Name ?? "سایر",
                 IsActive: m.IsActive,
-                ShowInPublicMenu: m.ShowInPublicMenu,
+                ShowInPublicMenu: m.ShowInPublicMenu && (m.Category == null || m.Category.ShowInPublicMenu),
                 SellingPrice: sellingPrice,
                 PurchasePrice: m.PurchasePrice,
                 DineInRecipeCost: Math.Round(dineInRecipe, 0),
@@ -177,7 +177,7 @@ public class AdminCostControlController : ApiControllerBase
                 "عدد",
                 baseMenuUnitCost.GetValueOrDefault(m.Id, 0m),
                 "menuItem",
-                !m.ShowInPublicMenu))
+                !(m.ShowInPublicMenu && (m.Category == null || m.Category.ShowInPublicMenu))))
             .ToList();
 
         return Ok(new CostControlBoardDto(

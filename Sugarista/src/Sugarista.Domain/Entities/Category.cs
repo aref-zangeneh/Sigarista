@@ -11,9 +11,15 @@ public class Category : BaseAuditableEntity
     {
     }
 
-    public Category(string slug, string name, int displayOrder, bool isActive = true, string? imageUrl = null)
+    public Category(
+        string slug,
+        string name,
+        int displayOrder,
+        bool isActive = true,
+        string? imageUrl = null,
+        bool showInPublicMenu = true)
     {
-        Update(slug, name, displayOrder, isActive, imageUrl);
+        Update(slug, name, displayOrder, isActive, imageUrl, showInPublicMenu);
     }
 
     public string Slug { get; private set; } = string.Empty;
@@ -27,9 +33,27 @@ public class Category : BaseAuditableEntity
 
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>
+    /// When false, this category and all menu items inside it are hidden from the
+    /// customer-facing digital menu while remaining fully available and orderable
+    /// in POS (as long as <see cref="IsActive"/> is true).
+    /// </summary>
+    public bool ShowInPublicMenu { get; private set; } = true;
+
     public IReadOnlyCollection<MenuItem> MenuItems => _menuItems.AsReadOnly();
 
-    public void Update(string slug, string name, int displayOrder, bool isActive, string? imageUrl)
+    public void SetShowInPublicMenu(bool showInPublicMenu)
+    {
+        ShowInPublicMenu = showInPublicMenu;
+    }
+
+    public void Update(
+        string slug,
+        string name,
+        int displayOrder,
+        bool isActive,
+        string? imageUrl,
+        bool showInPublicMenu = true)
     {
         if (string.IsNullOrWhiteSpace(slug))
         {
@@ -46,5 +70,6 @@ public class Category : BaseAuditableEntity
         ImageUrl = string.IsNullOrWhiteSpace(imageUrl) ? null : imageUrl.Trim();
         DisplayOrder = displayOrder;
         IsActive = isActive;
+        ShowInPublicMenu = showInPublicMenu;
     }
 }

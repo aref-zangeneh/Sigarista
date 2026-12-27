@@ -3891,3 +3891,237 @@
     gap: 4px;
   }
 }
+
+/* ── Admin override/remove controls for auto-applied POS discounts ── */
+.pos-discount-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pos-auto-discount-remove-btn {
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.45;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.pos-auto-discount-remove-btn:hover {
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(220, 38, 38, 0.55);
+}
+
+.pos-removed-auto-discounts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--pos-border-soft);
+}
+
+.pos-removed-auto-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--pos-muted);
+}
+
+.pos-removed-auto-label {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.pos-auto-discount-restore-btn {
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pos-auto-discount-restore-btn:hover {
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.pos-club-chip.is-excluded {
+  opacity: 0.55;
+  text-decoration: line-through;
+  border-style: dashed !important;
+}
+
+/* ── Paid Order Amendment Banner & Settlement Box ── */
+.pos-amend-trigger-btn {
+  border-color: rgba(217, 119, 6, 0.45) !important;
+  color: #b45309 !important;
+  background: rgba(245, 158, 11, 0.1) !important;
+  font-weight: 700;
+}
+
+.pos-amend-trigger-btn:hover {
+  background: rgba(245, 158, 11, 0.2) !important;
+}
+
+.pos-amend-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1.5px solid rgba(217, 119, 6, 0.45);
+}
+
+.pos-amend-banner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pos-amend-banner-info strong {
+  font-size: 0.82rem;
+  color: #92400e;
+}
+
+.pos-amend-banner-info small {
+  font-size: 0.72rem;
+  color: var(--pos-muted);
+}
+
+.pos-amend-cancel-btn {
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: var(--pos-surface);
+  color: #92400e;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pos-amend-settlement-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--pos-paper);
+  border: 1.5px solid rgba(217, 119, 6, 0.35);
+}
+
+.pos-amend-diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pos-amend-prev-label {
+  font-size: 0.75rem;
+  color: var(--pos-muted);
+}
+
+.pos-amend-diff-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pos-amend-diff-badge.is-collect {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.pos-amend-diff-badge.is-refund {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+  border: 1px solid rgba(225, 29, 72, 0.35);
+}
+
+.pos-amend-diff-badge.is-even {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--pos-ink);
+  border: 1px solid var(--pos-border);
+}
+
+.pos-amend-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+}
+
+.pos-amend-method-btn {
+  border: 1px solid var(--pos-border);
+  background: var(--pos-surface);
+  color: var(--pos-ink);
+  border-radius: 9px;
+  padding: 7px 6px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pos-amend-method-btn.active {
+  border-color: var(--pos-green);
+  background: var(--pos-green-soft);
+  color: var(--pos-green);
+  box-shadow: 0 0 0 1px var(--pos-green);
+}
+
+.pos-amend-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pos-amend-inputs .pos-meta-input {
+  font-size: 0.76rem;
+  padding: 6px 9px;
+}
+
+.pos-amend-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+}
+
+.pos-amend-submit-btn {
+  font-size: 0.8rem !important;
+  padding: 10px 12px !important;
+  justify-content: center;
+}
+
+.pos-amend-submit-btn.is-refund {
+  background: linear-gradient(135deg, #be123c, #e11d48) !important;
+  border-color: #be123c !important;
+}
+
+.pos-amend-abort-btn {
+  font-size: 0.78rem !important;
+  padding: 10px 12px !important;
+}

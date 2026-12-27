@@ -20,9 +20,13 @@ public class AdminCategoriesController : ApiControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
         [FromQuery] string? search = null,
+        [FromQuery] bool? isActive = null,
+        [FromQuery] bool? showInPublicMenu = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await Mediator.Send(new GetAdminCategoriesQuery(page, pageSize, search), cancellationToken));
+        return Ok(await Mediator.Send(
+            new GetAdminCategoriesQuery(page, pageSize, search, isActive, showInPublicMenu),
+            cancellationToken));
     }
 
     [HttpGet("options")]

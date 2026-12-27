@@ -19,6 +19,10 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .HasMaxLength(150)
             .IsRequired();
 
+        builder.Property(category => category.ShowInPublicMenu)
+            .IsRequired()
+            .HasDefaultValue(true);
+
         builder.HasMany(category => category.MenuItems)
             .WithOne(item => item.Category)
             .HasForeignKey(item => item.CategoryId)

@@ -149,7 +149,8 @@ public record PosOrderDetailDto(
     string? ManualDiscountAppliedBy = null,
     Guid? CustomerId = null,
     IReadOnlyCollection<PosPaymentLegDto>? PaymentLegs = null,
-    string? ManagerNote = null);
+    string? ManagerNote = null,
+    decimal PreservedBurnedDiscountTotal = 0m);
 
 public record PosOrderLineDto(
     Guid Id,

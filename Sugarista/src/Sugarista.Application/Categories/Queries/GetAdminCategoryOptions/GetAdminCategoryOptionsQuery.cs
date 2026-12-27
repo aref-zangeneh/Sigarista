@@ -4,7 +4,7 @@ namespace Sugarista.Application.Categories.Queries.GetAdminCategoryOptions;
 
 public record GetAdminCategoryOptionsQuery : IRequest<IReadOnlyCollection<AdminCategoryOptionDto>>;
 
-public record AdminCategoryOptionDto(Guid Id, string Name);
+public record AdminCategoryOptionDto(Guid Id, string Name, bool ShowInPublicMenu = true, bool IsActive = true);
 
 public class GetAdminCategoryOptionsQueryHandler : IRequestHandler<GetAdminCategoryOptionsQuery, IReadOnlyCollection<AdminCategoryOptionDto>>
 {
@@ -23,7 +23,11 @@ public class GetAdminCategoryOptionsQueryHandler : IRequestHandler<GetAdminCateg
             .AsNoTracking()
             .OrderBy(category => category.DisplayOrder)
             .ThenBy(category => category.Name)
-            .Select(category => new AdminCategoryOptionDto(category.Id, category.Name))
+            .Select(category => new AdminCategoryOptionDto(
+                category.Id,
+                category.Name,
+                category.ShowInPublicMenu,
+                category.IsActive))
             .ToListAsync(cancellationToken);
     }
 }

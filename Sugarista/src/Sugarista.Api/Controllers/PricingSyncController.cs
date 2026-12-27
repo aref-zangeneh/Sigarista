@@ -37,7 +37,7 @@ public class PricingSyncController : ControllerBase
 
         if (!includeHidden)
         {
-            query = query.Where(m => m.ShowInPublicMenu);
+            query = query.Where(m => m.ShowInPublicMenu && m.Category.ShowInPublicMenu);
         }
 
         var items = await query
@@ -133,7 +133,7 @@ public class PricingSyncController : ControllerBase
                 EnglishName: m.EnglishName,
                 CategoryName: m.Category?.Name ?? "سایر",
                 IsActive: m.IsActive,
-                ShowInPublicMenu: m.ShowInPublicMenu,
+                ShowInPublicMenu: m.ShowInPublicMenu && (m.Category == null || m.Category.ShowInPublicMenu),
                 Currency: "TOMAN",
                 SellingPrice: Math.Round(sellingPrice, 0, MidpointRounding.AwayFromZero),
                 PurchasePrice: m.PurchasePrice.HasValue ? Math.Round(m.PurchasePrice.Value, 0, MidpointRounding.AwayFromZero) : null,

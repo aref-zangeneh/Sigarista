@@ -44,9 +44,23 @@ export function buildCategoryColumns({ toPersianNumber, editCategory, handleDele
       cell: ({ getValue }) => toPersianNumber(getValue()),
     },
     {
-      accessorKey: 'isActive',
-      header: 'وضعیت',
-      cell: ({ getValue }) => (getValue() ? 'فعال' : 'مخفی'),
+      id: 'status',
+      header: 'وضعیت نمایش',
+      accessorFn: (row) => `${row.isActive} ${row.showInPublicMenu !== false}`,
+      cell: ({ row }) => (
+        <>
+          {!row.original.isActive
+            ? 'مخفی (کلاً غیرفعال)'
+            : row.original.showInPublicMenu === false
+              ? 'فقط در POS'
+              : 'نمایش در منو و POS'}
+          {row.original.isActive && row.original.showInPublicMenu === false ? (
+            <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
+              مخفی از منوی مشتری
+            </div>
+          ) : null}
+        </>
+      ),
     },
     {
       id: 'actions',
@@ -152,12 +166,16 @@ export function buildMenuItemColumns({
           <>
             {!row.original.isActive
               ? 'مخفی (کلاً غیرفعال)'
-              : row.original.showInPublicMenu === false
+              : row.original.showInPublicMenu === false || row.original.categoryShowInPublicMenu === false
                 ? 'فقط در POS'
                 : 'نمایش در منو و POS'}
             {row.original.isActive && row.original.showInPublicMenu === false ? (
               <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
                 مخفی از منوی مشتری
+              </div>
+            ) : row.original.isActive && row.original.categoryShowInPublicMenu === false ? (
+              <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
+                مخفی از منوی مشتری (از طریق دسته‌بندی)
               </div>
             ) : null}
             <div className="table-subtext">

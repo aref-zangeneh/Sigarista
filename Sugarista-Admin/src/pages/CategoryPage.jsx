@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { ImageUploader } from '../components/ImageUploader'
 import { GeminiDraftButton } from '../components/GeminiDraftButton.jsx'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './CategoryPage.css'
+
+const VISIBILITY_FILTERS = [
+  { key: 'all', label: 'همه' },
+  { key: 'public', label: 'نمایش در منو و POS' },
+  { key: 'posOnly', label: 'فقط در POS' },
+  { key: 'inactive', label: 'غیرفعال' },
+]
 
 export function CategoryPage() {
   const {
@@ -22,7 +29,15 @@ export function CategoryPage() {
   const canUpdate = hasPermission(session, PERMISSIONS.categories.update)
   const canSave = categoryForm.id ? canUpdate : canCreate
   const [modalOpen, setModalOpen] = useState(false)
+  const [visibilityFilter, setVisibilityFilter] = useState('all')
   const prevReloadTokenRef = useRef(tableReloadToken)
+
+  const categoryQueryParams = useMemo(() => {
+    if (visibilityFilter === 'public') return { isActive: 'true', showInPublicMenu: 'true' }
+    if (visibilityFilter === 'posOnly') return { isActive: 'true', showInPublicMenu: 'false' }
+    if (visibilityFilter === 'inactive') return { isActive: 'false' }
+    return {}
+  }, [visibilityFilter])
 
   // Open modal automatically when the user clicks "ویرایش" on a table row
   useEffect(() => {
@@ -78,12 +93,28 @@ export function CategoryPage() {
           ) : null}
         </div>
 
+        <div className="category-filter-pills" role="tablist" aria-label="فیلتر وضعیت نمایش دسته‌بندی‌ها">
+          {VISIBILITY_FILTERS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={visibilityFilter === tab.key}
+              className={`category-filter-pill ${visibilityFilter === tab.key ? 'active' : ''}`}
+              onClick={() => setVisibilityFilter(tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         <PaginatedAdminTable
           apiPath="/admin/categories"
           token={session.token}
           columns={categoryColumns}
           enabled
           reloadToken={tableReloadToken}
+          extraParams={categoryQueryParams}
           searchPlaceholder="جستجو در دسته‌بندی‌ها..."
         />
       </section>
@@ -179,6 +210,30 @@ export function CategoryPage() {
                   />
                   <span>دسته‌بندی فعال باشد</span>
                 </label>
+              </div>
+
+              <div className="category-visibility-box">
+                <label
+                  className="checkbox-row"
+                  title="در صورت برداشتن این تیک، این دسته‌بندی و تمام آیتم‌های داخل آن از منوی دیجیتال مشتری مخفی می‌شوند اما در صندوق فروش (POS) کاملاً فعال و قابل فروش می‌مانند."
+                >
+                  <input
+                    type="checkbox"
+                    checked={categoryForm.showInPublicMenu !== false}
+                    onChange={(event) =>
+                      setCategoryForm((currentForm) => ({
+                        ...currentForm,
+                        showInPublicMenu: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>نمایش در منوی مشتری (خاموش = فقط در POS)</span>
+                </label>
+                <p className="category-visibility-hint">
+                  {categoryForm.showInPublicMenu === false
+                    ? 'این دسته‌بندی و تمام آیتم‌های داخل آن در منوی دیجیتال مشتری نمایش داده نمی‌شوند، اما در POS کاملاً فعال و قابل سفارش هستند.'
+                    : 'این دسته‌بندی و آیتم‌های فعال آن هم در منوی دیجیتال مشتری و هم در POS نمایش داده می‌شوند.'}
+                </p>
               </div>
 
               <div className="form-section">

@@ -100,7 +100,44 @@ public record UpsertPosOrderCommand(
     IReadOnlyCollection<PosSmartPackagingLineRequest>? SmartPackagings = null,
     IReadOnlyCollection<Guid>? SettleDebtOrderIds = null,
     decimal? ManualExtraAmount = null,
-    string? ManualExtraReason = null) : IRequest<UpsertPosOrderResultDto>;
+    string? ManualExtraReason = null,
+    IReadOnlyCollection<string>? ExcludedAutoDiscounts = null) : IRequest<UpsertPosOrderResultDto>;
+
+public static class PosAutoDiscountExclusions
+{
+    public const string Stamp = "stamp";
+    public const string Tier = "tier";
+    public const string Birthday = "birthday";
+    public const string Group = "group";
+    public const string AllCampaigns = "all_campaigns";
+    public const string CampaignPrefix = "campaign:";
+
+    public static string ForCampaign(Guid discountId) => $"{CampaignPrefix}{discountId:D}";
+
+    public static HashSet<string> Normalize(IReadOnlyCollection<string>? keys)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (keys is null)
+        {
+            return set;
+        }
+
+        foreach (var raw in keys)
+        {
+            var trimmed = raw?.Trim();
+            if (!string.IsNullOrWhiteSpace(trimmed))
+            {
+                set.Add(trimmed);
+            }
+        }
+
+        return set;
+    }
+
+    public static bool IsCampaignExcluded(HashSet<string> excluded, Guid? discountId) =>
+        excluded.Contains(AllCampaigns) ||
+        (discountId.HasValue && excluded.Contains(ForCampaign(discountId.Value)));
+}
 
 public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCommand>
 {
@@ -228,6 +265,15 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             !_currentUserService.HasPermission(AdminPermissions.Accounting.Update))
         {
             throw new DomainException("شما مجوز ثبت سفارش خارج از حسابداری را ندارید.");
+        }
+
+        var excludedAutoDiscounts = PosAutoDiscountExclusions.Normalize(request.ExcludedAutoDiscounts);
+        if (excludedAutoDiscounts.Count > 0 &&
+            !_currentUserService.IsSuperAdmin &&
+            !_currentUserService.HasPermission(AdminPermissions.Pos.ApplyManualDiscount) &&
+            !_currentUserService.HasPermission(AdminPermissions.Discounts.Update))
+        {
+            throw new DomainException("شما مجوز حذف یا لغو تخفیف‌های خودکار در صندوق را ندارید.");
         }
 
         var splitBillMode = ResolveSplitBillMode(request);
@@ -503,6 +549,13 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     continue;
                 }
 
+                // Allow authorized admins to explicitly exclude/revert auto-applied campaign discounts
+                if (string.IsNullOrWhiteSpace(application.Code) &&
+                    PosAutoDiscountExclusions.IsCampaignExcluded(excludedAutoDiscounts, application.DiscountId))
+                {
+                    continue;
+                }
+
                 var scopes = application.LineShares
                     .GroupBy(share => categoryByMenuItem.GetValueOrDefault(share.MenuItemId))
                     .Select(group => new DiscountScopeAmount(group.Key, group.Sum(share => share.Amount)))
@@ -580,8 +633,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 }
             }
 
-            // 3. Stamp Card Reward (only burned at final payment when no manual discount code was typed)
+            // 3. Stamp Card Reward (only burned at final payment when no manual discount code was typed and not excluded by admin)
             if (isPaidRevenueAction &&
+                !excludedAutoDiscounts.Contains(PosAutoDiscountExclusions.Stamp) &&
                 string.IsNullOrWhiteSpace(request.DiscountCode) &&
                 customer is not null &&
                 siteSettings is { StampCardEnabled: true } &&
@@ -599,7 +653,8 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
 
             // 4. Membership Tier Standing Discount
-            if (customer is not null &&
+            if (!excludedAutoDiscounts.Contains(PosAutoDiscountExclusions.Tier) &&
+                customer is not null &&
                 siteSettings is { MembershipTiersEnabled: true } &&
                 customer.MembershipTierId is not null)
             {
@@ -617,7 +672,8 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
 
             // 5. Birthday Automatic Benefit
-            if (customer is not null &&
+            if (!excludedAutoDiscounts.Contains(PosAutoDiscountExclusions.Birthday) &&
+                customer is not null &&
                 siteSettings is { BirthdayDiscountEnabled: true, BirthdayDiscountMode: BirthdayDiscountMode.Automatic } &&
                 siteSettings.BirthdayDiscountPercent > 0 &&
                 customer.DateOfBirth is not null &&
@@ -631,7 +687,8 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
 
             // 6. Customer Group Standing Discount
-            if (customer is not null)
+            if (!excludedAutoDiscounts.Contains(PosAutoDiscountExclusions.Group) &&
+                customer is not null)
             {
                 var groupMembership = await CustomerGroupService.GetActiveMembershipAsync(
                     _dbContext, customer.Id, cancellationToken);

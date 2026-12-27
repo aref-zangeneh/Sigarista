@@ -25,6 +25,7 @@ export const emptyCategoryForm = {
   imageUrl: '',
   displayOrder: 0,
   isActive: true,
+  showInPublicMenu: true,
 }
 
 export const emptyMenuItemForm = {

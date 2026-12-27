@@ -4,10 +4,23 @@ using Sugarista.Application.Common.Models;
 
 namespace Sugarista.Application.Categories.Queries.GetAdminCategories;
 
-public record GetAdminCategoriesQuery(int Page = 1, int PageSize = 25, string? Search = null)
+public record GetAdminCategoriesQuery(
+    int Page = 1,
+    int PageSize = 25,
+    string? Search = null,
+    bool? IsActive = null,
+    bool? ShowInPublicMenu = null)
     : IRequest<PaginatedList<AdminCategoryDto>>;
 
-public record AdminCategoryDto(Guid Id, string Slug, string Name, int DisplayOrder, bool IsActive, int ItemCount, string? ImageUrl);
+public record AdminCategoryDto(
+    Guid Id,
+    string Slug,
+    string Name,
+    int DisplayOrder,
+    bool IsActive,
+    int ItemCount,
+    string? ImageUrl,
+    bool ShowInPublicMenu = true);
 
 public class GetAdminCategoriesQueryHandler : IRequestHandler<GetAdminCategoriesQuery, PaginatedList<AdminCategoryDto>>
 {
@@ -32,6 +45,16 @@ public class GetAdminCategoriesQueryHandler : IRequestHandler<GetAdminCategories
                 category.Slug.ToLower().Contains(search));
         }
 
+        if (request.IsActive is { } isActive)
+        {
+            query = query.Where(category => category.IsActive == isActive);
+        }
+
+        if (request.ShowInPublicMenu is { } showInPublicMenu)
+        {
+            query = query.Where(category => category.ShowInPublicMenu == showInPublicMenu);
+        }
+
         return await query
             .OrderBy(category => category.DisplayOrder)
             .ThenBy(category => category.Name)
@@ -42,7 +65,8 @@ public class GetAdminCategoriesQueryHandler : IRequestHandler<GetAdminCategories
                 category.DisplayOrder,
                 category.IsActive,
                 category.MenuItems.Count,
-                category.ImageUrl))
+                category.ImageUrl,
+                category.ShowInPublicMenu))
             .ToPaginatedListAsync(pagination, cancellationToken);
     }
 }

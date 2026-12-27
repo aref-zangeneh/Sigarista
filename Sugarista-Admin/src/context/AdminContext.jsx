@@ -1437,6 +1437,7 @@ export function AdminProvider({ children }) {
           imageUrl: categoryForm.imageUrl || null,
           displayOrder: Number(categoryForm.displayOrder),
           isActive: categoryForm.isActive,
+          showInPublicMenu: categoryForm.showInPublicMenu !== false,
         },
       })
 
@@ -1841,6 +1842,7 @@ export function AdminProvider({ children }) {
       imageUrl: category.imageUrl ?? '',
       displayOrder: category.displayOrder,
       isActive: category.isActive,
+      showInPublicMenu: category.showInPublicMenu ?? true,
     })
     navigate('/category')
   }

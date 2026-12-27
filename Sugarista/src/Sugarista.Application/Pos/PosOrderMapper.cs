@@ -73,7 +73,10 @@ public static class PosOrderMapper
             order.ManualDiscountAppliedBy,
             order.CustomerId,
             MapPaymentLegs(order),
-            includeManagerNote ? order.ManagerNote : null);
+            includeManagerNote ? order.ManagerNote : null,
+            order.Discounts
+                .Where(d => d.Kind is OrderDiscountKind.LoyaltyPoints or OrderDiscountKind.StampCard or OrderDiscountKind.Subscription)
+                .Sum(d => d.Amount));
     }
 
     public static PosOrderLineDto ToLine(OrderLine line)

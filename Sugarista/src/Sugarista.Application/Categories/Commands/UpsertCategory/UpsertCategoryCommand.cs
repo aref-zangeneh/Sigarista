@@ -11,7 +11,8 @@ public record UpsertCategoryCommand(
     string Name,
     int DisplayOrder,
     bool IsActive,
-    string? ImageUrl = null) : IRequest<Guid>;
+    string? ImageUrl = null,
+    bool ShowInPublicMenu = true) : IRequest<Guid>;
 
 public class UpsertCategoryCommandValidator : AbstractValidator<UpsertCategoryCommand>
 {
@@ -61,12 +62,12 @@ public class UpsertCategoryCommandHandler : IRequestHandler<UpsertCategoryComman
                 ?? throw new KeyNotFoundException("Category was not found.");
 
             existingCategory.Update(
-                normalizedSlug, request.Name, request.DisplayOrder, request.IsActive, imageUrl);
+                normalizedSlug, request.Name, request.DisplayOrder, request.IsActive, imageUrl, request.ShowInPublicMenu);
         }
         else
         {
             _dbContext.Categories.Add(new Category(
-                normalizedSlug, request.Name, request.DisplayOrder, request.IsActive, imageUrl));
+                normalizedSlug, request.Name, request.DisplayOrder, request.IsActive, imageUrl, request.ShowInPublicMenu));
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);

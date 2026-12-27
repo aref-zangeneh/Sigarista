@@ -186,6 +186,7 @@ export function buildPosReceiptBundle(input) {
     settledDebts = null,
     manualExtraAmount = 0,
     manualExtraReason = '',
+    amendment = null,
   } = input
 
   const layout = siteSettings?.receiptLayout ?? {}
@@ -362,9 +363,45 @@ export function buildPosReceiptBundle(input) {
     }
   })
 
+  const rawAmendment =
+    amendment ??
+    (result?.direction || result?.differenceDirection
+      ? {
+          previousTotal: result.previousTotalAmount,
+          newTotal: result.newTotalAmount ?? result.totalAmount,
+          differenceAmount: result.differenceAmount,
+          direction: result.direction ?? result.differenceDirection,
+          settlementMethod: result.settlementMethod,
+          settlementReference: result.settlementReference,
+          reason: result.reason,
+        }
+      : null)
+  const normalizedAmendment = rawAmendment
+    ? {
+        previousTotal: Number(rawAmendment.previousTotal ?? 0) || 0,
+        newTotal: Number(rawAmendment.newTotal ?? totalAmount) || 0,
+        differenceAmount: Number(rawAmendment.differenceAmount ?? 0) || 0,
+        direction:
+          rawAmendment.direction ||
+          (Number(rawAmendment.differenceAmount ?? 0) > 0
+            ? 'Collect'
+            : Number(rawAmendment.differenceAmount ?? 0) < 0
+              ? 'Refund'
+              : 'Even'),
+        settlementMethod: rawAmendment.settlementMethod ?? null,
+        settlementMethodLabel: rawAmendment.settlementMethod
+          ? SHORT_LEG_LABELS[rawAmendment.settlementMethod] ??
+            PAYMENT_LABELS[rawAmendment.settlementMethod] ??
+            rawAmendment.settlementMethod
+          : null,
+        settlementReference: normalizeText(rawAmendment.settlementReference),
+        reason: normalizeText(rawAmendment.reason),
+      }
+    : null
+
   const customer = {
     type: 'customer',
-    title: subtitle,
+    title: normalizedAmendment ? 'فیش اصلاح‌شده (مشتری)' : subtitle,
     cafeName,
     footerCafeName,
     address,
@@ -414,13 +451,14 @@ export function buildPosReceiptBundle(input) {
     settledDebts: normalizedSettledDebts,
     settledDebtsTotal,
     grandTotalWithDebts,
+    amendment: normalizedAmendment,
     layout,
     lines: normalizedLines,
   }
 
   const barista = {
     type: 'barista',
-    title: 'فیش آشپزخانه / باریستا',
+    title: normalizedAmendment ? 'فیش اصلاح‌شده (آشپزخانه / باریستا)' : 'فیش آشپزخانه / باریستا',
     cafeName,
     trackingCode,
     printedAt,
@@ -428,6 +466,7 @@ export function buildPosReceiptBundle(input) {
     service,
     table,
     note,
+    amendment: normalizedAmendment,
     layout,
     lines: normalizedLines,
   }
@@ -547,6 +586,28 @@ export function formatCustomerReceiptText(receipt) {
     }
   }
   lines.push(padLine('مبلغ قابل پرداخت', `${formatPrice(receipt.totalAmount)} تومان`, width))
+  if (receipt.amendment) {
+    const am = receipt.amendment
+    const absDiff = Math.abs(Number(am.differenceAmount || 0))
+    const methodSuffix = am.settlementMethodLabel ? ` (${am.settlementMethodLabel})` : ''
+    lines.push(divider(width))
+    lines.push('*** جزئیات اصلاح سفارش ***')
+    lines.push(padLine('مبلغ قبلی سفارش', `${formatPrice(am.previousTotal)} تومان`, width))
+    lines.push(padLine('مبلغ جدید سفارش', `${formatPrice(am.newTotal)} تومان`, width))
+    if (am.direction === 'Collect' && absDiff > 0) {
+      lines.push(padLine(`مابه‌التفاوت دریافت‌شده${methodSuffix}`, `+${formatPrice(absDiff)} تومان`, width))
+    } else if (am.direction === 'Refund' && absDiff > 0) {
+      lines.push(padLine(`مابه‌التفاوت استردادشده${methodSuffix}`, `${formatPrice(absDiff)} تومان`, width))
+    } else {
+      lines.push('تغییر اقلام بدون اختلاف مبلغ')
+    }
+    if (am.settlementReference) {
+      lines.push(`کد پیگیری: ${am.settlementReference}`)
+    }
+    if (am.reason) {
+      lines.push(`توضیح اصلاح: ${am.reason}`)
+    }
+  }
   if (Array.isArray(receipt.settledDebts) && receipt.settledDebts.length > 0) {
     lines.push(divider(width))
     lines.push('تسویه بدهی قبلی (محاسبه‌شده در همین فیش):')
@@ -568,7 +629,7 @@ export function formatBaristaReceiptText(receipt) {
   const width = 32
   const lines = [
     receipt.cafeName,
-    '*** باریستا ***',
+    receipt.amendment ? '*** فیش اصلاح‌شده — باریستا ***' : '*** باریستا ***',
     divider(width),
     `سفارش #${receipt.trackingCode}`,
     `زمان: ${receipt.printedAt}`,
@@ -675,6 +736,30 @@ function buildCustomerBodyHtml(receipt) {
     ${receipt.discountTotal > 0 && receipt.manualDiscountReason ? `<div class="line-meta" style="margin-bottom:4px;">بابت تخفیف: ${escapeHtml(toPersianDigits(receipt.manualDiscountReason))}</div>` : ''}
     <div class="row total"><span>مبلغ قابل پرداخت</span><span>${escapeHtml(formatPrice(receipt.totalAmount))} تومان</span></div>
     ${
+      receipt.amendment
+        ? (() => {
+            const am = receipt.amendment
+            const absDiff = Math.abs(Number(am.differenceAmount || 0))
+            const methodLabel = am.settlementMethodLabel ? ` (${escapeHtml(am.settlementMethodLabel)})` : ''
+            const diffRow =
+              am.direction === 'Collect' && absDiff > 0
+                ? `<div class="row" style="font-weight:800;font-size:12px;margin-top:4px;"><span>مابه‌التفاوت دریافت‌شده${methodLabel}</span><span style="white-space:nowrap;">+${escapeHtml(formatPrice(absDiff))} تومان</span></div>`
+                : am.direction === 'Refund' && absDiff > 0
+                  ? `<div class="row" style="font-weight:800;font-size:12px;margin-top:4px;"><span>مابه‌التفاوت استردادشده به مشتری${methodLabel}</span><span style="white-space:nowrap;">${escapeHtml(formatPrice(absDiff))} تومان</span></div>`
+                  : `<div class="center" style="font-weight:700;font-size:11.5px;margin-top:4px;">تغییر اقلام بدون اختلاف مبلغ</div>`
+            return `<div class="receipt-box" style="text-align:right;margin:8px 0;">
+              <div style="font-weight:800;margin-bottom:4px;text-align:center;">✦ جزئیات اصلاح سفارش ✦</div>
+              <div class="row" style="font-size:11px;margin:2px 0;"><span>مبلغ قبلی سفارش</span><span>${escapeHtml(formatPrice(am.previousTotal))} تومان</span></div>
+              <div class="row" style="font-size:11px;margin:2px 0;"><span>مبلغ جدید سفارش</span><span>${escapeHtml(formatPrice(am.newTotal))} تومان</span></div>
+              <div class="divider" style="margin:5px 0;"></div>
+              ${diffRow}
+              ${am.settlementReference ? `<div class="line-meta" style="margin-top:3px;">کد پیگیری: <span dir="ltr">${escapeHtml(toPersianDigits(am.settlementReference))}</span></div>` : ''}
+              ${am.reason ? `<div class="line-meta" style="margin-top:2px;">علت اصلاح: ${escapeHtml(toPersianDigits(am.reason))}</div>` : ''}
+            </div>`
+          })()
+        : ''
+    }
+    ${
       Array.isArray(receipt.settledDebts) && receipt.settledDebts.length > 0
         ? `<div class="receipt-box" style="text-align:right;margin:8px 0;">
             <div style="font-weight:800;margin-bottom:4px;">تسویه بدهی‌های قبلی (در همین فاکتور)</div>
@@ -714,7 +799,8 @@ function buildCustomerBodyHtml(receipt) {
 function buildBaristaBodyHtml(receipt) {
   return `
     <div class="center brand">${escapeHtml(toPersianDigits(receipt.cafeName))}</div>
-    <div class="center section-title">*** فیش آشپزخانه / باریستا ***</div>
+    <div class="center section-title">${receipt.amendment ? '*** فیش اصلاح‌شده (آشپزخانه / باریستا) ***' : '*** فیش آشپزخانه / باریستا ***'}</div>
+    ${receipt.amendment ? `<div class="receipt-box" style="margin:6px 0;font-weight:800;">⚠ سفارش اصلاح شده — طبق این فیش آماده شود</div>` : ''}
     <div class="divider"></div>
     <div class="center ticket-code">#${escapeHtml(receipt.trackingCode)}</div>
     <div class="row"><span>زمان</span><span>${escapeHtml(receipt.printedAt)}</span></div>

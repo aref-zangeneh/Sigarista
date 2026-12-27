@@ -27,6 +27,7 @@ public class GetPosOrderQueryHandler : IRequestHandler<GetPosOrderQuery, PosOrde
             .Include(o => o.Payments)
             .Include(o => o.SplitShares)
             .Include(o => o.DeliveryMethod)
+            .Include(o => o.Discounts)
             .FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken)
             ?? throw new KeyNotFoundException("Order was not found.");
 

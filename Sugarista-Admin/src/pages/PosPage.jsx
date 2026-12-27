@@ -1212,6 +1212,10 @@ export function PosPage() {
 
   const [orderId, setOrderId] = useState(null)
   const [trackingCode, setTrackingCode] = useState('')
+  const [amendingPaidOrder, setAmendingPaidOrder] = useState(null)
+  const [amendSettlementMethod, setAmendSettlementMethod] = useState('Card')
+  const [amendSettlementRef, setAmendSettlementRef] = useState('')
+  const [amendReason, setAmendReason] = useState('')
   const [cart, setCart] = useState([])
   const [serviceType, setServiceType] = useState('DineIn')
   const [customerName, setCustomerName] = useState('')
@@ -1256,6 +1260,8 @@ export function PosPage() {
   const [manualDiscountType, setManualDiscountType] = useState('Amount') // 'Amount' | 'Percent'
   const [manualDiscountValue, setManualDiscountValue] = useState('')
   const [manualDiscountReason, setManualDiscountReason] = useState('')
+  const [excludedAutoDiscounts, setExcludedAutoDiscounts] = useState([])
+  const [autoCampaigns, setAutoCampaigns] = useState([])
   const [salonTableId, setSalonTableId] = useState(null)
   const [deliveryMethodId, setDeliveryMethodId] = useState('')
   const [deliveryOptions, setDeliveryOptions] = useState([])
@@ -1275,8 +1281,16 @@ export function PosPage() {
   const canEditCustomerNote = canSubmit || hasPermission(session, PERMISSIONS.customers.update)
   const canDelete = hasPermission(session, PERMISSIONS.pos.delete) || hasPermission(session, PERMISSIONS.orders.delete)
   const canApplyManualDiscount = hasPermission(session, PERMISSIONS.pos.applyDiscount)
+  const canOverrideAutoDiscounts =
+    Boolean(session?.isSuperAdmin) ||
+    canApplyManualDiscount ||
+    hasPermission(session, PERMISSIONS.discounts.update)
   const canManageManagerNote = hasPermission(session, PERMISSIONS.pos.managerNote)
   const canChangePaymentMethod = hasPermission(session, PERMISSIONS.orders.changePaymentMethod)
+  const canAmendPaidOrder =
+    Boolean(session?.isSuperAdmin) ||
+    hasPermission(session, PERMISSIONS.pos.update) ||
+    hasPermission(session, PERMISSIONS.orders.update)
   const canUseComplimentary = canApplyManualDiscount || hasPermission(session, PERMISSIONS.accounting.update)
   const canExcludeFromAccounting = hasPermission(session, PERMISSIONS.accounting.update)
   const submittingRef = useRef(false)
@@ -1355,6 +1369,7 @@ export function PosPage() {
         setCustomerLookup(data)
         setCustomerNoteDraft(data?.note ?? '')
         setCustomerNoteEditing(false)
+        setExcludedAutoDiscounts((prev) => prev.filter((key) => String(key).startsWith('campaign:')))
         if (data?.persianName) {
           setCustomerName((prev) => {
             const trimmed = prev.trim()
@@ -1575,22 +1590,22 @@ export function PosPage() {
         searchRef.current?.focus()
       }
 
-      if (event.key === 'F2' && cart.length > 0) {
+      if (event.key === 'F2' && cart.length > 0 && !amendingPaidOrder) {
         event.preventDefault()
         submitOrder('Hold')
       }
 
-      if (event.key === 'F4' && cart.length > 0 && canSubmit && orderKind === 'Standard') {
+      if (event.key === 'F4' && cart.length > 0 && canSubmit && orderKind === 'Standard' && !amendingPaidOrder) {
         event.preventDefault()
         submitOrder('PayCash')
       }
 
-      if (event.key === 'F5' && cart.length > 0 && canSubmit && orderKind === 'Standard') {
+      if (event.key === 'F5' && cart.length > 0 && canSubmit && orderKind === 'Standard' && !amendingPaidOrder) {
         event.preventDefault()
         submitOrder('PayCard')
       }
 
-      if (event.key === 'F6' && cart.length > 0 && canSubmit && orderKind === 'Standard') {
+      if (event.key === 'F6' && cart.length > 0 && canSubmit && orderKind === 'Standard' && !amendingPaidOrder) {
         event.preventDefault()
         handleOpenCardToCard()
       }
@@ -1674,12 +1689,99 @@ export function PosPage() {
   const packagingFeeAmount = smartPackagingSummary?.totalCustomerCharge ?? 0
   const deliveryFee = shippingDeliveryFee + packagingFeeAmount
   const cartTotals = useMemo(() => computeCartTotals(cart, deliveryFee), [cart, deliveryFee])
+
+  const toggleExcludeAutoDiscount = useCallback(
+    (key) => {
+      if (!canOverrideAutoDiscounts || !key) return
+      const normalized = String(key).trim().toLowerCase()
+      setExcludedAutoDiscounts((prev) =>
+        prev.includes(normalized)
+          ? prev.filter((entry) => entry !== normalized)
+          : [...prev, normalized],
+      )
+    },
+    [canOverrideAutoDiscounts],
+  )
+
+  useEffect(() => {
+    if (!session?.token || orderKind !== 'Standard' || cart.length === 0) {
+      setAutoCampaigns([])
+      return undefined
+    }
+
+    let active = true
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiRequest('/admin/pos/discounts/preview-auto', {
+          method: 'POST',
+          token: session.token,
+          body: {
+            items: cart.map((line) => ({
+              menuItemId: line.menuItemId,
+              sizeKey: line.sizeKey || null,
+              quantity: Number(line.quantity) || 1,
+              unitPrice: Number(line.unitPrice) || 0,
+            })),
+            deliveryFee: Math.max(0, Number(deliveryFee) || 0),
+            customerId: customerLookup?.customerId ?? null,
+          },
+        })
+        if (active) {
+          setAutoCampaigns(Array.isArray(res) ? res : [])
+        }
+      } catch {
+        if (active) setAutoCampaigns([])
+      }
+    }, 240)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [cart, customerLookup?.customerId, deliveryFee, orderKind, session?.token])
+
+  const effectiveExcludedAutoDiscounts = useMemo(
+    () => (canOverrideAutoDiscounts ? excludedAutoDiscounts : []),
+    [canOverrideAutoDiscounts, excludedAutoDiscounts],
+  )
+
+  const autoCampaignPreview = useMemo(() => {
+    if (orderKind !== 'Standard' || autoCampaigns.length === 0) {
+      return { active: [], excluded: [], total: 0 }
+    }
+    const excludedSet = new Set(effectiveExcludedAutoDiscounts.map((k) => String(k).toLowerCase()))
+    const active = []
+    const excluded = []
+    let remaining = Math.max(0, cartTotals.grandTotal)
+    for (const item of autoCampaigns) {
+      const key = String(item.key || '').toLowerCase()
+      const rawAmount = Math.max(0, Math.round(Number(item.amount) || 0))
+      if (!key || rawAmount <= 0) continue
+      if (excludedSet.has('all_campaigns') || excludedSet.has(key)) {
+        excluded.push({ key, label: item.name || 'کمپین خودکار', potentialAmount: rawAmount })
+        continue
+      }
+      const clamped = Math.min(rawAmount, remaining)
+      if (clamped > 0) {
+        remaining -= clamped
+        active.push({ key, label: item.name || 'کمپین خودکار', amount: clamped, removableAuto: true })
+      }
+    }
+    return {
+      active,
+      excluded,
+      total: active.reduce((sum, entry) => sum + entry.amount, 0),
+    }
+  }, [orderKind, autoCampaigns, effectiveExcludedAutoDiscounts, cartTotals.grandTotal])
+
+  const grandTotalAfterAutoCampaigns = Math.max(0, cartTotals.grandTotal - autoCampaignPreview.total)
+
   const clubPreview = useMemo(
     () =>
       orderKind === 'Standard'
         ? computeCustomerClubPreview({
             itemsTotal: cartTotals.itemsTotal,
-            grandTotalBeforeDiscounts: cartTotals.grandTotal,
+            grandTotalBeforeDiscounts: grandTotalAfterAutoCampaigns,
             customerLookup,
             personalCup,
             siteSettings,
@@ -1687,9 +1789,31 @@ export function PosPage() {
               ? Math.floor(Number(customerLookup?.loyaltyPoints || 0))
               : 0,
             discountCode,
+            excludedAutoDiscounts: effectiveExcludedAutoDiscounts,
           })
-        : { totalClubDiscount: 0, afterClubTotal: cartTotals.grandTotal, breakdown: [], cappedRedeemPoints: 0 },
-    [orderKind, cartTotals.itemsTotal, cartTotals.grandTotal, customerLookup, personalCup, siteSettings, redeemLoyaltyPoints, discountCode],
+        : {
+            totalClubDiscount: 0,
+            afterClubTotal: grandTotalAfterAutoCampaigns,
+            breakdown: [],
+            excludedBreakdown: [],
+            cappedRedeemPoints: 0,
+          },
+    [
+      orderKind,
+      cartTotals.itemsTotal,
+      grandTotalAfterAutoCampaigns,
+      customerLookup,
+      personalCup,
+      siteSettings,
+      redeemLoyaltyPoints,
+      discountCode,
+      effectiveExcludedAutoDiscounts,
+    ],
+  )
+
+  const removedAutoDiscounts = useMemo(
+    () => [...autoCampaignPreview.excluded, ...(clubPreview.excludedBreakdown ?? [])],
+    [autoCampaignPreview.excluded, clubPreview.excludedBreakdown],
   )
   // Live Affiliate Coupon discount (customer discount ONLY — affiliate commission is NEVER deducted from invoice!)
   const affiliateDiscountPreview = useMemo(() => {
@@ -1729,7 +1853,7 @@ export function PosPage() {
     [canApplyManualDiscount, orderKind, afterClubAndAffiliateTotal, manualDiscountType, manualDiscountValue],
   )
   const totalCombinedDiscount =
-    clubPreview.totalClubDiscount + affiliateDiscountPreview.amount + manualDiscountPreview.amount
+    autoCampaignPreview.total + clubPreview.totalClubDiscount + affiliateDiscountPreview.amount + manualDiscountPreview.amount
   const parsedManualExtraAmount = useMemo(() => {
     if (orderKind !== 'Standard') return 0
     const cleaned = toEnglishDigits(String(manualExtraAmount ?? '')).replace(/[,،\s]/g, '')
@@ -1746,6 +1870,26 @@ export function PosPage() {
     [attachedDebts, orderKind],
   )
   const combinedPayableTotal = effectivePayableTotal + attachedDebtsTotal
+
+  const amendPreservedBurned = amendingPaidOrder
+    ? Math.max(0, Number(amendingPaidOrder.preservedBurnedDiscountTotal || 0))
+    : 0
+  const amendedNewTotal = amendingPaidOrder
+    ? Math.max(0, Math.round(effectivePayableTotal - amendPreservedBurned))
+    : effectivePayableTotal
+  const amendDifference = amendingPaidOrder
+    ? Math.round(amendedNewTotal - Number(amendingPaidOrder.previousTotalAmount || 0))
+    : 0
+  const canUseWalletForAmend = Boolean(
+    (customerLookup?.exists && customerLookup?.walletEnabled) ||
+      (amendingPaidOrder?.customerId && siteSettings?.walletEnabled !== false),
+  )
+  const effectiveAmendSettlementMethod = useMemo(() => {
+    if (amendDifference === 0) return null
+    if (amendDifference < 0 && amendSettlementMethod === 'Card') return 'Cash'
+    if (amendSettlementMethod === 'Wallet' && !canUseWalletForAmend) return 'Cash'
+    return amendSettlementMethod
+  }, [amendDifference, amendSettlementMethod, canUseWalletForAmend])
 
   const toggleAttachDebt = useCallback(
     (ord) => {
@@ -1764,6 +1908,10 @@ export function PosPage() {
   function resetCart() {
     setOrderId(null)
     setTrackingCode('')
+    setAmendingPaidOrder(null)
+    setAmendSettlementMethod('Card')
+    setAmendSettlementRef('')
+    setAmendReason('')
     setCart([])
     setCustomerName('')
     setCustomerPhone('')
@@ -1788,6 +1936,8 @@ export function PosPage() {
     setManualDiscountType('Amount')
     setManualDiscountValue('')
     setManualDiscountReason('')
+    setExcludedAutoDiscounts([])
+    setAutoCampaigns([])
     setManualExtraOpen(false)
     setManualExtraAmount('')
     setManualExtraReason('')
@@ -1874,6 +2024,10 @@ export function PosPage() {
       setOrderId(order.id)
       setTrackingCode(order.trackingCode)
       setAttachedDebts([])
+      setAmendingPaidOrder(null)
+      setAmendSettlementMethod('Card')
+      setAmendSettlementRef('')
+      setAmendReason('')
       setCustomerName(order.customerName === 'مهمان' ? '' : order.customerName)
       setCustomerPhone(order.customerPhone === 'POS' ? '' : order.customerPhone)
       autoFilledCustomerNameRef.current = order.customerName === 'مهمان' ? '' : order.customerName
@@ -1891,6 +2045,7 @@ export function PosPage() {
       setOrderKind(order.orderKind ?? 'Standard')
       setComplimentaryReason(order.complimentaryReason ?? '')
       setExcludeFromAccounting(Boolean(order.isExcludedFromAccounting))
+      setExcludedAutoDiscounts([])
       if (canApplyManualDiscount && Number(order.manualDiscountValue) > 0) {
         setManualDiscountType(order.manualDiscountType === 'Percent' ? 'Percent' : 'Amount')
         setManualDiscountValue(String(order.manualDiscountValue))
@@ -1900,9 +2055,9 @@ export function PosPage() {
         setManualDiscountType('Amount')
         setManualDiscountValue('')
         setManualDiscountReason('')
-    setManualExtraOpen(false)
-    setManualExtraAmount('')
-    setManualExtraReason('')
+        setManualExtraOpen(false)
+        setManualExtraAmount('')
+        setManualExtraReason('')
         setManualDiscountOpen(false)
       }
       setCart(orderToCart(order, items))
@@ -1912,12 +2067,167 @@ export function PosPage() {
         guestCount: order.guestCount ?? 2,
         splitShares: order.splitShares ?? [],
       })
-      setSidePanel('cart')
-      setMobilePane('order')
-      setMessage(`سفارش ${order.trackingCode} بارگذاری شد.`)
+
+      if (order.status === 'Paid' && (order.orderKind ?? 'Standard') === 'Standard' && canAmendPaidOrder) {
+        setAmendingPaidOrder({
+          orderId: order.id,
+          trackingCode: order.trackingCode,
+          previousTotalAmount: Number(order.totalAmount || 0),
+          preservedBurnedDiscountTotal: Number(order.preservedBurnedDiscountTotal || 0),
+          originalPaymentMethod: order.paymentMethod ?? null,
+          customerId: order.customerId ?? null,
+        })
+        setAmendSettlementMethod(order.paymentMethod === 'Cash' ? 'Cash' : 'Card')
+        setSidePanel('cart')
+        setMobilePane('order')
+        setMessage(`سفارش پرداخت‌شده #${order.trackingCode} آماده تغییر اقلام و تسویه مابه‌التفاوت است.`)
+      } else {
+        setSidePanel('cart')
+        setMobilePane('order')
+        setMessage(`سفارش ${order.trackingCode} بارگذاری شد.`)
+      }
     } catch (loadError) {
       setError(getReadableError(loadError))
     } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function submitAmendPaidOrder() {
+    if (!amendingPaidOrder) return
+    if (!cart.length) {
+      setError('حداقل یک آیتم در سفارش باید وجود داشته باشد.')
+      return
+    }
+    if (!canAmendPaidOrder) {
+      setError('شما مجوز تغییر سفارش پرداخت‌شده را ندارید.')
+      return
+    }
+
+    for (const line of cart) {
+      const menuItem = items.find((entry) => entry.id === line.menuItemId)
+      const missing = findMissingRequiredOptionGroup(menuItem, line.optionIds)
+      if (missing && menuItem) {
+        setError(
+          `برای «${menuItem.persianName}» انتخاب حداقل ${missing.min <= 1 ? 'یک' : toPersianNumber(missing.min)} گزینه از «${missing.group.persianName}» الزامی است.`,
+        )
+        setProductModal({ item: menuItem, initialLine: line })
+        return
+      }
+    }
+
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    setError('')
+    setMessage('')
+
+    const basePayload = buildUpsertPayload({
+      orderId: amendingPaidOrder.orderId,
+      customerName,
+      customerPhone,
+      note: orderNote,
+      serviceType,
+      salonTableId,
+      deliveryMethodId: serviceType === 'TakeAway' ? (deliveryMethodId || null) : null,
+      cart,
+      action: 'PayCard',
+      personalCup,
+      excludedAutoDiscounts: effectiveExcludedAutoDiscounts,
+      manualDiscountType: canApplyManualDiscount ? manualDiscountType : null,
+      manualDiscountValue: canApplyManualDiscount ? manualDiscountValue : null,
+      manualDiscountReason: canApplyManualDiscount ? manualDiscountReason : '',
+      managerNote: canManageManagerNote ? managerNote : undefined,
+    })
+
+    const amendBody = {
+      items: basePayload.items,
+      customerName: customerName.trim() || null,
+      customerPhone: customerPhone.trim() || null,
+      note: orderNote.trim() || null,
+      managerNote: canManageManagerNote ? managerNote : null,
+      serviceType,
+      salonTableId: serviceType === 'DineIn' ? salonTableId : null,
+      deliveryMethodId: serviceType === 'TakeAway' ? (deliveryMethodId || null) : null,
+      personalCup,
+      excludedAutoDiscounts: effectiveExcludedAutoDiscounts,
+      manualDiscountType:
+        canApplyManualDiscount && manualDiscountPreview.amount > 0 ? manualDiscountType : null,
+      manualDiscountValue:
+        canApplyManualDiscount && manualDiscountPreview.amount > 0 ? Number(manualDiscountValue) : null,
+      manualDiscountReason:
+        canApplyManualDiscount && manualDiscountPreview.amount > 0
+          ? manualDiscountReason.trim() || null
+          : null,
+      settlementMethod: amendDifference !== 0 ? effectiveAmendSettlementMethod : null,
+      settlementReference:
+        amendDifference !== 0 && effectiveAmendSettlementMethod === 'CardToCard'
+          ? amendSettlementRef.trim() || null
+          : null,
+      reason: amendReason.trim() || null,
+      amendedByAdminUserId: session?.adminUserId ?? null,
+    }
+
+    try {
+      const result = await apiRequest(`/admin/pos/orders/${amendingPaidOrder.orderId}/amend`, {
+        method: 'POST',
+        body: amendBody,
+        token: session.token,
+      })
+
+      const cartSnapshot = cart.map((line) => ({ ...line }))
+      const bundle = buildPosReceiptBundle({
+        result: {
+          ...result,
+          totalAmount: result.newTotalAmount,
+          paymentMethod: result.paymentMethod,
+          paymentLegs: result.paymentLegs ?? [],
+          orderKind: 'Standard',
+          discountTotal: result.discountTotal ?? totalCombinedDiscount,
+          manualDiscountType: manualDiscountPreview.amount > 0 ? manualDiscountType : null,
+          manualDiscountValue: manualDiscountPreview.amount > 0 ? manualDiscountPreview.value : null,
+          manualDiscountAmount: manualDiscountPreview.amount,
+          manualDiscountReason: manualDiscountPreview.amount > 0 ? manualDiscountReason : '',
+        },
+        cart: cartSnapshot,
+        customerName:
+          result.customerName && result.customerName !== 'مهمان' ? result.customerName : customerName,
+        customerPhone: result.customerPhone || customerPhone,
+        orderNote,
+        serviceType,
+        tableName: selectedTable?.name ?? null,
+        deliveryMethodName: selectedDeliveryMethod?.persianName ?? null,
+        packagingFee: packagingFeeAmount,
+        deliveryFee: shippingDeliveryFee,
+        taxTotal: cartTotals.taxTotal,
+        subtotalAmount: cartTotals.itemsTotal,
+        siteSettings,
+        amendment: {
+          previousTotal: result.previousTotalAmount,
+          newTotal: result.newTotalAmount,
+          differenceAmount: result.differenceAmount,
+          direction: result.direction,
+          settlementMethod: result.settlementMethod,
+          settlementReference: result.settlementReference,
+          reason: result.reason,
+        },
+      })
+
+      setPrintModal({ bundle, alreadyAutoQueued: true })
+      const diffAbs = Math.abs(Number(result.differenceAmount || 0))
+      const summaryMsg =
+        result.direction === 'Collect'
+          ? `سفارش #${result.trackingCode} اصلاح شد و مابه‌التفاوت +${formatPrice(diffAbs)} تومان دریافت گردید.`
+          : result.direction === 'Refund'
+            ? `سفارش #${result.trackingCode} اصلاح شد و مابه‌التفاوت ${formatPrice(diffAbs)} تومان استرداد گردید.`
+            : `سفارش #${result.trackingCode} بدون اختلاف مبلغ اصلاح شد.`
+      setMessage(summaryMsg)
+      resetCart()
+      await loadBootstrap()
+    } catch (amendError) {
+      setError(getReadableError(amendError))
+    } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -1990,6 +2300,7 @@ export function PosPage() {
       orderKind: canUseComplimentary ? orderKind : 'Standard',
       complimentaryReason: canUseComplimentary ? complimentaryReason : '',
       excludeFromAccounting: canExcludeFromAccounting ? excludeFromAccounting : false,
+      excludedAutoDiscounts: effectiveExcludedAutoDiscounts,
       manualDiscountType: canApplyManualDiscount ? manualDiscountType : null,
       manualDiscountValue: canApplyManualDiscount ? manualDiscountValue : null,
       manualDiscountReason: canApplyManualDiscount ? manualDiscountReason : '',
@@ -2608,6 +2919,31 @@ export function PosPage() {
           <div className="pos-sidebar-body">
             {sidePanel === 'cart' ? (
               <>
+                {amendingPaidOrder ? (
+                  <div className="pos-amend-banner" role="status" aria-live="polite">
+                    <div className="pos-amend-banner-info">
+                      <strong>
+                        ✎ در حال تغییر سفارش پرداخت‌شده{' '}
+                        <span dir="ltr">#{amendingPaidOrder.trackingCode}</span>
+                      </strong>
+                      <small>
+                        مبلغ پرداخت‌شده قبلی: {formatPrice(amendingPaidOrder.previousTotalAmount)} تومان
+                        {amendPreservedBurned > 0
+                          ? ` · تخفیف امتیاز/اشتراک محفوظ: ${formatPrice(amendPreservedBurned)} ت`
+                          : ''}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="pos-amend-cancel-btn"
+                      onClick={resetCart}
+                      disabled={submitting}
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                ) : null}
+
                 {/* مشخصات فشرده و تمیز سفارش */}
                 <div className="pos-meta-card">
                   <div className="pos-service-toggle" role="group" aria-label="نوع سرو">
@@ -2833,30 +3169,104 @@ export function PosPage() {
                         ) : null}
                         <div className="pos-club-chips">
                           {customerLookup.membershipTierName ? (
-                            <span className="pos-club-chip">
-                              🏅 {customerLookup.membershipTierName}
-                              {customerLookup.membershipTierDiscountPercent > 0
-                                ? ` (${toPersianNumber(customerLookup.membershipTierDiscountPercent)}٪)`
-                                : ''}
-                            </span>
+                            canOverrideAutoDiscounts && customerLookup.membershipTierDiscountPercent > 0 ? (
+                              <button
+                                type="button"
+                                className={`pos-club-chip pos-club-chip--action ${
+                                  effectiveExcludedAutoDiscounts.includes('tier') ? 'is-excluded' : ''
+                                }`}
+                                onClick={() => toggleExcludeAutoDiscount('tier')}
+                                title={
+                                  effectiveExcludedAutoDiscounts.includes('tier')
+                                    ? 'کلیک برای بازگرداندن تخفیف سطح عضویت'
+                                    : 'کلیک برای حذف تخفیف خودکار سطح عضویت در این سفارش'
+                                }
+                              >
+                                🏅 {customerLookup.membershipTierName} (
+                                {toPersianNumber(customerLookup.membershipTierDiscountPercent)}٪)
+                                {effectiveExcludedAutoDiscounts.includes('tier') ? ' · حذف‌شده ↺' : ' ×'}
+                              </button>
+                            ) : (
+                              <span className="pos-club-chip">
+                                🏅 {customerLookup.membershipTierName}
+                                {customerLookup.membershipTierDiscountPercent > 0
+                                  ? ` (${toPersianNumber(customerLookup.membershipTierDiscountPercent)}٪)`
+                                  : ''}
+                              </span>
+                            )
                           ) : null}
                           {customerLookup.activeGroupName ? (
-                            <span className="pos-club-chip">
-                              👥 {customerLookup.activeGroupName}
-                              {customerLookup.activeGroupDiscountPercent > 0
-                                ? ` (${toPersianNumber(customerLookup.activeGroupDiscountPercent)}٪)`
-                                : ''}
-                            </span>
+                            canOverrideAutoDiscounts && customerLookup.activeGroupDiscountPercent > 0 ? (
+                              <button
+                                type="button"
+                                className={`pos-club-chip pos-club-chip--action ${
+                                  effectiveExcludedAutoDiscounts.includes('group') ? 'is-excluded' : ''
+                                }`}
+                                onClick={() => toggleExcludeAutoDiscount('group')}
+                                title={
+                                  effectiveExcludedAutoDiscounts.includes('group')
+                                    ? 'کلیک برای بازگرداندن تخفیف گروه مشتری'
+                                    : 'کلیک برای حذف تخفیف خودکار گروه مشتری در این سفارش'
+                                }
+                              >
+                                👥 {customerLookup.activeGroupName} (
+                                {toPersianNumber(customerLookup.activeGroupDiscountPercent)}٪)
+                                {effectiveExcludedAutoDiscounts.includes('group') ? ' · حذف‌شده ↺' : ' ×'}
+                              </button>
+                            ) : (
+                              <span className="pos-club-chip">
+                                👥 {customerLookup.activeGroupName}
+                                {customerLookup.activeGroupDiscountPercent > 0
+                                  ? ` (${toPersianNumber(customerLookup.activeGroupDiscountPercent)}٪)`
+                                  : ''}
+                              </span>
+                            )
                           ) : null}
                           {customerLookup.isBirthdayDiscountActive ? (
-                            <span className="pos-club-chip pos-club-chip--highlight">
-                              🎂 هدیه تولد ({toPersianNumber(customerLookup.birthdayDiscountPercent)}٪)
-                            </span>
+                            canOverrideAutoDiscounts ? (
+                              <button
+                                type="button"
+                                className={`pos-club-chip pos-club-chip--highlight pos-club-chip--action ${
+                                  effectiveExcludedAutoDiscounts.includes('birthday') ? 'is-excluded' : ''
+                                }`}
+                                onClick={() => toggleExcludeAutoDiscount('birthday')}
+                                title={
+                                  effectiveExcludedAutoDiscounts.includes('birthday')
+                                    ? 'کلیک برای بازگرداندن هدیه تولد'
+                                    : 'کلیک برای حذف تخفیف خودکار تولد در این سفارش'
+                                }
+                              >
+                                🎂 هدیه تولد ({toPersianNumber(customerLookup.birthdayDiscountPercent)}٪)
+                                {effectiveExcludedAutoDiscounts.includes('birthday') ? ' · حذف‌شده ↺' : ' ×'}
+                              </button>
+                            ) : (
+                              <span className="pos-club-chip pos-club-chip--highlight">
+                                🎂 هدیه تولد ({toPersianNumber(customerLookup.birthdayDiscountPercent)}٪)
+                              </span>
+                            )
                           ) : null}
                           {customerLookup.hasActiveStampReward ? (
-                            <span className="pos-club-chip pos-club-chip--highlight">
-                              🎫 پاداش کارت وفاداری ({toPersianNumber(customerLookup.stampRewardPercent)}٪)
-                            </span>
+                            canOverrideAutoDiscounts ? (
+                              <button
+                                type="button"
+                                className={`pos-club-chip pos-club-chip--highlight pos-club-chip--action ${
+                                  effectiveExcludedAutoDiscounts.includes('stamp') ? 'is-excluded' : ''
+                                }`}
+                                onClick={() => toggleExcludeAutoDiscount('stamp')}
+                                title={
+                                  effectiveExcludedAutoDiscounts.includes('stamp')
+                                    ? 'کلیک برای بازگرداندن پاداش کارت وفاداری'
+                                    : 'کلیک برای حذف پاداش خودکار کارت وفاداری در این سفارش (پاداش مشتری محفوظ می‌ماند)'
+                                }
+                              >
+                                🎫 پاداش کارت وفاداری ({toPersianNumber(customerLookup.stampRewardPercent)}٪)
+                                {effectiveExcludedAutoDiscounts.includes('stamp') ? ' · حذف‌شده ↺' : ' ×'}
+                              </button>
+                            ) : (
+                              <span className="pos-club-chip pos-club-chip--highlight">
+                                🎫 پاداش کارت وفاداری ({toPersianNumber(customerLookup.stampRewardPercent)}٪)
+                              </span>
+                            )
                           ) : null}
                           {customerLookup.loyaltyEnabled && customerLookup.loyaltyPoints > 0 ? (
                             <button
@@ -3818,6 +4228,18 @@ export function PosPage() {
                         <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => reprintOrder(order.id)}>
                           چاپ فیش
                         </button>
+                        {canAmendPaidOrder &&
+                        order.status === 'Paid' &&
+                        (order.orderKind ?? 'Standard') === 'Standard' ? (
+                          <button
+                            type="button"
+                            className="pos-secondary-button pos-btn-sm pos-amend-trigger-btn"
+                            title="تغییر اقلام سفارش، تسویه مابه‌التفاوت و صدور فیش مجدد"
+                            onClick={() => loadOrder(order.id)}
+                          >
+                            ✎ تغییر سفارش
+                          </button>
+                        ) : null}
                         {canChangePaymentMethod &&
                         order.orderKind === 'Standard' &&
                         order.paymentMethod !== 'Wallet' &&
@@ -3831,9 +4253,11 @@ export function PosPage() {
                             تغییر پرداخت
                           </button>
                         ) : null}
-                        <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => loadOrder(order.id)}>
-                          بارگذاری
-                        </button>
+                        {!(order.status === 'Paid' && (order.orderKind ?? 'Standard') === 'Standard') ? (
+                          <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => loadOrder(order.id)}>
+                            بارگذاری
+                          </button>
+                        ) : null}
                         <button type="button" className="pos-secondary-button pos-btn-sm" onClick={() => copyOrder(order.id)}>
                           تکرار
                         </button>
@@ -3881,7 +4305,10 @@ export function PosPage() {
 
             <div className="pos-totals-box">
               {orderKind === 'Standard' &&
-              (totalCombinedDiscount > 0 || cartTotals.taxTotal > 0 || deliveryFee > 0) ? (
+              (totalCombinedDiscount > 0 ||
+                removedAutoDiscounts.length > 0 ||
+                cartTotals.taxTotal > 0 ||
+                deliveryFee > 0) ? (
                 <div className="pos-totals-breakdown">
                   {totalCombinedDiscount > 0 ? (
                     <div className="pos-total-row">
@@ -3907,12 +4334,61 @@ export function PosPage() {
                       <span>{formatPrice(shippingDeliveryFee)} ت</span>
                     </div>
                   ) : null}
+                  {autoCampaignPreview.active.map((row) => (
+                    <div key={row.key} className="pos-total-row pos-discount-row">
+                      <span>✨ {row.label} (خودکار)</span>
+                      <span className="pos-discount-row-end">
+                        <strong>−{formatPrice(row.amount)} ت</strong>
+                        {canOverrideAutoDiscounts ? (
+                          <button
+                            type="button"
+                            className="pos-auto-discount-remove-btn"
+                            title="حذف و لغو این تخفیف خودکار برای سفارش فعلی"
+                            onClick={() => toggleExcludeAutoDiscount(row.key)}
+                          >
+                            × حذف
+                          </button>
+                        ) : null}
+                      </span>
+                    </div>
+                  ))}
                   {clubPreview.breakdown.map((row) => (
                     <div key={row.key} className="pos-total-row pos-discount-row">
                       <span>{row.label}</span>
-                      <strong>−{formatPrice(row.amount)} ت</strong>
+                      <span className="pos-discount-row-end">
+                        <strong>−{formatPrice(row.amount)} ت</strong>
+                        {canOverrideAutoDiscounts && row.removableAuto ? (
+                          <button
+                            type="button"
+                            className="pos-auto-discount-remove-btn"
+                            title="حذف و لغو این تخفیف خودکار برای سفارش فعلی"
+                            onClick={() => toggleExcludeAutoDiscount(row.key)}
+                          >
+                            × حذف
+                          </button>
+                        ) : null}
+                      </span>
                     </div>
                   ))}
+                  {canOverrideAutoDiscounts && removedAutoDiscounts.length > 0 ? (
+                    <div className="pos-removed-auto-discounts" aria-label="تخفیف‌های خودکار حذف‌شده">
+                      {removedAutoDiscounts.map((item) => (
+                        <div key={item.key} className="pos-removed-auto-chip">
+                          <span className="pos-removed-auto-label">
+                            {item.label} (−{formatPrice(item.potentialAmount)} ت)
+                          </span>
+                          <button
+                            type="button"
+                            className="pos-auto-discount-restore-btn"
+                            onClick={() => toggleExcludeAutoDiscount(item.key)}
+                            title="بازگرداندن این تخفیف خودکار"
+                          >
+                            ↺ بازگرداندن
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                   {affiliateDiscountPreview.amount > 0 && affiliatePreview ? (
                     <div className="pos-total-row pos-discount-row">
                       <span>
@@ -3980,20 +4456,139 @@ export function PosPage() {
               ) : null}
               <div className="pos-total-row pos-grand-total-row">
                 <span className="pos-grand-total-label">
-                  {orderKind === 'InternalUse'
-                    ? 'مبلغ دریافتی (مصرف داخلی)'
-                    : orderKind === 'Complimentary'
-                      ? 'مبلغ دریافتی (مهمان / رایگان)'
-                      : attachedDebts.length > 0
-                        ? 'جمع کل پرداختی (با بدهی)'
-                        : 'جمع کل قابل پرداخت'}
+                  {amendingPaidOrder
+                    ? 'مبلغ جدید سفارش'
+                    : orderKind === 'InternalUse'
+                      ? 'مبلغ دریافتی (مصرف داخلی)'
+                      : orderKind === 'Complimentary'
+                        ? 'مبلغ دریافتی (مهمان / رایگان)'
+                        : attachedDebts.length > 0
+                          ? 'جمع کل پرداختی (با بدهی)'
+                          : 'جمع کل قابل پرداخت'}
                 </span>
                 <strong className="pos-grand-total-value">
-                  {orderKind === 'Standard' ? formatPrice(combinedPayableTotal) : '۰'} <small>تومان</small>
+                  {amendingPaidOrder
+                    ? formatPrice(amendedNewTotal)
+                    : orderKind === 'Standard'
+                      ? formatPrice(combinedPayableTotal)
+                      : '۰'}{' '}
+                  <small>تومان</small>
                 </strong>
               </div>
             </div>
 
+            {amendingPaidOrder ? (
+              <div className="pos-amend-settlement-box">
+                <div className="pos-amend-diff-row">
+                  <span className="pos-amend-prev-label">
+                    قبلی: <strong>{formatPrice(amendingPaidOrder.previousTotalAmount)} ت</strong>
+                  </span>
+                  <span
+                    className={`pos-amend-diff-badge ${
+                      amendDifference > 0
+                        ? 'is-collect'
+                        : amendDifference < 0
+                          ? 'is-refund'
+                          : 'is-even'
+                    }`}
+                  >
+                    {amendDifference > 0
+                      ? `دریافت مابه‌التفاوت: +${formatPrice(amendDifference)} ت`
+                      : amendDifference < 0
+                        ? `استرداد به مشتری: ${formatPrice(Math.abs(amendDifference))} ت`
+                        : 'بدون اختلاف مبلغ (تعویض برابر)'}
+                  </span>
+                </div>
+
+                {amendDifference !== 0 ? (
+                  <div className="pos-amend-methods" role="radiogroup" aria-label="روش تسویه مابه‌التفاوت">
+                    <button
+                      type="button"
+                      className={`pos-amend-method-btn ${effectiveAmendSettlementMethod === 'Cash' ? 'active' : ''}`}
+                      onClick={() => setAmendSettlementMethod('Cash')}
+                    >
+                      💵 نقد
+                    </button>
+                    {amendDifference > 0 ? (
+                      <button
+                        type="button"
+                        className={`pos-amend-method-btn ${effectiveAmendSettlementMethod === 'Card' ? 'active' : ''}`}
+                        onClick={() => setAmendSettlementMethod('Card')}
+                      >
+                        💳 کارت‌خوان
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={`pos-amend-method-btn ${effectiveAmendSettlementMethod === 'CardToCard' ? 'active' : ''}`}
+                      onClick={() => setAmendSettlementMethod('CardToCard')}
+                    >
+                      📲 کارت به کارت
+                    </button>
+                    {canUseWalletForAmend ? (
+                      <button
+                        type="button"
+                        className={`pos-amend-method-btn ${effectiveAmendSettlementMethod === 'Wallet' ? 'active' : ''}`}
+                        onClick={() => setAmendSettlementMethod('Wallet')}
+                        title={
+                          amendDifference > 0
+                            ? `کسر از کیف پول مشتری${customerLookup?.walletBalance != null ? ` (موجودی: ${formatPrice(customerLookup.walletBalance)} ت)` : ''}`
+                            : 'واریز مابه‌التفاوت به کیف پول مشتری'
+                        }
+                      >
+                        👛 {amendDifference < 0 ? 'واریز به کیف پول' : 'کیف پول'}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="pos-amend-inputs">
+                  {amendDifference !== 0 && effectiveAmendSettlementMethod === 'CardToCard' ? (
+                    <input
+                      type="text"
+                      className="pos-meta-input ltr-input"
+                      placeholder="کد پیگیری / شماره کارت (اختیاری)"
+                      value={amendSettlementRef}
+                      onChange={(event) => setAmendSettlementRef(event.target.value)}
+                      maxLength={80}
+                    />
+                  ) : null}
+                  <input
+                    type="text"
+                    className="pos-meta-input"
+                    placeholder="توضیح یا علت تغییر سفارش (اختیاری، مثلاً تعویض سایز / آیتم)"
+                    value={amendReason}
+                    onChange={(event) => setAmendReason(event.target.value)}
+                    maxLength={250}
+                  />
+                </div>
+
+                <div className="pos-amend-actions">
+                  <button
+                    type="button"
+                    className={`pos-primary-button pos-amend-submit-btn ${amendDifference < 0 ? 'is-refund' : ''}`}
+                    onClick={submitAmendPaidOrder}
+                    disabled={submitting || !cart.length}
+                  >
+                    {submitting
+                      ? 'در حال ثبت و صدور فیش...'
+                      : amendDifference > 0
+                        ? `✓ دریافت ${formatPrice(amendDifference)} ت و چاپ فیش مجدد`
+                        : amendDifference < 0
+                          ? `↺ استرداد ${formatPrice(Math.abs(amendDifference))} ت و چاپ فیش مجدد`
+                          : '✓ ثبت تغییر سفارش و چاپ فیش مجدد'}
+                  </button>
+                  <button
+                    type="button"
+                    className="pos-secondary-button pos-amend-abort-btn"
+                    onClick={resetCart}
+                    disabled={submitting}
+                  >
+                    انصراف
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="pos-actions">
               {orderKind === 'Standard' ? (
                 <>
@@ -4107,6 +4702,7 @@ export function PosPage() {
                 <span>{orderId ? '🗑 حذف سفارش' : 'پاک کردن سبد'}</span>
               </button>
             </div>
+            )}
           </div>
         </aside>
       </div>

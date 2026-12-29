@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiRequest, getReadableError } from '../utils/adminApi'
+import { API_BASE_URL, apiRequest, buildAuthHeaders, DEFAULT_CREDENTIALS, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { toEnglishDigits } from '../utils/persianDigits'
@@ -88,8 +88,9 @@ export function SmsHistoryPage() {
       if (filters.providerId) params.set('providerId', filters.providerId)
       if (filters.status) params.set('status', filters.status)
       if (filters.kind) params.set('kind', filters.kind)
-      const response = await fetch(`/api/admin/sms/messages/export?${params}`, {
-        headers: { Authorization: `Bearer ${session.token}` },
+      const response = await fetch(`${API_BASE_URL}/admin/sms/messages/export?${params}`, {
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
       })
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)

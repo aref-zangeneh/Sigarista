@@ -6,13 +6,16 @@ public class DeactivateAdminUserCommandHandler : IRequestHandler<DeactivateAdmin
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAdminSessionValidationService? _sessionValidator;
 
     public DeactivateAdminUserCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAdminSessionValidationService? sessionValidator = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
+        _sessionValidator = sessionValidator;
     }
 
     public async Task<Guid> Handle(DeactivateAdminUserCommand request, CancellationToken cancellationToken)
@@ -33,6 +36,7 @@ public class DeactivateAdminUserCommandHandler : IRequestHandler<DeactivateAdmin
 
         user.UpdateProfile(user.Username, user.DisplayName, user.Role, isActive: false, user.IsSuperAdmin);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _sessionValidator?.Invalidate(user.Id);
         return user.Id;
     }
 }

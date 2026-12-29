@@ -1,5 +1,7 @@
 using Serilog;
 using Serilog.Events;
+using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -9,9 +11,11 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
+using Sugarista.Api.Controllers;
 using Sugarista.Api.Middleware;
 using Sugarista.Api.Authorization;
 using Sugarista.Api.Auth;
+using Sugarista.Api.Security;
 using Sugarista.Application;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Infrastructure;
@@ -70,9 +74,15 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // The API container is only reachable through the bundled nginx reverse proxy.
+    options.ForwardLimit = 2;
+    // Trust only loopback and RFC1918 private Docker/LAN reverse proxies, never arbitrary external sources.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Loopback, 8));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.IPv6Loopback, 128));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
 });
 
 builder.Services.AddControllers(options =>
@@ -91,9 +101,19 @@ builder.Services.AddCors(options =>
     {
         var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
-        policy.WithOrigins(allowedOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
+        else
+        {
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
     });
 });
 
@@ -149,9 +169,13 @@ if (effectiveSigningKey is null)
 jwtOptions.SigningKey = effectiveSigningKey;
 jwtOptions.Issuer = string.IsNullOrWhiteSpace(jwtOptions.Issuer) ? "Sugarista" : jwtOptions.Issuer;
 jwtOptions.Audience = string.IsNullOrWhiteSpace(jwtOptions.Audience) ? "SugaristaAdmin" : jwtOptions.Audience;
-if (jwtOptions.ExpirationMinutes <= 120)
+if (jwtOptions.ExpirationMinutes < JwtOptions.MinExpirationMinutes)
 {
     jwtOptions.ExpirationMinutes = JwtOptions.DefaultExpirationMinutes;
+}
+else if (jwtOptions.ExpirationMinutes > JwtOptions.MaxExpirationMinutes)
+{
+    jwtOptions.ExpirationMinutes = JwtOptions.MaxExpirationMinutes;
 }
 
 // And inject the same resolved values into DI (JwtTokenGenerator consumes
@@ -181,10 +205,56 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey!)),
             ClockSkew = TimeSpan.FromMinutes(1)
         };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Support both standard Authorization: Bearer header and HttpOnly admin cookie.
+                var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+                if (string.IsNullOrWhiteSpace(authHeader) ||
+                    authHeader.Equals("Bearer __cookie__", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (context.Request.Cookies.TryGetValue(AuthController.AdminAuthCookieName, out var cookieToken) &&
+                        !string.IsNullOrWhiteSpace(cookieToken))
+                    {
+                        context.Token = cookieToken;
+                    }
+                }
+
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = async context =>
+            {
+                var userIdRaw = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(userIdRaw, out var userId))
+                {
+                    context.Fail("Invalid admin user identifier claim.");
+                    return;
+                }
+
+                var versionRaw = context.Principal?.FindFirst("ver")?.Value;
+                int? tokenVersion = int.TryParse(versionRaw, out var parsedVersion) ? parsedVersion : null;
+
+                var validator = context.HttpContext.RequestServices
+                    .GetRequiredService<IAdminSessionValidationService>();
+
+                var isValid = await validator.IsSessionValidAsync(
+                    userId,
+                    tokenVersion,
+                    context.HttpContext.RequestAborted);
+
+                if (!isValid)
+                {
+                    context.Fail("Admin session has been revoked or deactivated.");
+                }
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddSingleton<ProgressiveRateLimitService>();
 builder.Services.AddEndpointsApiExplorer();
 // Schema IDs use the full type name: two DTOs may share a short name
 // (e.g. AdminMenuItemOptionDto in different namespaces) and would otherwise
@@ -354,29 +424,48 @@ var fileStorageOptions = app.Configuration.GetSection(FileStorageOptions.Section
 var uploadsRoot = Path.IsPathRooted(fileStorageOptions.UploadRootPath)
     ? fileStorageOptions.UploadRootPath
     : Path.Combine(app.Environment.ContentRootPath, fileStorageOptions.UploadRootPath);
-Directory.CreateDirectory(Path.Combine(uploadsRoot, "inventory-documents"));
 Directory.CreateDirectory(Path.Combine(uploadsRoot, "asset-photos"));
 Directory.CreateDirectory(Path.Combine(uploadsRoot, "images"));
 
-app.UseStaticFiles(new StaticFileOptions
+// Never expose private exports publicly under /api/files.
+// Legacy /api/files/inventory-documents/* requests skip static files and fall through
+// to the authenticated AdminUploadsController.GetInventoryDocument endpoint.
+app.Use(async (context, next) =>
 {
-    FileProvider = new PhysicalFileProvider(uploadsRoot),
-    RequestPath = "/api/files",
-    OnPrepareResponse = static context =>
+    if (context.Request.Path.StartsWithSegments("/api/files/exports", StringComparison.OrdinalIgnoreCase))
     {
-        // Image filenames are generated GUIDs and are never rewritten in place,
-        // so the served content is immutable — cache aggressively.
-        if (context.Context.Request.Path.Value?.Contains("/images/", StringComparison.OrdinalIgnoreCase) == true
-            || context.Context.Request.Path.Value?.Contains("/asset-photos/", StringComparison.OrdinalIgnoreCase) == true)
-        {
-            context.Context.Response.Headers.CacheControl =
-                $"public, max-age={TimeSpan.FromDays(365).TotalSeconds:0}, immutable";
-        }
-    },
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
 });
+
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api/files/inventory-documents", StringComparison.OrdinalIgnoreCase),
+    staticBranch =>
+    {
+        staticBranch.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(uploadsRoot),
+            RequestPath = "/api/files",
+            OnPrepareResponse = static context =>
+            {
+                // Image filenames are generated GUIDs and are never rewritten in place,
+                // so the served content is immutable — cache aggressively.
+                if (context.Context.Request.Path.Value?.Contains("/images/", StringComparison.OrdinalIgnoreCase) == true
+                    || context.Context.Request.Path.Value?.Contains("/asset-photos/", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    context.Context.Response.Headers.CacheControl =
+                        $"public, max-age={TimeSpan.FromDays(365).TotalSeconds:0}, immutable";
+                }
+            },
+        });
+    });
 
 app.UseMiddleware<DigitNormalizationMiddleware>();
 app.UseAuthentication();
+app.UseMiddleware<ProgressiveRateLimitMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");

@@ -43,17 +43,41 @@ public class LoginAdminCommandHandler : IRequestHandler<LoginAdminCommand, Admin
         _adminAuthorizationService = adminAuthorizationService;
     }
 
+    private const int MaxFailedLoginAttempts = 5;
+    private static readonly TimeSpan AccountLockoutDuration = TimeSpan.FromMinutes(15);
+
     public async Task<AdminLoginResultDto> Handle(LoginAdminCommand request, CancellationToken cancellationToken)
     {
         var normalizedUsername = request.Username.Trim().ToLowerInvariant();
+        var nowUtc = DateTimeOffset.UtcNow;
 
         var user = await _dbContext.AdminUsers
             .Include(adminUser => adminUser.Permissions)
             .FirstOrDefaultAsync(admin => admin.Username == normalizedUsername && admin.IsActive, cancellationToken);
 
-        if (user is null || !_adminPasswordService.VerifyPassword(user, request.Password))
+        if (user is null)
         {
             throw new UnauthorizedAccessException("Invalid username or password.");
+        }
+
+        if (user.IsLockedOut(nowUtc))
+        {
+            var remainingMinutes = Math.Max(1, (int)Math.Ceiling((user.LockoutUntilUtc!.Value - nowUtc).TotalMinutes));
+            throw new UnauthorizedAccessException(
+                $"حساب کاربری به دلیل تلاش‌های ناموفق متعدد به‌طور موقت قفل شده است. لطفاً {remainingMinutes} دقیقهٔ دیگر دوباره تلاش کنید.");
+        }
+
+        if (!_adminPasswordService.VerifyPassword(user, request.Password))
+        {
+            user.RecordFailedLogin(MaxFailedLoginAttempts, AccountLockoutDuration, nowUtc);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            throw new UnauthorizedAccessException("Invalid username or password.");
+        }
+
+        if (user.FailedLoginCount > 0 || user.LockoutUntilUtc.HasValue)
+        {
+            user.ResetLoginFailures();
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var permissions = await _adminAuthorizationService.GetPermissionsAsync(user.Id, cancellationToken);

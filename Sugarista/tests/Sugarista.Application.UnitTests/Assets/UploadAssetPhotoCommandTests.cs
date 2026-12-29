@@ -103,7 +103,19 @@ public sealed class UploadAssetPhotoCommandTests : IDisposable
         public Task<string> SaveInventoryDocumentAsync(
             StoredFileUpload file,
             CancellationToken cancellationToken) =>
-            Task.FromResult("/api/files/inventory-documents/fake.jpg");
+            Task.FromResult("/api/admin/uploads/inventory-documents/fake.jpg");
+
+        public Task<string> SaveProcessedInventoryDocumentAsync(
+            UploadedImageFile image,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult("/api/admin/uploads/inventory-documents/fake.webp");
+
+        public bool TryOpenInventoryDocument(string fileName, out Stream? stream, out string contentType)
+        {
+            stream = null;
+            contentType = "image/webp";
+            return false;
+        }
 
         public Task<string> SaveAssetPhotoAsync(
             UploadedImageFile image,

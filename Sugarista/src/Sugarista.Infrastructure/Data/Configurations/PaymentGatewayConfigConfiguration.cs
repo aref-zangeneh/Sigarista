@@ -14,7 +14,7 @@ public sealed class PaymentGatewayConfigConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Key).HasMaxLength(64).IsRequired();
         builder.Property(x => x.Title).HasMaxLength(160).IsRequired();
         builder.Property(x => x.MerchantId).HasMaxLength(200);
-        builder.Property(x => x.TerminalPassword).HasMaxLength(200);
+        builder.Property(x => x.TerminalPassword).HasMaxLength(1000);
         builder.Property(x => x.CallbackUrl).HasMaxLength(500).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(600);
 

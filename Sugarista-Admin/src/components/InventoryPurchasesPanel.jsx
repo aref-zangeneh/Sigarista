@@ -5,9 +5,8 @@ import { formatMoney } from './DataTable'
 import { PaginatedAdminTable } from './PaginatedAdminTable'
 import { buildInventoryPurchaseColumns } from './adminTableColumns'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import './InventoryPurchasesPanel.css'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
 const emptyPurchaseForm = {
   ingredientId: '',
@@ -43,9 +42,8 @@ async function uploadInventoryDocument(file, token) {
 
   const response = await fetch(`${API_BASE_URL}/admin/uploads/inventory-documents`, {
     method: 'POST',
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    credentials: DEFAULT_CREDENTIALS,
+    headers: buildAuthHeaders(token),
     body: formData,
   })
 

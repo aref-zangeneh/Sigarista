@@ -33,11 +33,17 @@ public sealed class AppSetupSecrets
     /// </summary>
     public bool? SetupPageEnabled { get; set; }
 
+    public DateTimeOffset? SetupPageExpiresAtUtc { get; set; }
+
     public bool? PublicHealthEnabled { get; set; }
 
     /// <summary>Swagger/API docs (/swagger). Default closed in production,
     /// open in Development. Openable from the admin panel for maintenance.</summary>
     public bool? SwaggerEnabled { get; set; }
+
+    public DateTimeOffset? SwaggerExpiresAtUtc { get; set; }
+
+    public DateTimeOffset? DbAdminExpiresAtUtc { get; set; }
 
     /// <summary>Log minimum level changed from the admin panel at runtime
     /// (e.g. "Warning"). null = follow the appsettings default.</summary>
@@ -84,19 +90,46 @@ public sealed class AppSetupStore
     /// only while this file exists — so the admin panel can open/close it at
     /// runtime without restarting anything. Absent file = closed (default).
     /// </summary>
+    public static readonly TimeSpan DefaultSensitiveRouteTtl = TimeSpan.FromMinutes(30);
+
     private string DbAdminMarkerPath =>
         Path.Combine(Path.GetDirectoryName(_filePath) ?? ".", "route-flag-db-admin-open");
 
-    public bool IsDbAdminOpen => File.Exists(DbAdminMarkerPath);
+    public bool IsDbAdminOpen
+    {
+        get
+        {
+            EnforceDbAdminExpiration();
+            return File.Exists(DbAdminMarkerPath);
+        }
+    }
 
-    public void SetDbAdminOpen(bool open)
+    public void EnforceDbAdminExpiration()
+    {
+        if (!File.Exists(DbAdminMarkerPath))
+        {
+            return;
+        }
+
+        var secrets = Load();
+        if (secrets.DbAdminExpiresAtUtc.HasValue && secrets.DbAdminExpiresAtUtc.Value <= DateTimeOffset.UtcNow)
+        {
+            SetDbAdminOpen(false);
+            _logger.LogInformation("Auto-closed /db-admin route after TTL expiration.");
+        }
+    }
+
+    public void SetDbAdminOpen(bool open, TimeSpan? ttl = null)
     {
         var directory = Path.GetDirectoryName(DbAdminMarkerPath);
         if (open)
         {
+            var effectiveTtl = ttl ?? DefaultSensitiveRouteTtl;
+            var expiresAt = DateTimeOffset.UtcNow.Add(effectiveTtl);
             Directory.CreateDirectory(directory!);
-            File.WriteAllText(DbAdminMarkerPath, DateTimeOffset.UtcNow.ToString("O"));
-            _logger.LogInformation("The /db-admin route is now OPEN (marker written to {Marker}).", DbAdminMarkerPath);
+            File.WriteAllText(DbAdminMarkerPath, expiresAt.ToString("O"));
+            Save(new AppSetupSecrets { DbAdminExpiresAtUtc = expiresAt });
+            _logger.LogInformation("The /db-admin route is now OPEN until {ExpiresAt} (marker written to {Marker}).", expiresAt, DbAdminMarkerPath);
             return;
         }
 
@@ -105,6 +138,8 @@ public sealed class AppSetupStore
             File.Delete(DbAdminMarkerPath);
             _logger.LogInformation("The /db-admin route is now CLOSED (marker {Marker} removed).", DbAdminMarkerPath);
         }
+
+        ClearExpiration(clearDbAdmin: true);
     }
 
     /// <summary>
@@ -195,8 +230,11 @@ public sealed class AppSetupStore
         merged.AdminDisplayName = values.AdminDisplayName ?? merged.AdminDisplayName;
         merged.AdminPassword = values.AdminPassword ?? merged.AdminPassword;
         merged.SetupPageEnabled = values.SetupPageEnabled ?? merged.SetupPageEnabled;
+        merged.SetupPageExpiresAtUtc = values.SetupPageExpiresAtUtc ?? merged.SetupPageExpiresAtUtc;
         merged.PublicHealthEnabled = values.PublicHealthEnabled ?? merged.PublicHealthEnabled;
         merged.SwaggerEnabled = values.SwaggerEnabled ?? merged.SwaggerEnabled;
+        merged.SwaggerExpiresAtUtc = values.SwaggerExpiresAtUtc ?? merged.SwaggerExpiresAtUtc;
+        merged.DbAdminExpiresAtUtc = values.DbAdminExpiresAtUtc ?? merged.DbAdminExpiresAtUtc;
         merged.LoggingMinimumLevel = values.LoggingMinimumLevel ?? merged.LoggingMinimumLevel;
         merged.SmsSettingsJson = values.SmsSettingsJson ?? merged.SmsSettingsJson;
 
@@ -232,20 +270,118 @@ public sealed class AppSetupStore
         Save(new AppSetupSecrets { JwtSigningKey = signingKey });
 
     /// <summary>Merges-only the special-route toggles (null keeps the stored value).</summary>
-    public void PatchRouteFlags(bool? setupPageEnabled, bool? publicHealthEnabled) =>
+    public void PatchRouteFlags(bool? setupPageEnabled, bool? publicHealthEnabled, TimeSpan? setupTtl = null)
+    {
         Save(new AppSetupSecrets
         {
             SetupPageEnabled = setupPageEnabled,
+            SetupPageExpiresAtUtc = setupPageEnabled == true
+                ? DateTimeOffset.UtcNow.Add(setupTtl ?? DefaultSensitiveRouteTtl)
+                : null,
             PublicHealthEnabled = publicHealthEnabled
         });
+
+        if (setupPageEnabled == false)
+        {
+            ClearExpiration(clearSetup: true);
+        }
+    }
 
     /// <summary>Merges-only the runtime log minimum level (null keeps the stored value).</summary>
     public void PatchLoggingMinimumLevel(string? minimumLevel) =>
         Save(new AppSetupSecrets { LoggingMinimumLevel = minimumLevel });
 
     /// <summary>Merges-only the Swagger toggle (null keeps the stored value).</summary>
-    public void PatchSwaggerEnabled(bool? enabled) =>
-        Save(new AppSetupSecrets { SwaggerEnabled = enabled });
+    public void PatchSwaggerEnabled(bool? enabled, TimeSpan? ttl = null)
+    {
+        Save(new AppSetupSecrets
+        {
+            SwaggerEnabled = enabled,
+            SwaggerExpiresAtUtc = enabled == true
+                ? DateTimeOffset.UtcNow.Add(ttl ?? DefaultSensitiveRouteTtl)
+                : null,
+        });
+
+        if (enabled == false)
+        {
+            ClearExpiration(clearSwagger: true);
+        }
+    }
+
+    public bool IsSetupPageEffectiveOpen(AppSetupSecrets? secrets = null)
+    {
+        var current = secrets ?? Load();
+        if (current.SetupPageEnabled != true)
+        {
+            return false;
+        }
+
+        if (current.SetupPageExpiresAtUtc.HasValue && current.SetupPageExpiresAtUtc.Value <= DateTimeOffset.UtcNow)
+        {
+            PatchRouteFlags(setupPageEnabled: false, publicHealthEnabled: null);
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool IsSwaggerEffectiveOpen(bool isDevelopment, AppSetupSecrets? secrets = null)
+    {
+        var current = secrets ?? Load();
+        if (current.SwaggerEnabled is null)
+        {
+            return isDevelopment;
+        }
+
+        if (!current.SwaggerEnabled.Value)
+        {
+            return false;
+        }
+
+        if (current.SwaggerExpiresAtUtc.HasValue && current.SwaggerExpiresAtUtc.Value <= DateTimeOffset.UtcNow)
+        {
+            PatchSwaggerEnabled(false);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void ClearExpiration(bool clearSetup = false, bool clearSwagger = false, bool clearDbAdmin = false)
+    {
+        var merged = Load();
+        var changed = false;
+        if (clearSetup && merged.SetupPageExpiresAtUtc.HasValue)
+        {
+            merged.SetupPageExpiresAtUtc = null;
+            changed = true;
+        }
+
+        if (clearSwagger && merged.SwaggerExpiresAtUtc.HasValue)
+        {
+            merged.SwaggerExpiresAtUtc = null;
+            changed = true;
+        }
+
+        if (clearDbAdmin && merged.DbAdminExpiresAtUtc.HasValue)
+        {
+            merged.DbAdminExpiresAtUtc = null;
+            changed = true;
+        }
+
+        if (!changed) return;
+
+        var directory = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(merged, JsonOptions);
+        var tempFile = _filePath + ".tmp";
+        File.WriteAllText(tempFile, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.Move(tempFile, _filePath, overwrite: true);
+    }
 
     /// <summary>Reads the stored SMS policies; defaults when absent/corrupt.</summary>
     public SmsGlobalSettings GetSmsSettings()

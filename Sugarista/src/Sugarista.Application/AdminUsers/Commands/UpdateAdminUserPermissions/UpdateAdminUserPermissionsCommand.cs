@@ -10,13 +10,16 @@ public class UpdateAdminUserPermissionsCommandHandler : IRequestHandler<UpdateAd
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAdminSessionValidationService? _sessionValidator;
 
     public UpdateAdminUserPermissionsCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAdminSessionValidationService? sessionValidator = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
+        _sessionValidator = sessionValidator;
     }
 
     public async Task<Guid> Handle(UpdateAdminUserPermissionsCommand request, CancellationToken cancellationToken)
@@ -71,7 +74,9 @@ public class UpdateAdminUserPermissionsCommandHandler : IRequestHandler<UpdateAd
             _dbContext.AdminUserPermissions.Add(entry);
         }
 
+        user.IncrementTokenVersion();
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _sessionValidator?.Invalidate(user.Id);
         return user.Id;
     }
 }

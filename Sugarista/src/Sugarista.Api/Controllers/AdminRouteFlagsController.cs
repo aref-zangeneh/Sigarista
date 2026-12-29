@@ -28,7 +28,13 @@ public class AdminRouteFlagsController(
         bool Editable,
         string Description);
 
-    public sealed record ToggleRequest(string Key, bool Enabled);
+    public sealed record ToggleRequest(string Key, bool Enabled, int? TtlMinutes = null);
+
+    private bool IsSuperAdmin() =>
+        string.Equals(
+            User.FindFirst(AdminPermissions.SuperAdminClaimType)?.Value,
+            bool.TrueString,
+            StringComparison.OrdinalIgnoreCase);
 
     [HttpGet]
     [RequirePermission(AdminPermissions.SpecialRoutes.View)]
@@ -36,6 +42,9 @@ public class AdminRouteFlagsController(
     {
         var secrets = appSetupStore.Load();
         var dbConfigured = connectionManager.IsConfigured;
+        var setupOpen = dbConfigured && appSetupStore.IsSetupPageEffectiveOpen(secrets);
+        var swaggerOpen = appSetupStore.IsSwaggerEffectiveOpen(isDevelopment: false, secrets);
+        var dbAdminOpen = appSetupStore.IsDbAdminOpen;
 
         return Ok(new[]
         {
@@ -43,10 +52,10 @@ public class AdminRouteFlagsController(
                 "setup_page",
                 "صفحهٔ راه‌اندازی اولیه (شامل تغییر رمز دیتابیس)",
                 "/api/setup",
-                dbConfigured && (secrets.SetupPageEnabled ?? false),
+                setupOpen,
                 Editable: true,
                 dbConfigured
-                    ? "بعد از راه‌اندازی اولیه بسته می‌ماند. فقط وقتی لازم است (مثلاً برای تغییر رمز دیتابیس) بازش کنید و بلافاصله دوباره ببندید."
+                    ? "بعد از راه‌اندازی اولیه بسته می‌ماند و در صورت باز کردن، پس از ۳۰ دقیقه به‌صورت خودکار بسته می‌شود."
                     : "تا پایان راه‌اندازی اولیه همیشه باز است و از پنل قابل بستن نیست."),
             new RouteFlagDto(
                 "public_health",
@@ -60,9 +69,9 @@ public class AdminRouteFlagsController(
                 "swagger",
                 "مستندات API (Swagger)",
                 "/swagger",
-                secrets.SwaggerEnabled ?? false,
+                swaggerOpen,
                 Editable: true,
-                "مستندات فنی و تست زندهٔ APIها — پیش‌فرض بسته. برای کارهای توسعه/اتصال سرویس بیرونی بازش کنید و بعد از کار ببندید؛ داخل سیستم آدرس‌های بسته ریدایرکت می‌شوند."),
+                "مستندات فنی و تست زندهٔ APIها — پیش‌فرض بسته و در صورت باز شدن پس از ۳۰ دقیقه به‌طور خودکار بسته می‌شود."),
 
             new RouteFlagDto(
                 "admin_panel",
@@ -70,7 +79,7 @@ public class AdminRouteFlagsController(
                 "/admin/",
                 Enabled: true,
                 Editable: false,
-                "رس просмотра محافظت‌شده با رمز — باز می‌ماند."),
+                "پنل مدیریت محافظت‌شده با رمز — باز می‌ماند."),
             new RouteFlagDto(
                 "public_theme",
                 "تم عمومی سایت",
@@ -84,14 +93,14 @@ public class AdminRouteFlagsController(
                 "/api/files",
                 Enabled: true,
                 Editable: false,
-                "برای نمایش صفحهٔ تم لازم است — همیشه باز."),
+                "برای نمایش صفحهٔ تم لازم است — فقط فایل‌های عمومی (تصاویر) سرو می‌شوند."),
             new RouteFlagDto(
                 "db_admin",
                 "Adminer (مدیریت دیتابیس)",
                 "/db-admin",
-                appSetupStore.IsDbAdminOpen,
+                dbAdminOpen,
                 Editable: true,
-                "پیش‌فرض بسته. فقط برای جلسات نگهداری بازش کنید — کار تمام شد بلافاصله ببندید. آدرس‌های بسته به صفحهٔ اصلی ریدایرکت می‌شوند."),
+                "پیش‌فرض بسته (فقط مدیر کل). در صورت باز شدن، پس از ۳۰ دقیقه به‌طور خودکار بسته می‌شود."),
             new RouteFlagDto(
                 "affiliate_portal",
                 "پنل همکاران فروش (Affiliate)",
@@ -118,7 +127,13 @@ public class AdminRouteFlagsController(
             return BadRequest(new { success = false, message = "کلید مسیر ارسال نشده است." });
         }
 
-        var secrets = appSetupStore.Load();
+        if (request.Key is "db_admin" or "setup_page" or "swagger" && !IsSuperAdmin())
+        {
+            return Forbid();
+        }
+
+        var ttlMinutes = Math.Clamp(request.TtlMinutes ?? 30, 5, 120);
+        var ttl = TimeSpan.FromMinutes(ttlMinutes);
 
         switch (request.Key)
         {
@@ -132,7 +147,8 @@ public class AdminRouteFlagsController(
             case "setup_page":
                 appSetupStore.PatchRouteFlags(
                     setupPageEnabled: request.Enabled,
-                    publicHealthEnabled: null);
+                    publicHealthEnabled: null,
+                    setupTtl: ttl);
                 break;
 
             case "public_health":
@@ -142,7 +158,7 @@ public class AdminRouteFlagsController(
                 break;
 
             case "db_admin":
-                appSetupStore.SetDbAdminOpen(request.Enabled);
+                appSetupStore.SetDbAdminOpen(request.Enabled, ttl);
                 break;
 
             case "affiliate_portal":
@@ -150,7 +166,7 @@ public class AdminRouteFlagsController(
                 break;
 
             case "swagger":
-                appSetupStore.PatchSwaggerEnabled(request.Enabled);
+                appSetupStore.PatchSwaggerEnabled(request.Enabled, ttl);
                 break;
 
             default:
@@ -161,13 +177,16 @@ public class AdminRouteFlagsController(
                 });
         }
 
-        audit.Write("route_flag_changed", $"{request.Key} → {(request.Enabled ? "open" : "closed")}");
+        audit.Write("route_flag_changed", $"{request.Key} → {(request.Enabled ? $"open ({ttlMinutes}m)" : "closed")}");
 
+        var isSensitiveTtlRoute = request.Key is "db_admin" or "setup_page" or "swagger";
         return Ok(new
         {
             success = true,
             message = request.Enabled
-                ? "مسیر باز شد — بلافاصله از بیرون قابل دسترسی است."
+                ? (isSensitiveTtlRoute
+                    ? $"مسیر باز شد و پس از {ttlMinutes} دقیقه به‌صورت خودکار بسته می‌شود."
+                    : "مسیر باز شد — بلافاصله از بیرون قابل دسترسی است.")
                 : "مسیر بسته شد — آدرس‌های بیرونی به صفحهٔ اصلی ریدایرکت می‌شوند؛ سایت و پنل بی‌تغییر کار میکنند."
         });
     }

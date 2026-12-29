@@ -1,9 +1,8 @@
 import { useCallback, useEffect } from 'react'
 import { DataTable } from './DataTable'
 import { usePaginatedResource } from '../hooks/usePaginatedResource'
+import { API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { toEnglishDigits } from '../utils/persianDigits'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
 async function fetchPaginated(path, { page, pageSize, search, status, token, extraParams }) {
   const params = new URLSearchParams({
@@ -29,9 +28,10 @@ async function fetchPaginated(path, { page, pageSize, search, status, token, ext
 
   const separator = path.includes('?') ? '&' : '?'
   const response = await fetch(`${API_BASE_URL}${path}${separator}${params.toString()}`, {
+    credentials: DEFAULT_CREDENTIALS,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...buildAuthHeaders(token),
     },
   })
 

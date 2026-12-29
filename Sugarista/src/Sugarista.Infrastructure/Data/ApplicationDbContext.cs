@@ -200,6 +200,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<BlacklistEntry> BlacklistEntries => Set<BlacklistEntry>();
 
+    public DbSet<RateLimitBlock> RateLimitBlocks => Set<RateLimitBlock>();
+
     public DbSet<ReportSchedule> ReportSchedules => Set<ReportSchedule>();
 
     public DbSet<DrinkBuilderProfile> DrinkBuilderProfiles => Set<DrinkBuilderProfile>();

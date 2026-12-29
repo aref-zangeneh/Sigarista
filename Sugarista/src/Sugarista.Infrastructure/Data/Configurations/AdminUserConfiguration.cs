@@ -32,5 +32,11 @@ public class AdminUserConfiguration : IEntityTypeConfiguration<AdminUser>
 
         builder.Property(user => user.IsSuperAdmin)
             .HasDefaultValue(false);
+
+        builder.Property(user => user.TokenVersion)
+            .HasDefaultValue(1);
+
+        builder.Property(user => user.FailedLoginCount)
+            .HasDefaultValue(0);
     }
 }

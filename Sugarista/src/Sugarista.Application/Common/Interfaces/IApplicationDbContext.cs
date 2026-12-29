@@ -191,6 +191,8 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.BlacklistEntry> BlacklistEntries { get; }
 
+    DbSet<Sugarista.Domain.Entities.RateLimitBlock> RateLimitBlocks { get; }
+
     DbSet<Sugarista.Domain.Entities.ReportSchedule> ReportSchedules { get; }
 
     DbSet<Sugarista.Domain.Entities.DrinkBuilderProfile> DrinkBuilderProfiles { get; }

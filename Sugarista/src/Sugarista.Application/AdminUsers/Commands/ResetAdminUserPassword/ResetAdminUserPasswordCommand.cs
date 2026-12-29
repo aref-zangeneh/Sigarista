@@ -15,15 +15,18 @@ public class ResetAdminUserPasswordCommandHandler : IRequestHandler<ResetAdminUs
     private readonly IApplicationDbContext _dbContext;
     private readonly IAdminPasswordService _adminPasswordService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAdminSessionValidationService? _sessionValidator;
 
     public ResetAdminUserPasswordCommandHandler(
         IApplicationDbContext dbContext,
         IAdminPasswordService adminPasswordService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAdminSessionValidationService? sessionValidator = null)
     {
         _dbContext = dbContext;
         _adminPasswordService = adminPasswordService;
         _currentUserService = currentUserService;
+        _sessionValidator = sessionValidator;
     }
 
     public async Task<Guid> Handle(ResetAdminUserPasswordCommand request, CancellationToken cancellationToken)
@@ -39,6 +42,7 @@ public class ResetAdminUserPasswordCommandHandler : IRequestHandler<ResetAdminUs
 
         user.SetPasswordHash(_adminPasswordService.HashPassword(user, request.NewPassword));
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _sessionValidator?.Invalidate(user.Id);
         return user.Id;
     }
 }

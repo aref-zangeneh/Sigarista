@@ -23,13 +23,16 @@ public class UpdateAdminUserCommandHandler : IRequestHandler<UpdateAdminUserComm
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAdminSessionValidationService? _sessionValidator;
 
     public UpdateAdminUserCommandHandler(
         IApplicationDbContext dbContext,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAdminSessionValidationService? sessionValidator = null)
     {
         _dbContext = dbContext;
         _currentUserService = currentUserService;
+        _sessionValidator = sessionValidator;
     }
 
     public async Task<Guid> Handle(UpdateAdminUserCommand request, CancellationToken cancellationToken)
@@ -96,6 +99,7 @@ public class UpdateAdminUserCommandHandler : IRequestHandler<UpdateAdminUserComm
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _sessionValidator?.Invalidate(user.Id);
         return user.Id;
     }
 }

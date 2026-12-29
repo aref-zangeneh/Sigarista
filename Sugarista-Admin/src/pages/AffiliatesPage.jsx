@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
-import { API_BASE_URL, apiRequest } from '../utils/adminApi'
+import { API_BASE_URL, apiRequest, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './AffiliatesPage.css'
@@ -151,7 +151,8 @@ export function AffiliatesPage() {
       fd.append('file', file)
       const res = await fetch(`${API_BASE_URL}/admin/uploads`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
         body: fd,
       })
       if (!res.ok) throw new Error('آپلود فایل ناموفق بود.')

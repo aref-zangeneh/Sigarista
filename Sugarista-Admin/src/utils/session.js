@@ -1,9 +1,10 @@
 export const SESSION_STORAGE_KEY = 'sugarista.admin.session'
-export const ADMIN_SESSION_TTL_DAYS = 30
-export const ADMIN_SESSION_TTL_MS = ADMIN_SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
+export const COOKIE_AUTH_SENTINEL = '__cookie__'
+export const ADMIN_SESSION_TTL_HOURS = 12
+export const ADMIN_SESSION_TTL_MS = ADMIN_SESSION_TTL_HOURS * 60 * 60 * 1000
 
 function parseJwtExpirationMs(token) {
-  if (typeof token !== 'string') {
+  if (typeof token !== 'string' || token === COOKIE_AUTH_SENTINEL) {
     return null
   }
 
@@ -43,18 +44,18 @@ export function isSessionExpired(session, nowMs = Date.now()) {
   return false
 }
 
-export function normalizeSession(raw) {
+export function normalizeSession(raw, { cookieBacked = false } = {}) {
   if (!raw) {
     return null
   }
 
-  const token = raw.token ?? raw.Token
-  if (!token) {
+  const rawToken = raw.token ?? raw.Token
+  if (!rawToken) {
     return null
   }
 
   const permissions = raw.permissions ?? raw.Permissions ?? []
-  const jwtExpMs = parseJwtExpirationMs(token)
+  const jwtExpMs = parseJwtExpirationMs(rawToken)
   const rawExpiresAt = raw.expiresAt ?? raw.ExpiresAt
   const parsedExpiresAt =
     typeof rawExpiresAt === 'number'
@@ -67,8 +68,12 @@ export function normalizeSession(raw) {
     jwtExpMs ??
     (Number.isFinite(parsedExpiresAt) ? parsedExpiresAt : Date.now() + ADMIN_SESSION_TTL_MS)
 
+  // When authenticated via HttpOnly cookie, replace the raw JWT with a sentinel
+  // so no secret token is ever persisted in localStorage or exposed to JS.
+  const storedToken = cookieBacked ? COOKIE_AUTH_SENTINEL : rawToken
+
   return {
-    token,
+    token: storedToken,
     userId: raw.userId ?? raw.UserId,
     username: raw.username ?? raw.Username,
     displayName: raw.displayName ?? raw.DisplayName,
@@ -86,13 +91,13 @@ export function loadStoredSession() {
       return null
     }
 
-    const session = normalizeSession(JSON.parse(rawValue))
-    if (!session || isSessionExpired(session)) {
+    const parsed = normalizeSession(JSON.parse(rawValue))
+    if (!parsed || isSessionExpired(parsed)) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY)
       return null
     }
 
-    return session
+    return parsed
   } catch {
     return null
   }

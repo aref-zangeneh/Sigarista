@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Infrastructure.Backups;
@@ -9,16 +12,134 @@ namespace Sugarista.Infrastructure.Backups;
 /// <summary>
 /// Zero-dependency AWS Signature Version 4 (S3-compatible) + Custom Webhook uploader.
 /// Works natively with ArvanCloud, Liara, ParsPack, AWS S3, Cloudflare R2, and MinIO.
+/// Includes strict SSRF protection (blocks loopback, RFC1918, link-local/metadata, and single-label hosts).
 /// </summary>
 public sealed class S3V4CloudUploader
 {
     private readonly HttpClient _httpClient;
+    private readonly ISecretProtector? _secretProtector;
 
-    public S3V4CloudUploader(HttpClient httpClient)
+    public S3V4CloudUploader(HttpClient httpClient, ISecretProtector? secretProtector = null)
     {
         _httpClient = httpClient;
+        _secretProtector = secretProtector;
         _httpClient.Timeout = TimeSpan.FromMinutes(10);
     }
+
+    public static async Task<(bool IsSafe, Uri? Uri, string? ErrorMessage)> ValidateOutboundEndpointAsync(
+        string? rawUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl) || !Uri.TryCreate(rawUrl.Trim(), UriKind.Absolute, out var uri))
+        {
+            return (false, null, "آدرس Endpoint معتبر نیست.");
+        }
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, null, "فقط پروتکل HTTP/HTTPS برای فضای ابری مجاز است.");
+        }
+
+        var host = uri.DnsSafeHost.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(host) ||
+            host == "localhost" ||
+            host.EndsWith(".localhost", StringComparison.Ordinal) ||
+            host.EndsWith(".local", StringComparison.Ordinal) ||
+            host.EndsWith(".internal", StringComparison.Ordinal) ||
+            (!IPAddress.TryParse(host, out _) && !host.Contains('.', StringComparison.Ordinal)))
+        {
+            return (false, null, "ارسال درخواست به آدرس‌های داخلی یا محلی سرور مجاز نیست.");
+        }
+
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out var directIp))
+        {
+            addresses = [directIp];
+        }
+        else
+        {
+            try
+            {
+                addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
+            }
+            catch (Exception)
+            {
+                return (false, null, "امکان شناسایی DNS برای دامنهٔ فضای ابری وجود ندارد.");
+            }
+        }
+
+        if (addresses.Length == 0 || addresses.Any(IsDisallowedIp))
+        {
+            return (false, null, "آدرس IP مقصد در محدودهٔ خصوصی/داخلی قرار دارد و به دلایل امنیتی مسدود است.");
+        }
+
+        return (true, uri, null);
+    }
+
+    public static bool IsDisallowedIp(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (IPAddress.IsLoopback(address) ||
+            address.Equals(IPAddress.Any) ||
+            address.Equals(IPAddress.None) ||
+            address.Equals(IPAddress.IPv6Any) ||
+            address.Equals(IPAddress.IPv6None) ||
+            address.IsIPv6LinkLocal ||
+            address.IsIPv6SiteLocal ||
+            address.IsIPv6Multicast)
+        {
+            return true;
+        }
+
+        var bytes = address.GetAddressBytes();
+        if (address.AddressFamily == AddressFamily.InterNetwork && bytes.Length == 4)
+        {
+            if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127 || bytes[0] >= 224)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 100 && bytes[1] is >= 64 and <= 127)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 169 && bytes[1] == 254)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 172 && bytes[1] is >= 16 and <= 31)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 192 && bytes[1] == 168)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6 && bytes.Length == 16)
+        {
+            if ((bytes[0] & 0xfe) == 0xfc)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string Unprotect(string? value) =>
+        _secretProtector?.Unprotect(value) ?? value ?? string.Empty;
 
     public async Task<(bool Success, string Message)> TestConnectionAsync(
         BackupCloudTarget target,
@@ -26,12 +147,21 @@ public sealed class S3V4CloudUploader
     {
         try
         {
+            var (isSafe, endpoint, ssrfError) = await ValidateOutboundEndpointAsync(target.EndpointUrl, cancellationToken);
+            if (!isSafe || endpoint is null)
+            {
+                return (false, ssrfError ?? "آدرس فضای ابری معتبر نیست.");
+            }
+
+            var accessKey = Unprotect(target.AccessKey);
+            var secretKey = Unprotect(target.SecretKey);
+
             if (target.Provider == BackupCloudProvider.CustomWebhook)
             {
-                using var req = new HttpRequestMessage(HttpMethod.Head, target.EndpointUrl);
-                if (!string.IsNullOrWhiteSpace(target.SecretKey))
+                using var req = new HttpRequestMessage(HttpMethod.Head, endpoint);
+                if (!string.IsNullOrWhiteSpace(secretKey))
                 {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", target.SecretKey);
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey);
                 }
                 using var res = await _httpClient.SendAsync(req, cancellationToken);
                 return res.IsSuccessStatusCode || (int)res.StatusCode == 405
@@ -39,12 +169,11 @@ public sealed class S3V4CloudUploader
                     : (false, $"پاسخ نامعتبر از وب‌هوک (HTTP {(int)res.StatusCode}).");
             }
 
-            if (string.IsNullOrWhiteSpace(target.AccessKey) || string.IsNullOrWhiteSpace(target.SecretKey))
+            if (string.IsNullOrWhiteSpace(accessKey) || string.IsNullOrWhiteSpace(secretKey))
             {
                 return (false, "Access Key و Secret Key برای اتصال S3 الزامی است.");
             }
 
-            var endpoint = new Uri(target.EndpointUrl);
             var objectPath = $"/{Uri.EscapeDataString(target.BucketName)}";
             var requestUri = new Uri(endpoint, objectPath);
 
@@ -52,8 +181,8 @@ public sealed class S3V4CloudUploader
                 HttpMethod.Head,
                 requestUri,
                 target.Region,
-                target.AccessKey,
-                target.SecretKey,
+                accessKey,
+                secretKey,
                 payloadHashHex: EmptyPayloadHashHex);
 
             using var s3Res = await _httpClient.SendAsync(s3Req, cancellationToken);
@@ -62,13 +191,11 @@ public sealed class S3V4CloudUploader
                 return (true, $"اتصال به باکت «{target.BucketName}» با موفقیت تایید شد.");
             }
 
-            var errBody = await s3Res.Content.ReadAsStringAsync(cancellationToken);
-            var snippet = errBody.Length > 180 ? errBody[..180] : errBody;
-            return (false, $"خطای سرویس ابری (HTTP {(int)s3Res.StatusCode}): {snippet}");
+            return (false, $"خطای سرویس ابری (HTTP {(int)s3Res.StatusCode}). کلیدها، نام باکت و دسترسی را بررسی کنید.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return (false, $"خطای اتصال به فضای ابری: {ex.Message}");
+            return (false, "خطای اتصال به فضای ابری. آدرس Endpoint و شبکه را بررسی کنید.");
         }
     }
 
@@ -82,18 +209,26 @@ public sealed class S3V4CloudUploader
         try
         {
             var objectKey = $"{target.KeyPrefix}{fileName}".TrimStart('/');
+            var (isSafe, endpoint, ssrfError) = await ValidateOutboundEndpointAsync(target.EndpointUrl, cancellationToken);
+            if (!isSafe || endpoint is null)
+            {
+                return (false, objectKey, ssrfError ?? "آدرس فضای ابری معتبر نیست.");
+            }
+
+            var accessKey = Unprotect(target.AccessKey);
+            var secretKey = Unprotect(target.SecretKey);
 
             if (target.Provider == BackupCloudProvider.CustomWebhook)
             {
                 await using var fileStream = File.OpenRead(localFilePath);
                 using var content = new StreamContent(fileStream);
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
-                using var req = new HttpRequestMessage(HttpMethod.Post, target.EndpointUrl) { Content = content };
+                using var req = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content };
                 req.Headers.Add("X-Backup-FileName", fileName);
                 req.Headers.Add("X-Backup-Sha256", sha256Hex);
-                if (!string.IsNullOrWhiteSpace(target.SecretKey))
+                if (!string.IsNullOrWhiteSpace(secretKey))
                 {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", target.SecretKey);
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey);
                 }
 
                 using var res = await _httpClient.SendAsync(req, cancellationToken);
@@ -102,12 +237,11 @@ public sealed class S3V4CloudUploader
                     : (false, objectKey, $"خطا در ارسال به وب‌هوک (HTTP {(int)res.StatusCode}).");
             }
 
-            if (string.IsNullOrWhiteSpace(target.AccessKey) || string.IsNullOrWhiteSpace(target.SecretKey))
+            if (string.IsNullOrWhiteSpace(accessKey) || string.IsNullOrWhiteSpace(secretKey))
             {
                 return (false, objectKey, "Access Key یا Secret Key تنظیم نشده است.");
             }
 
-            var endpoint = new Uri(target.EndpointUrl);
             var encodedKey = string.Join('/', objectKey.Split('/').Select(Uri.EscapeDataString));
             var requestUri = new Uri(endpoint, $"/{Uri.EscapeDataString(target.BucketName)}/{encodedKey}");
 
@@ -119,8 +253,8 @@ public sealed class S3V4CloudUploader
                 HttpMethod.Put,
                 requestUri,
                 target.Region,
-                target.AccessKey,
-                target.SecretKey,
+                accessKey,
+                secretKey,
                 payloadHashHex: sha256Hex.ToLowerInvariant());
             s3Req.Content = streamContent;
 
@@ -130,9 +264,7 @@ public sealed class S3V4CloudUploader
                 return (true, objectKey, "بکاپ با موفقیت در فضای ابری ذخیره شد.");
             }
 
-            var body = await s3Res.Content.ReadAsStringAsync(cancellationToken);
-            var shortBody = body.Length > 200 ? body[..200] : body;
-            return (false, objectKey, $"خطای آپلود ابری (HTTP {(int)s3Res.StatusCode}): {shortBody}");
+            return (false, objectKey, $"خطای آپلود ابری (HTTP {(int)s3Res.StatusCode}).");
         }
         catch (Exception ex)
         {

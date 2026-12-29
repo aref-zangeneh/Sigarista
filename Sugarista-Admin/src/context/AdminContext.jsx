@@ -27,7 +27,7 @@ import {
 const SOUND_OVERRIDE_STORAGE_KEY = 'sugarista.admin.orderAlertSoundOverride'
 const SOUND_SYNC_STORAGE_KEY = 'sugarista.admin.orderAlertSoundSync'
 import { isKnownAdminPath, pathForTab, tabForPath, adminRoutes } from '../adminRoutes'
-import { apiRequest, getReadableError, normalizeRecipeResponse } from '../utils/adminApi'
+import { API_BASE_URL, apiRequest, buildAuthHeaders, DEFAULT_CREDENTIALS, getReadableError, normalizeRecipeResponse } from '../utils/adminApi'
 import { getDefaultRoutePath, hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { formatDateTime, formatDuration, toPersianNumber } from '../utils/adminFormatters'
 import { joinList, joinTags, optionalNumber, splitList, splitTags } from '../utils/adminFormHelpers'
@@ -1229,6 +1229,7 @@ export function AdminProvider({ children }) {
           method: 'POST',
           body: loginForm,
         }),
+        { cookieBacked: true },
       )
 
       if (!nextSession) {
@@ -1257,11 +1258,12 @@ export function AdminProvider({ children }) {
   }
 
   function handleLogout() {
-    // best-effort: record the «خروج» event in the activity log, then drop the token
+    // best-effort: revoke the session server-side, clear HttpOnly cookie, and log «خروج»
     if (session?.token) {
-      fetch(`/api/auth/logout`, {
+      fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
         keepalive: true,
       }).catch(() => {})
     }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Exports.GetExportJobFile;
@@ -15,10 +16,14 @@ public record ExportJobFileDto(string FileName, string StoragePath, string Conte
 public class GetExportJobFileQueryHandler : IRequestHandler<GetExportJobFileQuery, ExportJobFileDto>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly ICurrentUserService _currentUserService;
 
-    public GetExportJobFileQueryHandler(IApplicationDbContext dbContext)
+    public GetExportJobFileQueryHandler(
+        IApplicationDbContext dbContext,
+        ICurrentUserService currentUserService)
     {
         _dbContext = dbContext;
+        _currentUserService = currentUserService;
     }
 
     public async Task<ExportJobFileDto> Handle(
@@ -29,6 +34,18 @@ public class GetExportJobFileQueryHandler : IRequestHandler<GetExportJobFileQuer
             .AsNoTracking()
             .SingleOrDefaultAsync(job => job.Id == request.JobId, cancellationToken)
             ?? throw new KeyNotFoundException("Export job was not found.");
+
+        if (!ExportSectionKinds.CanAccessKind(_currentUserService, job.Kind))
+        {
+            throw new UnauthorizedAccessException("شما مجوز دانلود این فایل خروجی را ندارید.");
+        }
+
+        if (!_currentUserService.IsSuperAdmin &&
+            !_currentUserService.HasPermission(AdminPermissions.Exports.View) &&
+            !string.Equals(job.RequestedBy, _currentUserService.UserId, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("فقط سازندهٔ خروجی یا مدیر مرکز خروجی‌ها می‌تواند این فایل را دانلود کند.");
+        }
 
         if (job.Status != ExportJobStatus.Completed || string.IsNullOrEmpty(job.StoragePath))
         {

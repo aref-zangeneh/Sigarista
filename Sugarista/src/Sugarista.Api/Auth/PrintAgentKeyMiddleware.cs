@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Sugarista.Api.Auth;
@@ -38,7 +40,7 @@ public class PrintAgentKeyMiddleware
         }
 
         var provided = context.Request.Headers[HeaderName].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(_apiKey) || string.IsNullOrWhiteSpace(provided) || provided != _apiKey)
+        if (string.IsNullOrWhiteSpace(_apiKey) || string.IsNullOrWhiteSpace(provided) || !FixedTimeEquals(_apiKey, provided))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(new
@@ -50,5 +52,12 @@ public class PrintAgentKeyMiddleware
         }
 
         await _next(context);
+    }
+
+    private static bool FixedTimeEquals(string expected, string provided)
+    {
+        var expectedBytes = Encoding.UTF8.GetBytes(expected);
+        var providedBytes = Encoding.UTF8.GetBytes(provided);
+        return CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
     }
 }

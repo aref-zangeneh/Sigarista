@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ShamsiDatePicker } from '../../components/ShamsiDatePicker'
+import { buildAuthHeaders, DEFAULT_CREDENTIALS } from '../../utils/adminApi'
 import { PRIORITY_LABELS } from './contentCalendarUtils.js'
 
 const EMPTY_FORM = {
@@ -222,7 +223,8 @@ export function OccasionsTab({
     try {
       const base = window.SUGARISTA_API_BASE_URL || '/api'
       const resp = await fetch(`${base}/admin/content-planning/occasions/export?format=${format}`, {
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
       })
       if (!resp.ok) throw new Error('خطا در دریافت خروجی')
       const blob = await resp.blob()
@@ -248,7 +250,8 @@ export function OccasionsTab({
       const base = window.SUGARISTA_API_BASE_URL || '/api'
       const resp = await fetch(`${base}/admin/content-planning/occasions/import`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
         body: fd,
       })
       const data = await resp.json()

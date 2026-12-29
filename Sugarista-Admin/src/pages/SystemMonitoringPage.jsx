@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
-import { API_BASE_URL } from '../utils/adminApi'
+import { API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './MenuSectionMinimal.css'
 import './SystemMonitoringPage.css'
@@ -105,8 +105,9 @@ export function SystemMonitoringPage() {
     async function connectStream() {
       try {
         const response = await fetch(`${API_BASE_URL}/admin/monitoring/stream`, {
+          credentials: DEFAULT_CREDENTIALS,
           headers: {
-            Authorization: `Bearer ${session.token}`,
+            ...buildAuthHeaders(session.token),
             Accept: 'text/event-stream',
           },
           signal: controller.signal,

@@ -32,6 +32,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new(ClaimTypes.Role, user.Role),
             new("display_name", user.DisplayName),
             new(AdminPermissions.SuperAdminClaimType, user.IsSuperAdmin.ToString()),
+            new("ver", Math.Max(1, user.TokenVersion).ToString()),
         };
 
         claims.AddRange(
@@ -40,8 +41,8 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SigningKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var expirationMinutes = _jwtOptions.ExpirationMinutes > 120
-            ? _jwtOptions.ExpirationMinutes
+        var expirationMinutes = _jwtOptions.ExpirationMinutes >= JwtOptions.MinExpirationMinutes
+            ? Math.Min(_jwtOptions.ExpirationMinutes, JwtOptions.MaxExpirationMinutes)
             : JwtOptions.DefaultExpirationMinutes;
 
         var token = new JwtSecurityToken(

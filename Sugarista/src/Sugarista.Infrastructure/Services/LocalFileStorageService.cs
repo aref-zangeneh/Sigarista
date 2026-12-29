@@ -16,7 +16,13 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         "image/gif",
     };
 
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif",
+    };
+
     private readonly string _uploadRootPath;
+    private readonly string _privateRootPath;
     private readonly int _maxInventoryDocumentBytes;
 
     public LocalFileStorageService(IHostEnvironment environment, IOptions<FileStorageOptions> options)
@@ -25,6 +31,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         _uploadRootPath = Path.IsPathRooted(configuredRoot)
             ? configuredRoot
             : Path.Combine(environment.ContentRootPath, configuredRoot);
+        _privateRootPath = Path.Combine(environment.ContentRootPath, "App_Data", "private");
         _maxInventoryDocumentBytes = options.Value.MaxInventoryDocumentBytes;
     }
 
@@ -39,6 +46,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         {
             throw new InvalidOperationException("Uploaded file exceeds the maximum allowed size.");
         }
+
         if (!AllowedContentTypes.Contains(file.ContentType))
         {
             throw new InvalidOperationException("Only image files (JPEG, PNG, WebP, GIF) are allowed.");
@@ -58,17 +66,12 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         }
 
         extension = extension.ToLowerInvariant();
-        var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".jpg", ".jpeg", ".png", ".webp", ".gif",
-        };
-
-        if (!allowedExtensions.Contains(extension))
+        if (!AllowedImageExtensions.Contains(extension))
         {
             throw new InvalidOperationException("Unsupported file extension.");
         }
 
-        var directory = Path.Combine(_uploadRootPath, "inventory-documents");
+        var directory = Path.Combine(_privateRootPath, "inventory-documents");
         Directory.CreateDirectory(directory);
 
         var fileName = $"{Guid.NewGuid():N}{extension}";
@@ -77,7 +80,97 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         await using var output = File.Create(fullPath);
         await file.Content.CopyToAsync(output, cancellationToken);
 
-        return $"/api/files/inventory-documents/{fileName}";
+        return $"/api/admin/uploads/inventory-documents/{fileName}";
+    }
+
+    public async Task<string> SaveProcessedInventoryDocumentAsync(
+        UploadedImageFile image,
+        CancellationToken cancellationToken = default)
+    {
+        if (image.Data is not { Length: > 0 })
+        {
+            throw new InvalidOperationException("فایل تصویر خالی است.");
+        }
+
+        var extension = Path.GetExtension(image.FileExtension ?? string.Empty).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(extension))
+        {
+            extension = image.ContentType switch
+            {
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+                "image/gif" => ".gif",
+                _ => throw new InvalidOperationException("فقط تصاویر JPEG، PNG، WebP و GIF پذیرفته می‌شوند."),
+            };
+        }
+
+        var directory = Path.Combine(_privateRootPath, "inventory-documents");
+        Directory.CreateDirectory(directory);
+
+        var fileName = $"{Guid.NewGuid():N}{extension}";
+        var fullPath = Path.Combine(directory, fileName);
+
+        await File.WriteAllBytesAsync(fullPath, image.Data, cancellationToken);
+
+        return $"/api/admin/uploads/inventory-documents/{fileName}";
+    }
+
+    public bool TryOpenInventoryDocument(string fileName, out Stream? stream, out string contentType)
+    {
+        stream = null;
+        contentType = "application/octet-stream";
+
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return false;
+        }
+
+        var safeName = Path.GetFileName(fileName);
+        if (!string.Equals(safeName, fileName, StringComparison.Ordinal) ||
+            safeName.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(safeName).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(extension))
+        {
+            return false;
+        }
+
+        contentType = extension switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => "application/octet-stream",
+        };
+
+        var candidateDirectories = new[]
+        {
+            Path.Combine(_privateRootPath, "inventory-documents"),
+            Path.Combine(_uploadRootPath, "inventory-documents"),
+        };
+
+        foreach (var dir in candidateDirectories)
+        {
+            var normalizedRoot = EnsureTrailingSeparator(Path.GetFullPath(dir));
+            var fullPath = Path.GetFullPath(Path.Combine(dir, safeName));
+            if (!fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (File.Exists(fullPath))
+            {
+                stream = File.OpenRead(fullPath);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -94,7 +187,7 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
         }
 
         var extension = Path.GetExtension(image.FileExtension ?? string.Empty).ToLowerInvariant();
-        if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"))
+        if (!AllowedImageExtensions.Contains(extension))
         {
             extension = image.ContentType switch
             {
@@ -135,8 +228,8 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             return Task.CompletedTask;
         }
 
-        var directory = Path.GetFullPath(Path.Combine(_uploadRootPath, "asset-photos"));
-        var fullPath = Path.GetFullPath(Path.Combine(directory, fileName));
+        var directory = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(_uploadRootPath, "asset-photos")));
+        var fullPath = Path.GetFullPath(Path.Combine(_uploadRootPath, "asset-photos", fileName));
 
         if (!fullPath.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
         {
@@ -158,10 +251,12 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             throw new InvalidOperationException("Export file content is empty.");
         }
 
-        var directory = Path.Combine(_uploadRootPath, "exports");
+        var directory = Path.Combine(_privateRootPath, "exports");
         Directory.CreateDirectory(directory);
 
-        var safeName = $"{Path.GetFileNameWithoutExtension(fileName)}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(4))}{Path.GetExtension(fileName)}";
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+        var safeName = $"{baseName}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}{ext}";
         var fullPath = Path.Combine(directory, safeName);
 
         await File.WriteAllBytesAsync(fullPath, content, cancellationToken);
@@ -190,18 +285,36 @@ public class LocalFileStorageService : IFileStorageService, IExportFileStore
             throw new ArgumentException("Export storage path is empty.");
         }
 
+        var privateExportsRoot = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(_privateRootPath, "exports")));
+        var legacyExportsRoot = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(_uploadRootPath, "exports")));
+
         var fullPath = Path.IsPathRooted(storagePath)
             ? storagePath
-            : Path.Combine(_uploadRootPath, storagePath);
+            : Path.Combine(_privateRootPath, storagePath);
 
-        var normalizedRoot = Path.GetFullPath(Path.Combine(_uploadRootPath, "exports"));
         var normalized = Path.GetFullPath(fullPath);
 
-        if (!normalized.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        if (normalized.StartsWith(privateExportsRoot, StringComparison.OrdinalIgnoreCase) ||
+            normalized.StartsWith(legacyExportsRoot, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("Export storage path escapes the exports directory.");
+            return normalized;
         }
 
-        return normalized;
+        // Legacy relative path fallback ("exports/file.xlsx")
+        if (!Path.IsPathRooted(storagePath))
+        {
+            var legacyRelative = Path.GetFullPath(Path.Combine(_uploadRootPath, storagePath));
+            if (legacyRelative.StartsWith(legacyExportsRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                return legacyRelative;
+            }
+        }
+
+        throw new InvalidOperationException("Export storage path escapes the exports directory.");
     }
+
+    private static string EnsureTrailingSeparator(string path) =>
+        path.EndsWith(Path.DirectorySeparatorChar)
+            ? path
+            : path + Path.DirectorySeparatorChar;
 }

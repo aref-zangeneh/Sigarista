@@ -21,13 +21,56 @@ public class AdminUploadsController : ApiControllerBase
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<ActionResult<UploadedFileDto>> UploadInventoryDocument(
         IFormFile file,
+        [FromServices] IImageProcessingService imageProcessing,
         [FromServices] IFileStorageService fileStorage,
         CancellationToken cancellationToken)
     {
-        await using var stream = file.OpenReadStream();
-        var upload = new StoredFileUpload(stream, file.FileName, file.ContentType, file.Length);
-        var url = await fileStorage.SaveInventoryDocumentAsync(upload, cancellationToken);
-        return Ok(new UploadedFileDto(url));
+        if (file is null || file.Length == 0)
+        {
+            ModelState.AddModelError("file", "تصویری برای سند خرید انتخاب نشده است.");
+            return ValidationProblem();
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var processed = await imageProcessing.ProcessAsync(
+                stream, file.FileName, file.ContentType, cancellationToken);
+            var url = await fileStorage.SaveProcessedInventoryDocumentAsync(
+                new UploadedImageFile(processed.Data, processed.FileExtension, processed.ContentType),
+                cancellationToken);
+            return Ok(new UploadedFileDto(url));
+        }
+        catch (InvalidImageContentException exception)
+        {
+            ModelState.AddModelError("file", exception.Message);
+            return ValidationProblem();
+        }
+    }
+
+    /// <summary>
+    /// Authenticated download/preview for private inventory purchase documents.
+    /// Also serves legacy <c>/api/files/inventory-documents/{fileName}</c> URLs
+    /// for existing production records while blocking anonymous access.
+    /// </summary>
+    [HttpGet("inventory-documents/{fileName}")]
+    [HttpGet("/api/files/inventory-documents/{fileName}")]
+    [RequireAnyPermission(
+        AdminPermissions.Uploads.Create,
+        AdminPermissions.InventoryPurchases.View,
+        AdminPermissions.InventoryPurchases.Create,
+        AdminPermissions.Inventory.View)]
+    public IActionResult GetInventoryDocument(
+        string fileName,
+        [FromServices] IFileStorageService fileStorage)
+    {
+        if (!fileStorage.TryOpenInventoryDocument(fileName, out var stream, out var contentType) || stream is null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(stream, contentType);
     }
 
     /// <summary>

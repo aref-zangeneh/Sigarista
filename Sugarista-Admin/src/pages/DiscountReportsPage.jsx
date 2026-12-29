@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
-import { apiRequest, API_BASE_URL } from '../utils/adminApi'
+import { apiRequest, API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { normalizePayloadDigits, normalizeUrlQueryDigits } from '../utils/persianDigits'
@@ -59,9 +59,10 @@ function formatToman(value) {
 async function requestReportBlob(path, token, body) {
   const response = await fetch(`${API_BASE_URL}${normalizeUrlQueryDigits(path)}`, {
     method: 'POST',
+    credentials: DEFAULT_CREDENTIALS,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...buildAuthHeaders(token),
     },
     body: JSON.stringify(normalizePayloadDigits(body)),
   })

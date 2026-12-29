@@ -22,19 +22,22 @@ public class AdminBackupsController : ApiControllerBase
     private readonly IApplicationDbContext _dbContext;
     private readonly BackupExecutionService _backupService;
     private readonly S3V4CloudUploader _cloudUploader;
+    private readonly ISecretProtector _secretProtector;
 
     public AdminBackupsController(
         IApplicationDbContext dbContext,
         BackupExecutionService backupService,
-        S3V4CloudUploader cloudUploader)
+        S3V4CloudUploader cloudUploader,
+        ISecretProtector secretProtector)
     {
         _dbContext = dbContext;
         _backupService = backupService;
         _cloudUploader = cloudUploader;
+        _secretProtector = secretProtector;
     }
 
     [HttpGet("overview")]
-    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    [RequirePermission(AdminPermissions.Backups.View)]
     public async Task<ActionResult<BackupOverviewDto>> GetOverview(CancellationToken cancellationToken)
     {
         var records = await _dbContext.BackupRecords
@@ -99,7 +102,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPost("run")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupRecordDto>> RunManualBackup(
         [FromBody] RunManualBackupRequest request,
         CancellationToken cancellationToken)
@@ -119,7 +122,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}/download")]
-    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    [RequirePermission(AdminPermissions.Backups.Download)]
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
     {
         var record = await _dbContext.BackupRecords
@@ -137,7 +140,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPost("{id:guid}/verify")]
-    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    [RequirePermission(AdminPermissions.Backups.View)]
     public async Task<ActionResult<object>> Verify(Guid id, CancellationToken cancellationToken)
     {
         var (valid, message) = await _backupService.VerifyBackupIntegrityAsync(id, cancellationToken);
@@ -145,7 +148,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPost("{id:guid}/upload-cloud")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<object>> UploadToCloud(
         Guid id,
         [FromBody] UploadBackupToCloudRequest request,
@@ -158,7 +161,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<IActionResult> DeleteBackup(Guid id, CancellationToken cancellationToken)
     {
         var record = await _dbContext.BackupRecords
@@ -179,7 +182,7 @@ public class AdminBackupsController : ApiControllerBase
     // ── Scheduled Backup Jobs ───────────────────────────────────────────────
 
     [HttpPost("jobs")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupJobDto>> CreateJob(
         [FromBody] UpsertBackupJobRequest request,
         CancellationToken cancellationToken)
@@ -209,7 +212,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPut("jobs/{id:guid}")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupJobDto>> UpdateJob(
         Guid id,
         [FromBody] UpsertBackupJobRequest request,
@@ -242,7 +245,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPost("jobs/{id:guid}/run-now")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupRecordDto>> RunJobNow(Guid id, CancellationToken cancellationToken)
     {
         var job = await _dbContext.BackupJobs.FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
@@ -265,7 +268,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpDelete("jobs/{id:guid}")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<IActionResult> DeleteJob(Guid id, CancellationToken cancellationToken)
     {
         var job = await _dbContext.BackupJobs.FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
@@ -279,13 +282,19 @@ public class AdminBackupsController : ApiControllerBase
     // ── Cloud Storage Targets (Multi-Cloud) ─────────────────────────────────
 
     [HttpPost("cloud-targets")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupCloudTargetDto>> CreateCloudTarget(
         [FromBody] UpsertBackupCloudTargetRequest request,
         CancellationToken cancellationToken)
     {
         try
         {
+            var (isSafe, _, ssrfError) = await S3V4CloudUploader.ValidateOutboundEndpointAsync(request.EndpointUrl, cancellationToken);
+            if (!isSafe)
+            {
+                return BadRequest(new { message = ssrfError ?? "آدرس فضای ابری معتبر نیست." });
+            }
+
             if (request.IsDefault)
             {
                 await ClearDefaultTargetsAsync(null, cancellationToken);
@@ -297,8 +306,8 @@ public class AdminBackupsController : ApiControllerBase
                 request.EndpointUrl ?? string.Empty,
                 request.BucketName ?? string.Empty,
                 request.Region ?? "default",
-                request.AccessKey ?? string.Empty,
-                request.SecretKey ?? string.Empty,
+                _secretProtector.Protect(request.AccessKey) ?? string.Empty,
+                _secretProtector.Protect(request.SecretKey) ?? string.Empty,
                 request.KeyPrefix,
                 request.IsDefault,
                 request.IsEnabled);
@@ -314,7 +323,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPut("cloud-targets/{id:guid}")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<BackupCloudTargetDto>> UpdateCloudTarget(
         Guid id,
         [FromBody] UpsertBackupCloudTargetRequest request,
@@ -325,6 +334,13 @@ public class AdminBackupsController : ApiControllerBase
 
         try
         {
+            var nextEndpoint = request.EndpointUrl ?? target.EndpointUrl;
+            var (isSafe, _, ssrfError) = await S3V4CloudUploader.ValidateOutboundEndpointAsync(nextEndpoint, cancellationToken);
+            if (!isSafe)
+            {
+                return BadRequest(new { message = ssrfError ?? "آدرس فضای ابری معتبر نیست." });
+            }
+
             if (request.IsDefault)
             {
                 await ClearDefaultTargetsAsync(id, cancellationToken);
@@ -333,11 +349,11 @@ public class AdminBackupsController : ApiControllerBase
             target.Update(
                 request.Name ?? target.Name,
                 request.Provider,
-                request.EndpointUrl ?? target.EndpointUrl,
+                nextEndpoint,
                 request.BucketName ?? target.BucketName,
                 request.Region ?? target.Region,
-                request.AccessKey,
-                request.SecretKey,
+                request.AccessKey is not null ? _secretProtector.Protect(request.AccessKey) : null,
+                request.SecretKey is not null ? _secretProtector.Protect(request.SecretKey) : null,
                 request.KeyPrefix,
                 request.IsDefault,
                 request.IsEnabled);
@@ -352,7 +368,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpPost("cloud-targets/{id:guid}/test")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<ActionResult<object>> TestCloudTarget(Guid id, CancellationToken cancellationToken)
     {
         var target = await _dbContext.BackupCloudTargets.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
@@ -366,7 +382,7 @@ public class AdminBackupsController : ApiControllerBase
     }
 
     [HttpDelete("cloud-targets/{id:guid}")]
-    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    [RequirePermission(AdminPermissions.Backups.Manage)]
     public async Task<IActionResult> DeleteCloudTarget(Guid id, CancellationToken cancellationToken)
     {
         var target = await _dbContext.BackupCloudTargets.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
@@ -451,14 +467,14 @@ public class AdminBackupsController : ApiControllerBase
         j.NextRunAt,
         j.LastRunStatus ?? string.Empty);
 
-    private static BackupCloudTargetDto MapTarget(BackupCloudTarget t) => new(
+    private BackupCloudTargetDto MapTarget(BackupCloudTarget t) => new(
         t.Id,
         t.Name,
         t.Provider.ToString(),
         t.EndpointUrl,
         t.BucketName,
         t.Region,
-        MaskSecret(t.AccessKey),
+        MaskSecret(_secretProtector.Unprotect(t.AccessKey)),
         !string.IsNullOrWhiteSpace(t.SecretKey),
         t.KeyPrefix,
         t.IsDefault,

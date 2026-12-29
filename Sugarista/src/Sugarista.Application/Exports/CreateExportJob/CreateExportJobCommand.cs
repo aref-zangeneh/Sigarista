@@ -48,6 +48,12 @@ public class CreateExportJobCommandHandler : IRequestHandler<CreateExportJobComm
         CancellationToken cancellationToken)
     {
         var kind = request.Kind.Trim().ToLowerInvariant();
+        if (!ExportSectionKinds.CanAccessKind(_currentUserService, kind))
+        {
+            throw new UnauthorizedAccessException(
+                $"شما مجوز خروجی گرفتن از بخش «{kind}» را ندارید.");
+        }
+
         var requestedBy = _currentUserService.UserId ?? "unknown";
 
         var job = new ExportJob(kind, request.From, request.To, requestedBy);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { API_BASE_URL } from '../utils/adminApi'
+import { API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { toPersianNumber } from '../utils/adminFormatters'
 import {
   alertSignature,
@@ -152,9 +152,10 @@ export function MoqAlertToastStack({ token, enabled = true, onOpenMoqPage, onSna
       try {
         const response = await fetch(`${API_BASE_URL}/admin/moq-alerts/stream`, {
           method: 'GET',
+          credentials: DEFAULT_CREDENTIALS,
           headers: {
             Accept: 'text/event-stream',
-            Authorization: `Bearer ${token}`,
+            ...buildAuthHeaders(token),
           },
           cache: 'no-store',
           signal: abortController.signal,

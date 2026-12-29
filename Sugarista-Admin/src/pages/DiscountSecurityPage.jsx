@@ -118,9 +118,12 @@ export function DiscountSecurityPage() {
   const token = session?.token
   const canUpdate = hasPermission(session, PERMISSIONS.discounts.update)
   const canUpdateSettings = hasPermission(session, PERMISSIONS['site-settings']?.update)
+  const canManageRateBlocks =
+    hasPermission(session, PERMISSIONS.security?.manage) || canUpdate
 
   const [entries, setEntries] = useState([])
   const [attempts, setAttempts] = useState([])
+  const [rateBlocks, setRateBlocks] = useState([])
   const [loading, setLoading] = useState(false)
 
   // Blacklist form state
@@ -192,16 +195,26 @@ export function DiscountSecurityPage() {
     [appliedIdentifier, getReadableError, token],
   )
 
+  const loadRateBlocks = useCallback(async () => {
+    if (!token) return
+    try {
+      const data = await apiRequest('/admin/security/rate-limit-blocks', { token })
+      setRateBlocks(Array.isArray(data) ? data : [])
+    } catch {
+      // Non-fatal if caller doesn't hold security.view
+    }
+  }, [token])
+
   const refreshAll = useCallback(async () => {
     if (!token) return
     setLoading(true)
     setError('')
     try {
-      await Promise.all([loadEntries(), loadAttempts(appliedIdentifier)])
+      await Promise.all([loadEntries(), loadAttempts(appliedIdentifier), loadRateBlocks()])
     } finally {
       setLoading(false)
     }
-  }, [appliedIdentifier, loadAttempts, loadEntries, token])
+  }, [appliedIdentifier, loadAttempts, loadEntries, loadRateBlocks, token])
 
   useEffect(() => {
     loadEntries()
@@ -210,6 +223,49 @@ export function DiscountSecurityPage() {
   useEffect(() => {
     loadAttempts(appliedIdentifier)
   }, [appliedIdentifier, loadAttempts])
+
+  useEffect(() => {
+    loadRateBlocks()
+  }, [loadRateBlocks])
+
+  const unblockRateLimit = async (block) => {
+    if (!canManageRateBlocks || !token || busyKey) return
+    setBusyKey(`unblock-rl-${block.id}`)
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest(`/admin/security/rate-limit-blocks/${block.id}/unblock`, {
+        method: 'POST',
+        token,
+      })
+      await loadRateBlocks()
+      setMessage(`مسدودیت «${block.subjectLabel}» برداشته شد و شمارنده تخلفات صفر شد.`)
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setBusyKey('')
+    }
+  }
+
+  const deleteRateLimit = async (block) => {
+    if (!canManageRateBlocks || !token || busyKey) return
+    if (!window.confirm(`آیا رکورد مسدودیت «${block.subjectLabel}» حذف شود؟`)) return
+    setBusyKey(`del-rl-${block.id}`)
+    setError('')
+    setMessage('')
+    try {
+      await apiRequest(`/admin/security/rate-limit-blocks/${block.id}`, {
+        method: 'DELETE',
+        token,
+      })
+      await loadRateBlocks()
+      setMessage('رکورد مسدودیت حذف شد.')
+    } catch (requestError) {
+      setError(getReadableError(requestError))
+    } finally {
+      setBusyKey('')
+    }
+  }
 
   const activeBlacklistSet = useMemo(() => {
     const phones = new Set()
@@ -1095,6 +1151,194 @@ export function DiscountSecurityPage() {
                   </div>
                 )
               })}
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Progressive Rate-Limit Blocks Section */}
+      <section className="ds-card">
+        <div className="ds-card-head">
+          <div>
+            <div className="ds-card-title-row">
+              <h3>مسدودیت پلکانی Rate Limit (ضد اسپم و حملات خودکار)</h3>
+              <span className="ds-count-badge">
+                {toPersianNumber(rateBlocks.filter((b) => b.isCurrentlyBlocked).length)} مسدود فعال
+              </span>
+            </div>
+            <p>
+              درخواست‌های بیش از حد مجاز به‌صورت خودکار و پلکانی مسدود می‌شوند؛ برای دسترسی‌های ادمین تفکیک بر اساس کاربر است تا کارکنان روی وای‌فای مشترک دچار اختلال نشوند.
+            </p>
+          </div>
+        </div>
+
+        <div className="ds-ladder-bar" aria-label="مراحل مسدودیت پلکانی">
+          <span>مراحل تشدید خودکار:</span>
+          <span className="ds-ladder-step">۱. ۲ دقیقه</span>
+          <span>←</span>
+          <span className="ds-ladder-step">۲. ۵ دقیقه</span>
+          <span>←</span>
+          <span className="ds-ladder-step">۳. ۱۵ دقیقه</span>
+          <span>←</span>
+          <span className="ds-ladder-step">۴. ۳۰ دقیقه</span>
+          <span>←</span>
+          <span className="ds-ladder-step">۵. ۴۸ ساعت</span>
+          <span>←</span>
+          <span className="ds-ladder-step ds-ladder-step--perm">۶. مسدودیت دائم</span>
+        </div>
+
+        {rateBlocks.length === 0 ? (
+          <div className="ds-empty">
+            <EmptyShieldIcon />
+            <span>هیچ IP یا کاربری به دلیل تخطی از Rate Limit مسدود نشده است.</span>
+          </div>
+        ) : (
+          <>
+            <div className="ds-table-wrap">
+              <table className="ds-table">
+                <thead>
+                  <tr>
+                    <th>کاربر / IP</th>
+                    <th>سیاست</th>
+                    <th>تعداد تخطی</th>
+                    <th>وضعیت</th>
+                    <th>پایان مسدودیت</th>
+                    <th>آخرین مسیر</th>
+                    {canManageRateBlocks ? <th>عملیات</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rateBlocks.map((block) => (
+                    <tr key={block.id}>
+                      <td>
+                        <span className="ds-mono">{block.subjectLabel}</span>
+                      </td>
+                      <td>
+                        <span className="ds-code-chip">{block.policyName}</span>
+                      </td>
+                      <td>{toPersianNumber(block.strikeCount)} بار</td>
+                      <td>
+                        <span
+                          className={`ds-pill ${
+                            block.isPermanent
+                              ? 'ds-pill--blocked'
+                              : block.isCurrentlyBlocked
+                                ? 'ds-pill--warn'
+                                : 'ds-pill--muted'
+                          }`}
+                        >
+                          <span className="ds-pill-dot" />
+                          {block.isPermanent
+                            ? 'مسدود دائم'
+                            : block.isCurrentlyBlocked
+                              ? 'مسدود موقت'
+                              : 'منقضی / رفع‌شده'}
+                        </span>
+                      </td>
+                      <td>
+                        {block.isPermanent
+                          ? 'دائمی'
+                          : block.blockedUntilUtc
+                            ? formatDateTime(block.blockedUntilUtc)
+                            : '—'}
+                      </td>
+                      <td>
+                        <span className="ds-mono">{block.lastPath || '—'}</span>
+                      </td>
+                      {canManageRateBlocks ? (
+                        <td>
+                          <div className="ds-row-actions">
+                            {block.isCurrentlyBlocked || block.strikeCount > 0 ? (
+                              <button
+                                type="button"
+                                className="ds-btn ds-btn-sm ds-btn-ok"
+                                disabled={Boolean(busyKey)}
+                                onClick={() => unblockRateLimit(block)}
+                              >
+                                رفع مسدودیت
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn-sm ds-btn-danger"
+                              disabled={Boolean(busyKey)}
+                              onClick={() => deleteRateLimit(block)}
+                            >
+                              حذف
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="ds-mobile-list">
+              {rateBlocks.map((block) => (
+                <div className="ds-mobile-card" key={block.id}>
+                  <div className="ds-mobile-card-head">
+                    <span className="ds-mono">{block.subjectLabel}</span>
+                    <span
+                      className={`ds-pill ${
+                        block.isPermanent
+                          ? 'ds-pill--blocked'
+                          : block.isCurrentlyBlocked
+                            ? 'ds-pill--warn'
+                            : 'ds-pill--muted'
+                      }`}
+                    >
+                      <span className="ds-pill-dot" />
+                      {block.isPermanent
+                        ? 'مسدود دائم'
+                        : block.isCurrentlyBlocked
+                          ? 'مسدود موقت'
+                          : 'رفع‌شده'}
+                    </span>
+                  </div>
+                  <div className="ds-mobile-card-meta">
+                    <div className="ds-mobile-meta-row">
+                      <span>تخطی / سیاست</span>
+                      <span>
+                        {toPersianNumber(block.strikeCount)} بار • <span className="ds-code-chip">{block.policyName}</span>
+                      </span>
+                    </div>
+                    <div className="ds-mobile-meta-row">
+                      <span>پایان مسدودیت</span>
+                      <span>
+                        {block.isPermanent
+                          ? 'دائمی'
+                          : block.blockedUntilUtc
+                            ? formatDateTime(block.blockedUntilUtc)
+                            : '—'}
+                      </span>
+                    </div>
+                  </div>
+                  {canManageRateBlocks ? (
+                    <div className="ds-mobile-card-actions">
+                      {block.isCurrentlyBlocked || block.strikeCount > 0 ? (
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn-sm ds-btn-ok"
+                          disabled={Boolean(busyKey)}
+                          onClick={() => unblockRateLimit(block)}
+                        >
+                          رفع مسدودیت
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="ds-btn ds-btn-sm ds-btn-danger"
+                        disabled={Boolean(busyKey)}
+                        onClick={() => deleteRateLimit(block)}
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
             </div>
           </>
         )}

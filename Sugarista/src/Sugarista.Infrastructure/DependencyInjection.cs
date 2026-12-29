@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddSingleton<IDateTime, DateTimeService>();
         services.AddScoped<IAdminPasswordService, AdminPasswordService>();
         services.AddScoped<IAdminAuthorizationService, AdminAuthorizationService>();
+        services.AddSingleton<IAdminSessionValidationService, AdminSessionValidationService>();
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddSingleton<IMoqAlertBroadcaster, MoqAlertBroadcaster>();
@@ -81,7 +83,11 @@ public static class DependencyInjection
         services.AddHttpClient<KavenegarSmsService>();
         services.AddHttpClient<KavenegarMaintenanceSmsService>();
         services.AddHttpClient<Sugarista.Application.AiContent.IGeminiContentService, GeminiContentService>();
-        services.AddHttpClient<Sugarista.Infrastructure.Backups.S3V4CloudUploader>();
+        services.AddHttpClient<Sugarista.Infrastructure.Backups.S3V4CloudUploader>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+            });
         services.AddSingleton<Sugarista.Infrastructure.Backups.BackupExecutionService>();
         services.AddHostedService<Sugarista.Infrastructure.Backups.BackupSchedulerHostedService>();
         services.AddScoped<Sugarista.Application.ContentPlanning.ContentReminderEngine>();

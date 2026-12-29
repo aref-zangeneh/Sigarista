@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './adminApi'
+import { API_BASE_URL, buildAuthHeaders } from './adminApi'
 export {
   DEFAULT_PUBLIC_ORIGIN,
   isRelativeSitePath,
@@ -18,8 +18,10 @@ export function uploadImage(path, file, token, { onProgress } = {}) {
 
     const request = new XMLHttpRequest()
     request.open('POST', `${API_BASE_URL}${path}`)
-    if (token) {
-      request.setRequestHeader('Authorization', `Bearer ${token}`)
+    request.withCredentials = true
+    const authHeaders = buildAuthHeaders(token)
+    if (authHeaders.Authorization) {
+      request.setRequestHeader('Authorization', authHeaders.Authorization)
     }
 
     if (onProgress) {

@@ -109,13 +109,25 @@ public sealed class SetupController : ApiControllerBase
     {
         var settings = _manager.CurrentSettings;
 
+        // Once configured, never expose internal DB host/port/username/configPath publicly.
+        if (settings is not null)
+        {
+            return Ok(new SetupStatusResponse(
+                Configured: true,
+                Host: null,
+                Port: null,
+                Database: null,
+                Username: null,
+                ConfigPath: string.Empty));
+        }
+
         return Ok(new SetupStatusResponse(
-            settings is not null,
-            settings?.Host,
-            settings?.Port,
-            settings?.Database,
-            settings?.Username,
-            _manager.ConfigFilePath));
+            Configured: false,
+            Host: null,
+            Port: null,
+            Database: null,
+            Username: null,
+            ConfigPath: string.Empty));
     }
 
     [HttpPost("test")]
@@ -123,6 +135,13 @@ public sealed class SetupController : ApiControllerBase
         [FromBody] SetupTestRequest request,
         CancellationToken cancellationToken)
     {
+        if (_manager.IsConfigured)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new SetupResultResponse(
+                false,
+                "دیتابیس قبلاً پیکربندی شده است. امکان تست اتصال جدید از این مسیر وجود ندارد."));
+        }
+
         var (settings, invalidMessage) = BuildSettings(request);
         if (invalidMessage is not null)
         {

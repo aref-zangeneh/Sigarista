@@ -13,8 +13,8 @@ public class BackupCloudTargetConfiguration : IEntityTypeConfiguration<BackupClo
         builder.Property(x => x.EndpointUrl).IsRequired().HasMaxLength(300);
         builder.Property(x => x.BucketName).HasMaxLength(120);
         builder.Property(x => x.Region).HasMaxLength(60);
-        builder.Property(x => x.AccessKey).HasMaxLength(200);
-        builder.Property(x => x.SecretKey).HasMaxLength(300);
+        builder.Property(x => x.AccessKey).HasMaxLength(1000);
+        builder.Property(x => x.SecretKey).HasMaxLength(1000);
         builder.Property(x => x.KeyPrefix).HasMaxLength(120);
         builder.Property(x => x.LastTestMessage).HasMaxLength(400);
     }

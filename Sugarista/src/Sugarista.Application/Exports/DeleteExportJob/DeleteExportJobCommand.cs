@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Domain.Constants;
 
 namespace Sugarista.Application.Exports.DeleteExportJob;
 
@@ -9,11 +10,16 @@ public class DeleteExportJobCommandHandler : IRequestHandler<DeleteExportJobComm
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IExportFileStore _fileStore;
+    private readonly ICurrentUserService _currentUserService;
 
-    public DeleteExportJobCommandHandler(IApplicationDbContext dbContext, IExportFileStore fileStore)
+    public DeleteExportJobCommandHandler(
+        IApplicationDbContext dbContext,
+        IExportFileStore fileStore,
+        ICurrentUserService currentUserService)
     {
         _dbContext = dbContext;
         _fileStore = fileStore;
+        _currentUserService = currentUserService;
     }
 
     public async Task Handle(
@@ -23,6 +29,18 @@ public class DeleteExportJobCommandHandler : IRequestHandler<DeleteExportJobComm
         var job = await _dbContext.ExportJobs
             .FirstOrDefaultAsync(job => job.Id == request.JobId, cancellationToken)
             ?? throw new KeyNotFoundException("Export job was not found.");
+
+        if (!ExportSectionKinds.CanAccessKind(_currentUserService, job.Kind))
+        {
+            throw new UnauthorizedAccessException("شما مجوز حذف این فایل خروجی را ندارید.");
+        }
+
+        if (!_currentUserService.IsSuperAdmin &&
+            !_currentUserService.HasPermission(AdminPermissions.Exports.View) &&
+            !string.Equals(job.RequestedBy, _currentUserService.UserId, StringComparison.Ordinal))
+        {
+            throw new UnauthorizedAccessException("فقط سازندهٔ خروجی یا مدیر مرکز خروجی‌ها می‌تواند این فایل را حذف کند.");
+        }
 
         if (!string.IsNullOrEmpty(job.StoragePath))
         {

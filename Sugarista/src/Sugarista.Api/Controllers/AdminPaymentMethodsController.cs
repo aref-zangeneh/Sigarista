@@ -22,13 +22,16 @@ public sealed class AdminPaymentMethodsController : ControllerBase
 
     private readonly IApplicationDbContext _dbContext;
     private readonly IPaymentGateway _paymentGateway;
+    private readonly ISecretProtector _secretProtector;
 
     public AdminPaymentMethodsController(
         IApplicationDbContext dbContext,
-        IPaymentGateway paymentGateway)
+        IPaymentGateway paymentGateway,
+        ISecretProtector secretProtector)
     {
         _dbContext = dbContext;
         _paymentGateway = paymentGateway;
+        _secretProtector = secretProtector;
     }
 
     [HttpGet]
@@ -44,11 +47,11 @@ public sealed class AdminPaymentMethodsController : ControllerBase
             .ThenBy(g => g.Title)
             .ToListAsync(ct);
 
-        var scheme = string.Equals(Request.Headers["X-Forwarded-Proto"].FirstOrDefault(), "https", StringComparison.OrdinalIgnoreCase)
-            ? "https"
-            : Request.Scheme;
-        var host = Request.Headers["X-Forwarded-Host"].FirstOrDefault() ?? Request.Host.Value;
-        var detectedCallbackUrl = !string.IsNullOrWhiteSpace(host) && !host.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+        var scheme = Request.IsHttps ? "https" : Request.Scheme;
+        var host = Request.Host.Value;
+        var detectedCallbackUrl = !string.IsNullOrWhiteSpace(host) &&
+                                  !host.Contains("localhost", StringComparison.OrdinalIgnoreCase) &&
+                                  !host.StartsWith("127.", StringComparison.Ordinal)
             ? $"{scheme}://{host}/api/payments/callback"
             : DefaultCallbackUrl;
 
@@ -97,7 +100,7 @@ public sealed class AdminPaymentMethodsController : ControllerBase
             isDefault: request.IsDefault,
             isSandbox: request.IsSandbox,
             merchantId: request.MerchantId,
-            terminalPassword: request.TerminalPassword,
+            terminalPassword: _secretProtector.Protect(request.TerminalPassword),
             callbackUrl: request.CallbackUrl,
             sandboxDefaultOutcome: request.SandboxDefaultOutcome,
             sandboxDelayMs: request.SandboxDelayMs,
@@ -129,7 +132,7 @@ public sealed class AdminPaymentMethodsController : ControllerBase
             isDefault: request.IsDefault,
             isSandbox: entity.Key == "sandbox" || request.IsSandbox,
             merchantId: request.MerchantId,
-            terminalPassword: request.TerminalPassword,
+            terminalPassword: _secretProtector.Protect(request.TerminalPassword),
             callbackUrl: request.CallbackUrl,
             sandboxDefaultOutcome: request.SandboxDefaultOutcome,
             sandboxDelayMs: request.SandboxDelayMs,

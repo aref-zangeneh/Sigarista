@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
-import { API_BASE_URL } from '../utils/adminApi'
+import { API_BASE_URL, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './MenuSectionMinimal.css'
 import './BackupsPage.css'
@@ -97,7 +97,8 @@ export function BackupsPage() {
     formatDateTime,
   } = useAdmin()
 
-  const canManage = hasPermission(session, PERMISSIONS['site-settings']?.update)
+  const canManage = hasPermission(session, PERMISSIONS.backups?.manage)
+  const canDownload = hasPermission(session, PERMISSIONS.backups?.download)
 
   const [activeTab, setActiveTab] = useState('records')
   const [loading, setLoading] = useState(true)
@@ -159,9 +160,11 @@ export function BackupsPage() {
   }
 
   const handleDownload = async (record) => {
+    if (!canDownload) return
     try {
       const res = await fetch(`${API_BASE_URL}/admin/backups/${record.id}/download`, {
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: DEFAULT_CREDENTIALS,
+        headers: buildAuthHeaders(session.token),
       })
       if (!res.ok) throw new Error('دانلود فایل بکاپ ناموفق بود.')
       const blob = await res.blob()
@@ -560,9 +563,11 @@ export function BackupsPage() {
                           <div className="bkp-actions">
                             {r.status === 'Completed' && r.fileExistsOnDisk ? (
                               <>
-                                <button type="button" className="ghost-button" onClick={() => handleDownload(r)}>
-                                  ⬇️ دانلود
-                                </button>
+                                {canDownload ? (
+                                  <button type="button" className="ghost-button" onClick={() => handleDownload(r)}>
+                                    ⬇️ دانلود
+                                  </button>
+                                ) : null}
                                 <button type="button" className="ghost-button" disabled={busy} onClick={() => handleVerify(r)} title="بررسی یکپارچگی SHA-256">
                                   🛡️ سلامت
                                 </button>

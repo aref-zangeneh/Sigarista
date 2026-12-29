@@ -378,6 +378,19 @@ public static class AdminPermissions
         public const string ViewLogs = "admin.ai-agent.logs";
     }
 
+    public static class Backups
+    {
+        public const string View = "admin.backups.view";
+        public const string Download = "admin.backups.download";
+        public const string Manage = "admin.backups.manage";
+    }
+
+    public static class Security
+    {
+        public const string View = "admin.security.view";
+        public const string Manage = "admin.security.manage";
+    }
+
     public static readonly IReadOnlyList<AdminPermissionDefinition> Catalog =
     [
         // ── ۱. اصلی ─────────────────────────────────────────────────────────
@@ -571,6 +584,11 @@ public static class AdminPermissions
         new(ActivityLogs.Delete, "activity-logs", "delete", "لاگ فعالیت‌ها", "پاک‌سازی لاگ‌های قدیمی", "system", "سیستم و تنظیمات"),
         new(SystemLogs.View, "system-logs", "view", "لاگ‌های سیستمی", "مشاهده لاگ سرور", "system", "سیستم و تنظیمات"),
         new(SystemLogs.Delete, "system-logs", "delete", "لاگ‌های سیستمی", "حذف فایل لاگ", "system", "سیستم و تنظیمات"),
+        new(Backups.View, "backups", "view", "بکاپ و بازیابی", "مشاهده وضعیت و لیست بکاپ‌ها", "system", "سیستم و تنظیمات"),
+        new(Backups.Download, "backups", "download", "بکاپ و بازیابی", "دانلود فایل بکاپ دیتابیس (حساس)", "system", "سیستم و تنظیمات"),
+        new(Backups.Manage, "backups", "manage", "بکاپ و بازیابی", "اجرا، زمان‌بندی، حذف و تنظیم فضای ابری بکاپ", "system", "سیستم و تنظیمات"),
+        new(Security.View, "security", "view", "امنیت و محدودیت نرخ", "مشاهده لیست بلاک‌های Rate Limit", "system", "سیستم و تنظیمات"),
+        new(Security.Manage, "security", "manage", "امنیت و محدودیت نرخ", "رفع بلاک و مدیریت محدودیت نرخ", "system", "سیستم و تنظیمات"),
         new(Uploads.Create, "uploads", "create", "آپلود فایل و تصاویر", "آپلود فایل / تصویر", "system", "سیستم و تنظیمات"),
 
         // ── ۹. هوش مصنوعی و ایجنت هوشمند ───────────────────────────────────

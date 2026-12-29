@@ -271,8 +271,14 @@ export const PERMISSIONS = {
     update: 'admin.site-settings.update',
   },
   backups: {
-    view: 'admin.site-settings.view',
-    update: 'admin.site-settings.update',
+    view: 'admin.backups.view',
+    download: 'admin.backups.download',
+    update: 'admin.backups.manage',
+    manage: 'admin.backups.manage',
+  },
+  security: {
+    view: 'admin.security.view',
+    manage: 'admin.security.manage',
   },
   tooltips: {
     view: 'admin.tooltips.view',

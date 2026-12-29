@@ -70,9 +70,10 @@ public sealed class RouteControlMiddleware
 
         var path = context.Request.Path;
         var secrets = _appSetupStore.Load();
+        _appSetupStore.EnforceDbAdminExpiration();
 
-        // /api/setup + /setup.html — default CLOSED once configured.
-        if (IsSetupPath(path) && !(secrets.SetupPageEnabled ?? false))
+        // /api/setup + /setup.html — default CLOSED once configured; auto-closes after TTL.
+        if (IsSetupPath(path) && !_appSetupStore.IsSetupPageEffectiveOpen(secrets))
         {
             return true;
         }
@@ -88,8 +89,8 @@ public sealed class RouteControlMiddleware
         }
 
         // /swagger — default CLOSED in production (attack surface), always
-        // open in Development. Re-openable from the admin panel for API work.
-        if (IsSwaggerPath(path) && !(secrets.SwaggerEnabled ?? _environment.IsDevelopment()))
+        // open in Development. Auto-closes after TTL once opened in production.
+        if (IsSwaggerPath(path) && !_appSetupStore.IsSwaggerEffectiveOpen(_environment.IsDevelopment(), secrets))
         {
             return true;
         }

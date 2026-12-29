@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
-import { apiRequest } from '../utils/adminApi'
+import { API_BASE_URL, apiRequest, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { formatDateTime } from '../utils/adminFormatters'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
 import { normalizeUrlQueryDigits } from '../utils/persianDigits'
@@ -137,10 +137,11 @@ function formatPeriod(fromDate, toDate) {
 }
 
 async function requestExportBlob(path, token) {
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? '/api'}${normalizeUrlQueryDigits(path)}`, {
+  const response = await fetch(`${API_BASE_URL}${normalizeUrlQueryDigits(path)}`, {
+    credentials: DEFAULT_CREDENTIALS,
     headers: {
       Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...buildAuthHeaders(token),
     },
   })
 

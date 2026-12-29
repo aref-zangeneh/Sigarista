@@ -2564,36 +2564,45 @@ export function PosPage() {
   }
 
   const orderableCount = items.filter((item) => item.isOrderable).length
+  const todayShamsiLabel = new Date().toLocaleDateString('fa-IR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    calendar: 'persian',
+    numberingSystem: 'arabext',
+    timeZone: 'Asia/Tehran',
+  })
 
   return (
     <div className="pos-layout" dir="rtl">
       <div className={`pos-shell pos-shell--mobile-${mobilePane}`}>
         {/* ── ستون اصلی: کاتالوگ محصولات، جستجو و دسته‌بندی‌ها ─────────── */}
         <section className="pos-main">
-          <header className="pos-header">
-            <div className="pos-brand">
-              <div>
-                <h1>صندوق فروش</h1>
-                <p>
-                  {new Date().toLocaleDateString('fa-IR', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                    calendar: 'persian',
-                    numberingSystem: 'arabext',
-                    timeZone: 'Asia/Tehran',
-                  })}
-                </p>
-              </div>
-            </div>
+          <header className="pos-header" aria-label="نوار ابزار صندوق فروش">
+            <h1 className="pos-sr-only">صندوق فروش — {todayShamsiLabel}</h1>
 
             <div className="pos-search-row">
               <div className="pos-search">
-                <span className="pos-search-icon" aria-hidden="true">🔍</span>
+                <svg
+                  className="pos-search-icon"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
                 <input
                   ref={searchRef}
                   type="search"
-                  placeholder="جستجوی سریع محصول (نام فارسی یا انگلیسی)..."
+                  placeholder="جستجوی محصول..."
+                  aria-label="جستجوی سریع محصول"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
@@ -2604,29 +2613,39 @@ export function PosPage() {
                     onClick={() => setSearch('')}
                     aria-label="پاک کردن جستجو"
                   >
-                    ✕
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
                   </button>
                 ) : (
-                  <kbd>/</kbd>
+                  <kbd title="میانبر جستجو">/</kbd>
                 )}
               </div>
-              <Tip k="pos.search" />
+              <span className="pos-search-tip">
+                <Tip k="pos.search" />
+              </span>
             </div>
 
+            <HeaderAttendancePill />
+
             <div className="pos-header-actions">
-              <HeaderAttendancePill />
               {hasPermission(session, PERMISSIONS.hr.myPortal) ? (
                 <Link
                   to="/my-portal"
-                  className="pos-secondary-button pos-btn-sm"
+                  className="pos-hdr-btn"
                   title="پورتال شخصی من — حقوق، اضافه‌کاری، KPI و جریمه‌ها"
+                  aria-label="پورتال من"
                 >
-                  👤 پورتال من
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M5 20a7 7 0 0 1 14 0" />
+                  </svg>
+                  <span className="pos-hdr-label">پورتال</span>
                 </Link>
               ) : null}
               <button
                 type="button"
-                className="pos-secondary-button pos-btn-sm"
+                className="pos-hdr-btn"
                 onClick={async () => {
                   setShiftModalOpen(true)
                   setShiftBusy(true)
@@ -2643,26 +2662,37 @@ export function PosPage() {
                   }
                 }}
                 title="باز کردن / بستن شیفت صندوق و گزارش Z-Report"
+                aria-label="شیفت صندوق"
               >
-                🧾 شیفت صندوق
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 3v18l3-2 3 2 2-2 2 2 3-2 3 2V3l-3 2-3-2-2 2-2-2-3 2z" />
+                  <path d="M8 9h8M8 13h5" />
+                </svg>
+                <span className="pos-hdr-label">شیفت</span>
               </button>
               <button
                 type="button"
-                className="pos-secondary-button pos-btn-sm"
+                className="pos-hdr-btn"
                 onClick={() => {
                   setDemandItem('')
                   setDemandPhone(customerPhone || '')
                   setDemandModalOpen(true)
                 }}
                 title="ثبت سریع محصول یا نوشیدنی درخواستی مشتری که در منو نیست"
+                aria-label="تقاضای مشتری"
               >
-                💡 تقاضای مشتری
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" />
+                </svg>
+                <span className="pos-hdr-label">تقاضا</span>
               </button>
+              <span className="pos-header-divider" aria-hidden="true" />
               <button
                 type="button"
-                className="pos-secondary-button pos-btn-sm"
+                className={`pos-hdr-btn pos-hdr-btn--icon ${orderAlertSoundSettings.enabled ? 'is-sound-on' : 'is-sound-off'}`}
                 disabled={orderAlertSoundSaving}
                 aria-pressed={orderAlertSoundSettings.enabled}
+                aria-label={orderAlertSoundSettings.enabled ? 'قطع صدای اعلان سفارش' : 'روشن کردن صدای اعلان سفارش'}
                 title={
                   orderAlertSoundSettings.enabled
                     ? 'صدای اعلان سفارش روشن است (کلیک برای قطع)'
@@ -2676,19 +2706,41 @@ export function PosPage() {
                   updateOrderAlertSoundSettings({ enabled: nextEnabled })
                 }}
               >
-                {orderAlertSoundSettings.enabled ? '🔊 صدا روشن' : '🔇 صدا خاموش'}
+                {orderAlertSoundSettings.enabled ? (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H3v6h3l5 4z" />
+                    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.2a9.5 9.5 0 0 1 0 13.6" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H3v6h3l5 4z" />
+                    <path d="m22 9-6 6M16 9l6 6" />
+                  </svg>
+                )}
               </button>
               <button
                 type="button"
-                className="pos-secondary-button pos-btn-sm"
+                className={`pos-hdr-btn pos-hdr-btn--icon ${loading ? 'is-spinning' : ''}`}
                 onClick={loadBootstrap}
                 disabled={loading}
+                title="تازه‌سازی منو و سفارش‌ها"
+                aria-label="تازه‌سازی"
               >
-                {loading ? '...' : 'تازه‌سازی'}
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <path d="M21 3v6h-6" />
+                </svg>
               </button>
-              <Tip k="pos.refresh" />
-              <Link to="/dashboard" className="pos-secondary-button pos-btn-sm">
-                بازگشت به پنل
+              <Link
+                to="/dashboard"
+                className="pos-hdr-btn pos-hdr-btn--back"
+                title={`بازگشت به پنل مدیریت · ${todayShamsiLabel}`}
+                aria-label="بازگشت به پنل مدیریت"
+              >
+                <span className="pos-hdr-label">پنل</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </Link>
             </div>
           </header>

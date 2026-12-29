@@ -83,8 +83,10 @@ const ROUTE_ICONS = {
   ),
   discounts: icon(
     <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v10M7 12h10" />
+      <path d="M9 15 15 9" />
+      <circle cx="9.5" cy="9.5" r="1.2" />
+      <circle cx="14.5" cy="14.5" r="1.2" />
+      <path d="M12 3l2.1 1.6 2.6-.3.9 2.5 2.4 1.1-.4 2.6 1.5 2.1-1.5 2.1.4 2.6-2.4 1.1-.9 2.5-2.6-.3L12 21l-2.1-1.6-2.6.3-.9-2.5-2.4-1.1.4-2.6L2.9 12l1.5-2.1-.4-2.6 2.4-1.1.9-2.5 2.6.3L12 3z" />
     </>,
   ),
   modifiers: icon(
@@ -332,6 +334,226 @@ const ROUTE_ICONS = {
       <path d="M18.5 16l.9 2.1L21.5 19l-2.1.9-.9 2.1-.9-2.1L15.5 19l2.1-.9.9-2.1z" />
     </>,
   ),
+  customers: icon(
+    <>
+      <path d="M12 20s-7-4.4-9-9.1C1.8 7.8 4 4.5 7.4 4.5c2 0 3.5 1.1 4.6 2.6 1.1-1.5 2.6-2.6 4.6-2.6 3.4 0 5.6 3.3 4.4 6.4C19 15.6 12 20 12 20z" />
+    </>,
+  ),
+  'delivery-methods': icon(
+    <>
+      <rect x="2" y="6" width="13" height="10" rx="1.5" />
+      <path d="M15 9h3.5L22 12.5V16h-7" />
+      <circle cx="7" cy="17.5" r="2" />
+      <circle cx="18" cy="17.5" r="2" />
+    </>,
+  ),
+  suppliers: icon(
+    <>
+      <path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M3 10l2-6h14l2 6M9 21v-6h6v6" />
+    </>,
+  ),
+  exports: icon(
+    <>
+      <path d="M12 3v12M7 10l5 5 5-5" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </>,
+  ),
+  'special-routes': icon(
+    <>
+      <path d="M10 13a5 5 0 0 0 7.1.1l2.8-2.8a5 5 0 0 0-7.1-7.1l-1.5 1.5" />
+      <path d="M14 11a5 5 0 0 0-7.1-.1L4.1 13.7a5 5 0 0 0 7.1 7.1l1.5-1.5" />
+    </>,
+  ),
+  'discount-reports': icon(
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>,
+  ),
+  'discount-security': icon(
+    <>
+      <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
+      <path d="M9.5 12l1.8 1.8L15 10" />
+    </>,
+  ),
+  'customer-groups': icon(
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <circle cx="16.5" cy="9" r="2.5" />
+      <path d="M3 19a6 6 0 0 1 12 0M15.5 14a4.5 4.5 0 0 1 5.5 4.4" />
+    </>,
+  ),
+  'subscription-packages': icon(
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M3 10h18M7 15h4M15 15h2" />
+    </>,
+  ),
+  badges: icon(
+    <>
+      <circle cx="12" cy="9" r="5" />
+      <path d="M8.5 13.5 7 21l5-2.6L17 21l-1.5-7.5" />
+    </>,
+  ),
+  'my-hr': icon(
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <circle cx="12" cy="9" r="2.5" />
+      <path d="M8 16a4 4 0 0 1 8 0" />
+    </>,
+  ),
+  tooltips: icon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01" />
+    </>,
+  ),
+  'system-logs': icon(
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 9l3 3-3 3M13 15h4" />
+    </>,
+  ),
+  'sms-dashboard': icon(
+    <>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M8 9h8M8 13h5" />
+    </>,
+  ),
+  'sms-send': icon(
+    <>
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+    </>,
+  ),
+  'sms-bulk': icon(
+    <>
+      <path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5a7.5 7.5 0 0 1 15 0" />
+      <path d="M17 4h4M19 2v4" />
+    </>,
+  ),
+  'sms-contacts': icon(
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="M8.5 16.5a3.5 3.5 0 0 1 7 0M2 8h2M2 12h2M2 16h2" />
+    </>,
+  ),
+  'sms-groups': icon(
+    <>
+      <path d="M4 6h16M4 12h10M4 18h7" />
+      <circle cx="18" cy="15" r="3" />
+      <path d="M20.2 17.2 22 19" />
+    </>,
+  ),
+  'sms-templates': icon(
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 8h10M7 12h10M7 16h6" />
+    </>,
+  ),
+  'sms-history': icon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>,
+  ),
+  'sms-providers': icon(
+    <>
+      <rect x="3" y="4" width="18" height="7" rx="1.5" />
+      <rect x="3" y="13" width="18" height="7" rx="1.5" />
+      <circle cx="7" cy="7.5" r=".8" />
+      <circle cx="7" cy="16.5" r=".8" />
+    </>,
+  ),
+  'sms-settings': icon(
+    <>
+      <path d="M21 12a8 8 0 0 1-8 8H6l-3 2v-10a8 8 0 0 1 18 0z" />
+      <circle cx="12" cy="12" r="2" />
+    </>,
+  ),
+}
+
+/* ── Vibrant per-route icon accents ────────────────────── */
+const ROUTE_ICON_COLORS = {
+  // اصلی
+  overview: '#6366f1',
+  'live-visitors': '#10b981',
+  'cost-dashboard': '#8b5cf6',
+  orders: '#f59e0b',
+  pos: '#16a34a',
+  'external-sources': '#f97316',
+  'delivery-methods': '#0ea5e9',
+  'smart-packaging': '#14b8a6',
+  customers: '#ec4899',
+  wallets: '#22c55e',
+  salon: '#06b6d4',
+  incidents: '#ef4444',
+  'customer-demands': '#eab308',
+  // هوش مصنوعی
+  'ai-assistant': '#a855f7',
+  // منو و محصولات
+  categories: '#3b82f6',
+  'menu-items': '#fb7185',
+  'quick-stock': '#f59e0b',
+  'order-list': '#6366f1',
+  'option-templates': '#14b8a6',
+  addons: '#10b981',
+  'drink-builder': '#06b6d4',
+  discounts: '#f43f5e',
+  'discount-reports': '#f97316',
+  'discount-security': '#ef4444',
+  modifiers: '#8b5cf6',
+  blog: '#0ea5e9',
+  'content-calendar': '#f97316',
+  // آشپزخانه و تولید
+  ingredients: '#65a30d',
+  recipes: '#d97706',
+  production: '#ea580c',
+  'product-wiki': '#2563eb',
+  // انبار
+  warehouses: '#6366f1',
+  'warehouse-vouchers': '#0d9488',
+  inventory: '#0284c7',
+  'moq-alerts': '#ef4444',
+  'inventory-purchases': '#059669',
+  suppliers: '#7c3aed',
+  assets: '#d97706',
+  maintenance: '#0891b2',
+  // فروش و مالی
+  'record-sale': '#10b981',
+  accounting: '#3b82f6',
+  exports: '#16a34a',
+  affiliates: '#ec4899',
+  'customer-groups': '#d946ef',
+  'subscription-packages': '#8b5cf6',
+  badges: '#eab308',
+  // منابع انسانی
+  hr: '#4f46e5',
+  'barista-kpi': '#eab308',
+  'my-portal': '#8b5cf6',
+  'my-hr': '#0ea5e9',
+  'staff-tasks': '#14b8a6',
+  // مدیریت پیامک
+  'sms-dashboard': '#06b6d4',
+  'sms-send': '#10b981',
+  'sms-bulk': '#f97316',
+  'sms-contacts': '#3b82f6',
+  'sms-groups': '#8b5cf6',
+  'sms-templates': '#f59e0b',
+  'sms-history': '#6366f1',
+  'sms-providers': '#14b8a6',
+  'sms-settings': '#f43f5e',
+  // سیستم
+  monitoring: '#10b981',
+  backups: '#0ea5e9',
+  'site-settings': '#7c3aed',
+  landing: '#d946ef',
+  'special-routes': '#f59e0b',
+  tooltips: '#06b6d4',
+  'system-logs': '#f97316',
+  'admin-users': '#ec4899',
+  'activity-log': '#6366f1',
 }
 
 /* ── Sidebar groups (world-class admin nav pattern) ─────── */
@@ -502,25 +724,31 @@ export function AdminLayout() {
     )
   }
 
-  const renderNavLink = (route) => (
-    <NavLink
-      key={route.id}
-      to={`/${route.path}`}
-      className={({ isActive }) =>
-        isActive ? 'nav-link nav-link--active' : 'nav-link'
-      }
-      onClick={() => setMobileNavOpen(false)}
-    >
-      {ROUTE_ICONS[route.id] ?? ROUTE_ICONS.overview}
-      <span className="nav-link-label">{route.label}</span>
-      {route.id === 'orders' && orderAlerts?.pendingKitchenCount > 0 ? (
-        <span className="nav-badge">{toPersianNumber(orderAlerts.pendingKitchenCount)}</span>
-      ) : null}
-      {route.id === 'moq-alerts' && moqAlertCount > 0 ? (
-        <span className="nav-badge">{toPersianNumber(moqAlertCount)}</span>
-      ) : null}
-    </NavLink>
-  )
+  const renderNavLink = (route) => {
+    const accent = ROUTE_ICON_COLORS[route.id] ?? '#6366f1'
+    return (
+      <NavLink
+        key={route.id}
+        to={`/${route.path}`}
+        style={{ '--nav-icon-color': accent }}
+        className={({ isActive }) =>
+          isActive ? 'nav-link nav-link--active' : 'nav-link'
+        }
+        onClick={() => setMobileNavOpen(false)}
+      >
+        <span className="nav-link-icon-badge" aria-hidden="true">
+          {ROUTE_ICONS[route.id] ?? ROUTE_ICONS.overview}
+        </span>
+        <span className="nav-link-label">{route.label}</span>
+        {route.id === 'orders' && orderAlerts?.pendingKitchenCount > 0 ? (
+          <span className="nav-badge">{toPersianNumber(orderAlerts.pendingKitchenCount)}</span>
+        ) : null}
+        {route.id === 'moq-alerts' && moqAlertCount > 0 ? (
+          <span className="nav-badge">{toPersianNumber(moqAlertCount)}</span>
+        ) : null}
+      </NavLink>
+    )
+  }
 
   const mobileQuickRoutes = (() => {
     const priorityIds = ['overview', 'pos', 'orders', 'menu-items', 'inventory', 'customers', 'my-portal', 'accounting']

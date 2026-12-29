@@ -660,57 +660,87 @@ export function buildIngredientColumns({ setIngredientForm, emptyIngredientForm,
   return [
     {
       id: 'name',
-      header: 'نام',
+      header: 'نام قلم',
       accessorFn: (row) => `${row.persianName} ${row.englishName} ${row.description ?? ''}`,
       cell: ({ row }) => (
-        <>
+        <div className="ing-name-cell">
           <strong>{row.original.persianName}</strong>
           <div className="table-subtext ltr-text">{row.original.englishName}</div>
-          {row.original.description ? <div className="table-subtext">{row.original.description}</div> : null}
-        </>
+          {row.original.description ? (
+            <div className="ing-desc-snippet" title={row.original.description}>
+              {row.original.description}
+            </div>
+          ) : null}
+        </div>
       ),
-    },
-    {
-      accessorKey: 'unit',
-      header: 'واحد',
-      meta: { className: 'ltr-text' },
     },
     {
       accessorKey: 'kind',
       header: 'نوع',
-      cell: ({ getValue }) => (getValue() === 'packaging' ? 'بسته‌بندی' : 'ماده اولیه'),
+      cell: ({ getValue }) =>
+        getValue() === 'packaging' ? (
+          <span className="ing-kind-badge ing-kind-badge--packaging">بسته‌بندی</span>
+        ) : (
+          <span className="ing-kind-badge ing-kind-badge--ingredient">ماده اولیه</span>
+        ),
+    },
+    {
+      accessorKey: 'unitCost',
+      header: 'بهای واحد',
+      cell: ({ getValue }) => {
+        const val = Number(getValue() ?? 0)
+        return val > 0 ? (
+          <span className="ing-cost-cell">
+            {formatMoney(val)}
+            <small>ت</small>
+          </span>
+        ) : (
+          <span className="table-subtext">—</span>
+        )
+      },
+    },
+    {
+      accessorKey: 'unit',
+      header: 'واحد',
+      cell: ({ getValue }) => <span className="ing-unit-chip">{getValue()}</span>,
+    },
+    {
+      accessorKey: 'inventoryLocation',
+      header: 'انبار',
+      cell: ({ getValue }) => (
+        <span className="ing-loc-chip">
+          {LOCATION_OPTIONS.find((o) => o.value === getValue())?.label ?? getValue()}
+        </span>
+      ),
     },
     {
       id: 'suppliers',
       header: 'تامین‌کنندگان',
       cell: ({ row }) => {
         const names = row.original.supplierNames ?? []
-        if (names.length === 0) return '—'
+        if (names.length === 0) return <span className="table-subtext">—</span>
         const preferredId = row.original.preferredSupplierId
         const namesWithStar = names.filter((_, index) => (row.original.supplierIds ?? [])[index] === preferredId)
         const rest = names.filter((_, index) => (row.original.supplierIds ?? [])[index] !== preferredId)
         return (
-          <>
-            {namesWithStar.length > 0 ? <span className="preferred-supplier">★ {namesWithStar.join('، ')}</span> : null}
-            {rest.length > 0 ? <div className="table-subtext">{rest.join('، ')}</div> : null}
-          </>
+          <div className="ing-suppliers-cell">
+            {namesWithStar.length > 0 ? (
+              <span className="ing-preferred-badge">★ {namesWithStar.join('، ')}</span>
+            ) : null}
+            {rest.length > 0 ? <span className="table-subtext">{rest.join('، ')}</span> : null}
+          </div>
         )
       },
     },
     {
-      accessorKey: 'inventoryLocation',
-      header: 'انبار',
-      cell: ({ getValue }) => LOCATION_OPTIONS.find((o) => o.value === getValue())?.label ?? getValue(),
-    },
-    {
-      accessorKey: 'displayOrder',
-      header: 'ترتیب نمایش',
-      cell: ({ getValue }) => formatFaNumber(getValue() ?? 0),
-    },
-    {
       accessorKey: 'isActive',
       header: 'وضعیت',
-      cell: ({ getValue }) => (getValue() ? 'فعال' : 'غیرفعال'),
+      cell: ({ getValue }) =>
+        getValue() ? (
+          <span className="ing-status-pill ing-status-pill--active">فعال</span>
+        ) : (
+          <span className="ing-status-pill ing-status-pill--inactive">غیرفعال</span>
+        ),
     },
     {
       id: 'actions',

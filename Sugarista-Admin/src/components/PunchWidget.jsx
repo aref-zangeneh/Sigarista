@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
-import { formatDateTime } from '../utils/adminFormatters'
+import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { toPersianDigits } from '../utils/persianDigits'
 import './PunchWidget.css'
 
@@ -15,11 +15,10 @@ function formatMinutesFa(minutes) {
 }
 
 /**
- * Panel-mounted punch in/out quick bar — actual presence (حضور واقعی).
- * - Managers with `admin.hr.update` see all staff chips.
+ * Minimal, responsive panel-mounted punch in/out quick bar — actual presence (حضور واقعی).
+ * - Managers with `admin.hr.update` see compact staff chips (horizontal scroll on mobile).
  * - Baristas/staff with `admin.hr.self-attendance` see their own read-only
- *   status + Check-In / Check-Out button right on the Admin Home/Dashboard
- *   (no edit/delete capability — editing is SuperAdmin-only).
+ *   status + Check-In / Check-Out button (no edit/delete capability — SuperAdmin-only).
  */
 export function PunchWidget() {
   const { session, apiRequest, getReadableError } = useAdmin()
@@ -117,76 +116,101 @@ export function PunchWidget() {
     }
   }
 
+  const clockIcon = (
+    <span className="pw-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+    </span>
+  )
+
   // Self-attendance mode (Barista / staff on Admin Home — check-in/out only, zero edit)
   if (!canManageAll && canSelfAttend) {
     if (!selfStatus) return null
     const isIn = selfStatus.state === 'In'
     return (
-      <section className="panel punch-widget">
-        <div className="punch-widget-head">
-          <h3>اعلام حضور من</h3>
-          {message ? <span className="punch-widget-message">{message}</span> : null}
-          {error ? <span className="punch-widget-message punch-widget-error">{error}</span> : null}
-        </div>
-        <div className="punch-widget-body">
-          {!selfStatus.linked ? (
-            <div className="punch-chip punch-chip-none">
-              <span className="punch-chip-name">{session?.displayName || 'کاربر'}</span>
-              <span className="punch-chip-sub">
-                حساب کاربری شما هنوز به پرونده پرسنل متصل نشده است (با مدیر کل هماهنگ کنید).
+      <section className="pw-card" aria-label="اعلام حضور من">
+        <div className="pw-self-row">
+          <div className="pw-chip-main">
+            {clockIcon}
+            <div className="pw-chip-copy">
+              <strong className="pw-chip-name">
+                {selfStatus.linked ? selfStatus.employeeName : session?.displayName || 'کاربر'}
+              </strong>
+              <span className="pw-chip-sub">
+                {!selfStatus.linked
+                  ? 'حساب کاربری به پرونده پرسنل متصل نشده است (با مدیر کل هماهنگ کنید).'
+                  : isIn && selfStatus.punchInAt
+                    ? `در حال شیفت · ورود ${formatDateTime(selfStatus.punchInAt)}`
+                    : selfStatus.todayWorkedMinutes > 0
+                      ? `کارکرد امروز: ${formatMinutesFa(selfStatus.todayWorkedMinutes)}`
+                      : 'امروز هنوز ورودی ثبت نشده است'}
               </span>
             </div>
-          ) : (
-            <div className={`punch-chip punch-chip-${(selfStatus.state || 'NotPunched').toLowerCase().replace('notpunched', 'none')}`}>
-              <span className="punch-chip-name">{selfStatus.employeeName}</span>
-              <span className="punch-chip-sub">
-                {isIn && selfStatus.punchInAt
-                  ? `در حال شیفت — ورود: ${formatDateTime(selfStatus.punchInAt)}`
-                  : selfStatus.todayWorkedMinutes > 0
-                    ? `کارکرد امروز: ${formatMinutesFa(selfStatus.todayWorkedMinutes)}`
-                    : 'امروز هنوز ورودی ثبت نشده است'}
-              </span>
-              <button
-                type="button"
-                disabled={busy}
-                className={`punch-button${isIn ? ' punch-button-out' : ''}`}
-                onClick={punchSelf}
-              >
-                {busy ? 'در حال ثبت...' : isIn ? 'ثبت خروج' : 'ثبت ورود'}
-              </button>
-            </div>
-          )}
+          </div>
+
+          {selfStatus.linked ? (
+            <button
+              type="button"
+              disabled={busy}
+              className={`pw-btn${isIn ? ' pw-btn--out' : ''}`}
+              onClick={punchSelf}
+            >
+              {busy ? 'در حال ثبت...' : isIn ? 'ثبت خروج' : 'ثبت ورود'}
+            </button>
+          ) : null}
         </div>
+        {message ? <span className="pw-feedback">{message}</span> : null}
+        {error ? <span className="pw-feedback pw-feedback--err">{error}</span> : null}
       </section>
     )
   }
 
   if (status.length === 0) return null
 
+  const presentCount = status.filter((item) => item.state === 'In').length
+
   return (
-    <section className="panel punch-widget">
-      <div className="punch-widget-head">
-        <h3>حضور و غیاب (Punch)</h3>
-        {message ? <span className="punch-widget-message">{message}</span> : null}
-        {error ? <span className="punch-widget-message punch-widget-error">{error}</span> : null}
+    <section className="pw-card" aria-label="حضور و غیاب پرسنل">
+      <div className="pw-head">
+        <div className="pw-title-group">
+          {clockIcon}
+          <h3>حضور و غیاب سریع</h3>
+          <span className="pw-count-badge">
+            {toPersianNumber(presentCount)} / {toPersianNumber(status.length)} حاضر
+          </span>
+        </div>
+        {message ? <span className="pw-feedback">{message}</span> : null}
+        {error ? <span className="pw-feedback pw-feedback--err">{error}</span> : null}
       </div>
-      <div className="punch-widget-body">
-        {status.map((item) => (
-          <div key={item.employeeId} className={`punch-chip punch-chip-${item.state.toLowerCase().replace('notpunched', 'none')}`}>
-            <span className="punch-chip-name">{item.employeeName}</span>
-            <span className="punch-chip-sub">
-              {item.punchInAt ? `ورود ${formatDateTime(item.punchInAt)}` : 'امروز پانچی ندارد'}
-            </span>
-            <button
-              type="button"
-              disabled={busy}
-              className={`punch-button${item.state === 'In' ? ' punch-button-out' : ''}`}
-              onClick={() => punchStaff(item.employeeId, item.state === 'In' ? 'out' : 'in')}
-            >
-              {item.state === 'In' ? 'ثبت خروج' : 'ثبت ورود'}
-            </button>
-          </div>
-        ))}
+
+      <div className="pw-list">
+        {status.map((item) => {
+          const isIn = item.state === 'In'
+          const initial = (item.employeeName || '؟').trim().charAt(0)
+          return (
+            <div key={item.employeeId} className={`pw-chip${isIn ? ' pw-chip--in' : ''}`}>
+              <div className="pw-chip-main">
+                <span className="pw-avatar" aria-hidden="true">{initial}</span>
+                <div className="pw-chip-copy">
+                  <span className="pw-chip-name">{item.employeeName}</span>
+                  <span className="pw-chip-sub">
+                    {item.punchInAt ? `ورود ${formatDateTime(item.punchInAt)}` : 'بدون ورود امروز'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                className={`pw-btn${isIn ? ' pw-btn--out' : ''}`}
+                onClick={() => punchStaff(item.employeeId, isIn ? 'out' : 'in')}
+              >
+                {isIn ? 'خروج' : 'ورود'}
+              </button>
+            </div>
+          )
+        })}
       </div>
     </section>
   )

@@ -4,9 +4,11 @@ import { PunchWidget } from '../components/PunchWidget'
 
 export function DashboardPage() {
   const {
+    session,
     dashboard,
     dashboardLoading,
     dashboardError,
+    tableReloadToken,
     navigateToTab,
     loadDashboard,
   } = useAdmin()
@@ -15,9 +17,11 @@ export function DashboardPage() {
     <>
       <PunchWidget />
       <DashboardOverview
+        session={session}
         dashboard={dashboard}
         loading={dashboardLoading}
         error={dashboardError}
+        reloadToken={tableReloadToken}
         onNavigate={navigateToTab}
         onRefresh={() => loadDashboard()}
       />

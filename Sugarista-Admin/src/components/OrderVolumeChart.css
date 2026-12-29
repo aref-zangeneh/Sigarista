@@ -264,4 +264,16 @@
     width: 100%;
     justify-content: space-between;
   }
+
+  .ovc-tabs {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .ovc-tab {
+    flex: 1;
+    text-align: center;
+    padding: 5px 6px;
+    font-size: 0.73rem;
+  }
 }

@@ -4,6 +4,7 @@ import {
   EMPTY_ORDER_FILTERS,
   buildOrdersApiPath,
   countActiveOrderFilters,
+  describeActiveOrderFilters,
   getOrderDatePresetRange,
 } from './orderFiltersHelpers.js'
 
@@ -51,4 +52,28 @@ test('getOrderDatePresetRange computes today, yesterday, and 7d ranges cleanly',
     fromDate: '2026-11-21',
     toDate: '2026-11-27',
   })
+})
+
+test('describeActiveOrderFilters generates clearable Persian chips for active filters', () => {
+  assert.deepEqual(describeActiveOrderFilters(EMPTY_ORDER_FILTERS), [])
+
+  const chips = describeActiveOrderFilters(
+    {
+      ...EMPTY_ORDER_FILTERS,
+      hasDebt: 'true',
+      status: 'PartiallyPaid',
+      channel: 'Pos',
+      fromDate: '2026-11-27',
+      toDate: '2026-11-27',
+      deliveryMethodId: 'dm-1',
+      sortBy: 'amount_desc',
+    },
+    [{ id: 'dm-1', persianName: 'پیک ویژه' }],
+  )
+
+  assert.equal(chips.length, 6)
+  assert.equal(chips[0].key, 'hasDebt')
+  assert.equal(chips[0].tone, 'danger')
+  assert.ok(chips.some((c) => c.key === 'deliveryMethodId' && c.label.includes('پیک ویژه')))
+  assert.ok(chips.some((c) => c.key === 'sortBy' && c.clearPatch.sortBy === 'newest'))
 })

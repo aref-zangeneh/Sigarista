@@ -15,12 +15,20 @@ function formatTomanShort(value) {
   return `${toPersianNumber(rounded)} تومان`
 }
 
-export function OrderVolumeChart({ token, reloadToken }) {
+export function OrderVolumeChart({ token, reloadToken, collapsed: controlledCollapsed, onToggleCollapse }) {
   const [granularity, setGranularity] = useState('day')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [collapsed, setCollapsed] = useState(false)
+  const [internalCollapsed, setInternalCollapsed] = useState(false)
   const [activeIndex, setActiveIndex] = useState(null)
+  const collapsed = typeof controlledCollapsed === 'boolean' ? controlledCollapsed : internalCollapsed
+  const toggleCollapsed = () => {
+    if (typeof onToggleCollapse === 'function') {
+      onToggleCollapse()
+    } else {
+      setInternalCollapsed((c) => !c)
+    }
+  }
 
   const loadTrends = useCallback(async () => {
     if (!token) return
@@ -103,7 +111,7 @@ export function OrderVolumeChart({ token, reloadToken }) {
           <button
             type="button"
             className="ovc-collapse-btn"
-            onClick={() => setCollapsed((c) => !c)}
+            onClick={toggleCollapsed}
             title={collapsed ? 'نمایش نمودار' : 'بستن نمودار'}
           >
             {collapsed ? 'نمایش نمودار ▾' : 'بستن ▴'}

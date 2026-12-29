@@ -1,5 +1,5 @@
 import { formatMoney } from './DataTable'
-import { toPersianNumber as formatFaNumber } from '../utils/adminFormatters'
+import { formatPhoneNumber, toPersianNumber as formatFaNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 
 function stockStatusBadge(item) {
@@ -1422,22 +1422,24 @@ export function buildSaleResultColumns({ toPersianNumber }) {
 }
 
 function orderStatusBadge(status) {
-  if (status === 'Paid') return <span className="stock-badge stock-badge--ok">پرداخت شده</span>
+  if (status === 'Paid') return <span className="stock-badge stock-badge--ok">پرداخت‌شده</span>
   if (status === 'PartiallyPaid') return <span className="stock-badge stock-badge--low">پرداخت جزئی</span>
   if (status === 'PendingPayment') return <span className="stock-badge stock-badge--low">در انتظار پرداخت</span>
+  if (status === 'Held') return <span className="stock-badge">نگه‌داشت‌شده</span>
   if (status === 'Failed') return <span className="stock-badge stock-badge--negative">ناموفق</span>
-  if (status === 'Cancelled') return <span className="stock-badge">لغو شده</span>
+  if (status === 'Cancelled') return <span className="stock-badge">لغوشده</span>
   return <span className="stock-badge">{status}</span>
 }
 
 function fulfillmentStatusBadge(status) {
   if (!status || status === 'None' || status === '') {
-    return <span className="fulfillment-badge fulfillment-badge--registered">سفارش ثبت شده</span>
+    return <span className="fulfillment-badge fulfillment-badge--registered">ثبت‌شده</span>
   }
-  if (status === 'Registered') return <span className="fulfillment-badge fulfillment-badge--registered">سفارش ثبت شده</span>
+  if (status === 'Registered') return <span className="fulfillment-badge fulfillment-badge--registered">ثبت‌شده</span>
   if (status === 'Preparing') return <span className="fulfillment-badge fulfillment-badge--preparing">در حال آماده‌سازی</span>
-  if (status === 'Ready') return <span className="fulfillment-badge fulfillment-badge--ready">سفارش آماده</span>
-  if (status === 'Completed') return <span className="fulfillment-badge fulfillment-badge--completed">تحویل داده شد</span>
+  if (status === 'Ready') return <span className="fulfillment-badge fulfillment-badge--ready">آماده تحویل</span>
+  if (status === 'OutForDelivery') return <span className="fulfillment-badge fulfillment-badge--preparing">در مسیر پیک</span>
+  if (status === 'Completed') return <span className="fulfillment-badge fulfillment-badge--completed">تحویل‌شده</span>
   return <span className="fulfillment-badge">{status}</span>
 }
 
@@ -1464,61 +1466,84 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
   return [
     {
       accessorKey: 'trackingCode',
-      header: 'کد پیگیری',
-      cell: ({ row }) => (
-        <>
-          <span className="ltr-text">{row.original.trackingCode}</span>
-          <div className="order-badges-inline">
-            {orderKindBadge(row.original)}
-            {row.original.manualDiscountAmount > 0 ? (
-              <span className="order-kind-badge order-kind-badge--discount">
-                تخفیف دلخواه
-                {row.original.manualDiscountType === 'Percent' && row.original.manualDiscountValue
-                  ? ` (${toPersianNumber(row.original.manualDiscountValue)}٪)`
-                  : ''}
+      header: 'سفارش',
+      cell: ({ row }) => {
+        const isPos = String(row.original.channel || '').toLowerCase() === 'pos'
+        return (
+          <div className="ord-cell-code">
+            <div className="ord-cell-code-top">
+              <span className="ord-code-chip" dir="ltr" data-latin-digits="true">
+                #{row.original.trackingCode}
               </span>
-            ) : null}
-            {row.original.isExcludedFromAccounting ? (
-              <span className="order-kind-badge order-kind-badge--excluded">خارج از حسابداری</span>
-            ) : null}
+              <span className={`ord-channel-chip ${isPos ? 'ord-channel-chip--pos' : 'ord-channel-chip--online'}`}>
+                {isPos ? 'POS' : 'آنلاین'}
+              </span>
+            </div>
+            <div className="order-badges-inline">
+              {orderKindBadge(row.original)}
+              {row.original.manualDiscountAmount > 0 ? (
+                <span className="order-kind-badge order-kind-badge--discount">
+                  تخفیف دلخواه
+                  {row.original.manualDiscountType === 'Percent' && row.original.manualDiscountValue
+                    ? ` (${toPersianNumber(row.original.manualDiscountValue)}٪)`
+                    : ''}
+                </span>
+              ) : null}
+              {row.original.isExcludedFromAccounting ? (
+                <span className="order-kind-badge order-kind-badge--excluded">خارج از حسابداری</span>
+              ) : null}
+            </div>
           </div>
-        </>
-      ),
+        )
+      },
     },
     {
       accessorKey: 'customerName',
       header: 'مشتری',
-      cell: ({ row }) => (
-        <>
-          <span>{row.original.customerName}</span>
-          {row.original.complimentaryReason ? (
-            <div className="table-subtext">بابت: {row.original.complimentaryReason}</div>
-          ) : null}
-        </>
-      ),
+      cell: ({ row }) => {
+        const hasPhone =
+          Boolean(row.original.customerPhone) &&
+          String(row.original.customerPhone).trim().toUpperCase() !== 'POS'
+        return (
+          <div className="ord-cell-customer">
+            <strong>{row.original.customerName || 'مهمان'}</strong>
+            {hasPhone ? (
+              <span className="ord-cell-phone ltr-text" dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+                {formatPhoneNumber(row.original.customerPhone)}
+              </span>
+            ) : null}
+            {row.original.complimentaryReason ? (
+              <div className="table-subtext">بابت: {row.original.complimentaryReason}</div>
+            ) : null}
+          </div>
+        )
+      },
     },
-    { accessorKey: 'customerPhone', header: 'تماس', meta: { className: 'ltr-text' } },
     {
       id: 'amount',
       header: 'مبلغ',
       accessorFn: (row) => row.totalAmount,
       cell: ({ row }) => (
-        <>
+        <div className="ord-cell-amount">
           {row.original.orderKind === 'InternalUse' || row.original.orderKind === 'Complimentary' ? (
-            <strong>۰ تومان (رایگان)</strong>
+            <strong>
+              ۰ <small>تومان (رایگان)</small>
+            </strong>
           ) : (
-            <>{formatMoney(row.original.totalAmount)} تومان</>
+            <strong>
+              {formatMoney(row.original.totalAmount)} <small>تومان</small>
+            </strong>
           )}
           {row.original.discountTotal > 0 ? (
             <div className="table-subtext order-discount-subtext">
-              تخفیف: −{formatMoney(row.original.discountTotal)} تومان
+              تخفیف: −{formatMoney(row.original.discountTotal)}
             </div>
           ) : null}
           {row.original.isSplitBill ? <div className="table-subtext">تسویه جداگانه</div> : null}
           {row.original.amountPaid > 0 && row.original.amountPaid < row.original.totalAmount ? (
             <div className="table-subtext">پرداخت شده: {formatMoney(row.original.amountPaid)}</div>
           ) : null}
-        </>
+        </div>
       ),
     },
     {
@@ -1539,85 +1564,92 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
     {
       accessorKey: 'lineCount',
       header: 'اقلام',
-      cell: ({ getValue }) => toPersianNumber(getValue()),
+      cell: ({ getValue }) => (
+        <span className="ord-cell-items-pill">{toPersianNumber(getValue())} قلم</span>
+      ),
     },
     {
       id: 'actions',
       header: 'عملیات',
       enableSorting: false,
-      cell: ({ row }) => (
-        <div className="order-fulfillment-actions">
-          {canUpdate && row.original.status === 'Paid' &&
-          (row.original.fulfillmentStatus === 'Registered' ||
-            row.original.fulfillmentStatus === 'None' ||
-            !row.original.fulfillmentStatus) ? (
-            <button
-              type="button"
-              className="link-button"
-              disabled={saving}
-              onClick={() => updateOrderFulfillment?.(row.original.id, 'Preparing')}
-            >
-              شروع آماده‌سازی
-            </button>
-          ) : null}
-          {canUpdate && row.original.status === 'Paid' &&
-          (row.original.fulfillmentStatus === 'Registered' ||
-            row.original.fulfillmentStatus === 'None' ||
-            !row.original.fulfillmentStatus ||
-            row.original.fulfillmentStatus === 'Preparing') ? (
-            <>
+      cell: ({ row }) => {
+        const isPos = String(row.original.channel || '').toLowerCase() === 'pos'
+        const hasPhone =
+          Boolean(row.original.customerPhone) &&
+          String(row.original.customerPhone).trim().toUpperCase() !== 'POS'
+        const isRegistered =
+          row.original.fulfillmentStatus === 'Registered' ||
+          row.original.fulfillmentStatus === 'None' ||
+          !row.original.fulfillmentStatus
+        const isPreparing = row.original.fulfillmentStatus === 'Preparing'
+        const isReady = row.original.fulfillmentStatus === 'Ready'
+
+        return (
+          <div className="ord-tbl-actions">
+            {canUpdate && row.original.status === 'Paid' && isRegistered ? (
               <button
                 type="button"
-                className="link-button"
+                className="ord-tbl-btn ord-tbl-btn--next"
                 disabled={saving}
-                onClick={() =>
-                  updateOrderFulfillment?.(row.original.id, 'Ready', {
-                    sendSms: false,
-                    isPosOrder: String(row.original.channel || '').toLowerCase() === 'pos',
-                  })
-                }
+                onClick={() => updateOrderFulfillment?.(row.original.id, 'Preparing')}
               >
-                آماده شد
+                آماده‌سازی
               </button>
-              {row.original.customerPhone && String(row.original.customerPhone).trim().toUpperCase() !== 'POS' ? (
+            ) : null}
+            {canUpdate && row.original.status === 'Paid' && (isRegistered || isPreparing) ? (
+              <>
                 <button
                   type="button"
-                  className="link-button"
+                  className="ord-tbl-btn ord-tbl-btn--done"
                   disabled={saving}
                   onClick={() =>
                     updateOrderFulfillment?.(row.original.id, 'Ready', {
-                      sendSms: true,
-                      isPosOrder: String(row.original.channel || '').toLowerCase() === 'pos',
+                      sendSms: false,
+                      isPosOrder: isPos,
                     })
                   }
                 >
-                  آماده شد + پیامک
+                  آماده شد
                 </button>
-              ) : null}
-            </>
-          ) : null}
-          {canUpdate && row.original.status === 'Paid' &&
-          row.original.fulfillmentStatus === 'Ready' &&
-          String(row.original.channel || '').toLowerCase() !== 'pos' ? (
+                {hasPhone ? (
+                  <button
+                    type="button"
+                    className="ord-tbl-btn ord-tbl-btn--sms"
+                    disabled={saving}
+                    title="ثبت آماده شد + ارسال پیامک اطلاع‌رسانی به مشتری"
+                    onClick={() =>
+                      updateOrderFulfillment?.(row.original.id, 'Ready', {
+                        sendSms: true,
+                        isPosOrder: isPos,
+                      })
+                    }
+                  >
+                    + پیامک
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            {canUpdate && row.original.status === 'Paid' && isReady && !isPos ? (
+              <button
+                type="button"
+                className="ord-tbl-btn ord-tbl-btn--done"
+                disabled={saving}
+                onClick={() => updateOrderFulfillment?.(row.original.id, 'Completed', { sendSms: false })}
+              >
+                تحویل دادم
+              </button>
+            ) : null}
             <button
               type="button"
-              className="link-button"
-              disabled={saving}
-              onClick={() => updateOrderFulfillment?.(row.original.id, 'Completed', { sendSms: false })}
+              className="ord-tbl-btn ord-tbl-btn--manage"
+              disabled={saving || Boolean(busyAlertOrders?.[String(row.original.id)])}
+              onClick={() => openOrderEditor(row.original)}
             >
-              تحویل دادم
+              {busyAlertOrders?.[String(row.original.id)]?.label || 'مدیریت'}
             </button>
-          ) : null}
-          <button
-            type="button"
-            className="link-button"
-            disabled={saving || Boolean(busyAlertOrders?.[String(row.original.id)])}
-            onClick={() => openOrderEditor(row.original)}
-          >
-            {busyAlertOrders?.[String(row.original.id)]?.label || 'مدیریت'}
-          </button>
-        </div>
-      ),
+          </div>
+        )
+      },
     },
   ]
 }

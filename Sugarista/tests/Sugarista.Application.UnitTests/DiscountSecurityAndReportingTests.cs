@@ -1,7 +1,10 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Sugarista.Application.Discounts.Reports;
 using Sugarista.Application.Discounts.Security;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
+using Sugarista.Infrastructure.Data;
 
 namespace Sugarista.Application.UnitTests;
 
@@ -176,5 +179,107 @@ public class DiscountSecurityAndReportingTests
     {
         var columns = DiscountReportColumns.Normalize([]);
         Assert.Equal(DiscountReportColumns.All.Count, columns.Count);
+    }
+
+    private static ApplicationDbContext CreateDb()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"discount-sec-{Guid.NewGuid():N}", new InMemoryDatabaseRoot())
+            .Options;
+        return new ApplicationDbContext(options);
+    }
+
+    [Fact]
+    public void NormalizeIdentifier_ShouldConvertPersianDigitsToAscii()
+    {
+        Assert.Equal("09123456789", DiscountAbuseGuard.NormalizeIdentifier("۰۹۱۲-۳۴۵-۶۷۸۹"));
+        Assert.Equal("09123456789", DiscountAbuseGuard.NormalizeIdentifier("٠٩١٢٣٤٥٦٧٨٩"));
+    }
+
+    [Fact]
+    public void NormalizeLookupIdentifier_ShouldPreserveIpAndNormalizePhone()
+    {
+        var (ip, isIp) = DiscountAbuseGuard.NormalizeLookupIdentifier("203.0.113.10");
+        Assert.True(isIp);
+        Assert.Equal("203.0.113.10", ip);
+
+        var (ipv6, isIpv6) = DiscountAbuseGuard.NormalizeLookupIdentifier("::1");
+        Assert.True(isIpv6);
+        Assert.Equal("::1", ipv6);
+
+        var (phone, isPhoneIp) = DiscountAbuseGuard.NormalizeLookupIdentifier("۰۹۱۲ ۱۲۳ ۴۵۶۷");
+        Assert.False(isPhoneIp);
+        Assert.Equal("09121234567", phone);
+    }
+
+    [Fact]
+    public async Task EnsureAllowedAsync_ShouldLockOutAnonymousIpAfterMaxFailures()
+    {
+        await using var db = CreateDb();
+        var settings = new Sugarista.Domain.Entities.SiteSettings
+        {
+            DiscountAbuseProtectionEnabled = true,
+            DiscountMaxFailedAttempts = 2,
+            DiscountLockoutMinutes = 15,
+        };
+
+        await DiscountAbuseGuard.RecordFailureAsync(db, settings, null, "BAD1", "203.0.113.10");
+        await DiscountAbuseGuard.RecordFailureAsync(db, settings, null, "BAD2", "203.0.113.10");
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() =>
+            DiscountAbuseGuard.EnsureAllowedAsync(db, settings, null, "203.0.113.10"));
+        Assert.Contains("تلاش‌های ناموفق", ex.Message);
+
+        // Different IP should still be allowed
+        await DiscountAbuseGuard.EnsureAllowedAsync(db, settings, null, "203.0.113.20");
+    }
+
+    [Fact]
+    public async Task BlacklistAndAttemptsHandlers_ShouldHandleIpAndPreventCrossKindCollision()
+    {
+        await using var db = CreateDb();
+        var addHandler = new AddDiscountBlacklistEntryCommandHandler(db);
+
+        // Reject invalid IP
+        await Assert.ThrowsAsync<DomainException>(() =>
+            addHandler.Handle(new AddDiscountBlacklistEntryCommand("IpAddress", "not-an-ip"), CancellationToken.None));
+
+        // Add Persian-digit phone -> stored normalized as ASCII
+        var phoneId = await addHandler.Handle(
+            new AddDiscountBlacklistEntryCommand("Phone", "۰۹۱۲۰۰۰۰۰۰۰", "سوءاستفاده"),
+            CancellationToken.None);
+        Assert.NotEqual(Guid.Empty, phoneId);
+
+        var storedPhone = await db.BlacklistEntries.SingleAsync(x => x.Id == phoneId);
+        Assert.Equal("09120000000", storedPhone.Value);
+
+        // IsBlacklistedAsync matches strictly by Kind
+        Assert.True(await DiscountAbuseGuard.IsBlacklistedAsync(db, "09120000000", null));
+        Assert.False(await DiscountAbuseGuard.IsBlacklistedAsync(db, null, "09120000000"));
+
+        // Cross-kind collision rejected cleanly
+        db.BlacklistEntries.Add(new BlacklistEntry(BlacklistKind.Phone, "203.0.113.10", "seed"));
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<DomainException>(() =>
+            addHandler.Handle(new AddDiscountBlacklistEntryCommand("IpAddress", "203.0.113.10"), CancellationToken.None));
+
+        // Attempts query matches IP both as Identifier and IpAddress
+        db.DiscountAttempts.Add(new DiscountAttempt("203.0.113.10", "WRONG", false, "203.0.113.10"));
+        db.DiscountAttempts.Add(new DiscountAttempt("09121111111", "BAD", false, "203.0.113.10"));
+        await db.SaveChangesAsync();
+
+        var getAttempts = new GetDiscountAttemptsQueryHandler(db);
+        var ipMatches = await getAttempts.Handle(new GetDiscountAttemptsQuery("203.0.113.10"), CancellationToken.None);
+        Assert.Equal(2, ipMatches.Count);
+
+        // Clearing by IP only clears anonymous IP-identifier attempts, preserving phone attempts
+        var clearHandler = new ClearDiscountAttemptsCommandHandler(db);
+        var removed = await clearHandler.Handle(new ClearDiscountAttemptsCommand("203.0.113.10"), CancellationToken.None);
+        Assert.Equal(1, removed);
+        Assert.Single(await db.DiscountAttempts.ToListAsync());
+
+        // Whitespace identifier behaves as unfiltered clear (all remaining attempts)
+        var clearedAll = await clearHandler.Handle(new ClearDiscountAttemptsCommand("   "), CancellationToken.None);
+        Assert.Equal(1, clearedAll);
     }
 }

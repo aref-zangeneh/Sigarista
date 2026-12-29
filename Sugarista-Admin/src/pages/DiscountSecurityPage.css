@@ -1,0 +1,780 @@
+/* ============================================================
+   Sugarista Admin — امنیت تخفیف‌ها (Discount Security Page)
+   Minimal, scannable, light/dark theme-aware & 100% offline
+   ============================================================ */
+
+.ds-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+
+/* ── Top Bar ─────────────────────────────────────────────── */
+.ds-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ds-page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.ds-page-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+:root[data-theme='dark'] .ds-page-icon {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.ds-page-title h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.ds-page-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.ds-top-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 36px;
+  padding: 0 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--heading);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.ds-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ds-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ds-btn-sm {
+  height: 30px;
+  padding: 0 0.65rem;
+  border-radius: 8px;
+  font-size: 0.74rem;
+}
+
+.ds-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.ds-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+  border-color: color-mix(in srgb, var(--accent) 88%, #000);
+  color: #ffffff;
+}
+
+.ds-btn-danger {
+  background: var(--bad-soft);
+  border-color: var(--bad-border);
+  color: var(--bad);
+}
+
+.ds-btn-danger:hover:not(:disabled) {
+  background: rgba(209, 67, 91, 0.18);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.ds-btn-ok {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.ds-btn-ok:hover:not(:disabled) {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.ds-btn.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+}
+
+/* ── Feedback banners ────────────────────────────────────── */
+.ds-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.ds-alert-error {
+  background: var(--bad-soft);
+  border-color: var(--bad-border);
+  color: var(--bad);
+}
+
+.ds-alert-success {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.ds-alert-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+.ds-alert-close:hover {
+  opacity: 1;
+}
+
+/* ── KPI Grid ────────────────────────────────────────────── */
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ds-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow, 0 1px 2px rgba(16, 24, 40, 0.04));
+  min-width: 0;
+}
+
+.ds-kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ds-kpi-icon--ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.ds-kpi-icon--bad {
+  color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.ds-kpi-icon--warn {
+  color: var(--warn-ink);
+  background: var(--warn-soft);
+}
+
+.ds-kpi-icon--info {
+  color: var(--info-ink);
+  background: var(--info-soft);
+}
+
+.ds-kpi-icon--accent {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ds-kpi-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.ds-kpi-label {
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-kpi-value {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--heading);
+  line-height: 1.3;
+}
+
+/* ── Panel Cards ─────────────────────────────────────────── */
+.ds-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1rem 1.15rem;
+  box-shadow: var(--card-shadow, 0 1px 2px rgba(16, 24, 40, 0.04));
+  min-width: 0;
+}
+
+.ds-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.ds-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ds-card-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+.ds-card-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.ds-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* ── Inline Settings Drawer ──────────────────────────────── */
+.ds-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.ds-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.ds-field > span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ds-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--heading);
+  font: inherit;
+  font-size: 0.83rem;
+  outline: none;
+  transition: border-color 0.14s ease, background 0.14s ease;
+  box-sizing: border-box;
+}
+
+.ds-input:focus {
+  border-color: var(--accent);
+  background: var(--panel);
+}
+
+.ds-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 38px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.ds-toggle-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ds-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Forms & Segmented Pills ─────────────────────────────── */
+.ds-add-form {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1.1fr) minmax(180px, 1.3fr) auto;
+  gap: 0.65rem;
+  align-items: end;
+  padding: 0.85rem;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 0.9rem;
+}
+
+.ds-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.ds-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ds-search-form .ds-input {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.ds-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.ds-add-form .ds-segmented {
+  background: var(--panel);
+  height: 38px;
+  box-sizing: border-box;
+}
+
+.ds-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 30px;
+  padding: 0 0.72rem;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ds-seg-btn:hover {
+  color: var(--heading);
+}
+
+.ds-seg-btn.is-active {
+  background: var(--panel);
+  color: var(--heading);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.ds-add-form .ds-seg-btn.is-active {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* ── Badges & Pills ──────────────────────────────────────── */
+.ds-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 24px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.ds-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ds-pill--phone {
+  color: var(--info-ink);
+  background: var(--info-soft);
+}
+
+.ds-pill--ip {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.12);
+}
+
+:root[data-theme='dark'] .ds-pill--ip {
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.16);
+}
+
+.ds-pill--blocked {
+  color: var(--bad);
+  background: var(--bad-soft);
+  border-color: var(--bad-border);
+}
+
+.ds-pill--muted {
+  color: var(--neutral-ink);
+  background: var(--surface-soft);
+  border-color: var(--border);
+}
+
+.ds-pill--ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+}
+
+.ds-pill--bad {
+  color: var(--bad);
+  background: var(--bad-soft);
+  border-color: var(--bad-border);
+}
+
+.ds-mono {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.ds-code-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--heading);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.ds-id-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ds-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* ── Responsive Table ────────────────────────────────────── */
+.ds-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.ds-table th {
+  text-align: right;
+  padding: 0.68rem 0.85rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ds-table td {
+  padding: 0.72rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.ds-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ds-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-soft) 70%, transparent);
+}
+
+.ds-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 2.2rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+
+.ds-empty svg {
+  opacity: 0.45;
+}
+
+.ds-readonly-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* ── Mobile Cards (hidden on desktop) ────────────────────── */
+.ds-mobile-list {
+  display: none;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ds-mobile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.ds-mobile-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ds-mobile-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+.ds-mobile-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ds-mobile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.ds-mobile-card-actions .ds-btn {
+  flex: 1 1 auto;
+}
+
+/* ── Responsive Breakpoints ──────────────────────────────── */
+@media (max-width: 1120px) {
+  .ds-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ds-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ds-add-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .ds-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+  }
+
+  .ds-kpi-card {
+    padding: 0.72rem 0.75rem;
+    gap: 0.55rem;
+  }
+
+  .ds-kpi-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .ds-kpi-value {
+    font-size: 0.88rem;
+  }
+
+  .ds-card {
+    padding: 0.85rem;
+    border-radius: 14px;
+  }
+
+  .ds-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ds-add-form {
+    grid-template-columns: 1fr;
+    padding: 0.72rem;
+  }
+
+  .ds-add-form .ds-segmented {
+    width: 100%;
+  }
+
+  .ds-add-form .ds-seg-btn {
+    flex: 1;
+  }
+
+  .ds-search-form .ds-input {
+    max-width: none;
+  }
+
+  .ds-table-wrap {
+    display: none;
+  }
+
+  .ds-mobile-list {
+    display: flex;
+  }
+
+  .ds-top-actions {
+    width: 100%;
+  }
+
+  .ds-top-actions .ds-btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 400px) {
+  .ds-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

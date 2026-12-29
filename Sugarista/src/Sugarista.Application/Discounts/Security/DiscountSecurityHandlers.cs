@@ -89,15 +89,21 @@ public class AddDiscountBlacklistEntryCommandHandler : IRequestHandler<AddDiscou
             throw new DomainException("نوع ورودی لیست سیاه معتبر نیست.");
         }
 
-        var value = kind == BlacklistKind.Phone
-            ? DiscountAbuseGuard.NormalizeIdentifier(request.Value)
-            : request.Value.Trim().ToLowerInvariant();
-
-        if (string.IsNullOrWhiteSpace(value))
+        string value;
+        if (kind == BlacklistKind.Phone)
         {
-            throw new DomainException(kind == BlacklistKind.Phone
-                ? "شمارهٔ تلفن معتبر نیست."
-                : "آدرس IP معتبر نیست.");
+            value = DiscountAbuseGuard.NormalizeIdentifier(request.Value);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new DomainException("شمارهٔ تلفن معتبر نیست.");
+            }
+        }
+        else
+        {
+            if (!DiscountAbuseGuard.TryNormalizeStrictIp(request.Value, out value))
+            {
+                throw new DomainException("آدرس IP معتبر نیست. نمونه: 203.0.113.10");
+            }
         }
 
         var existing = await _dbContext.BlacklistEntries
@@ -105,6 +111,11 @@ public class AddDiscountBlacklistEntryCommandHandler : IRequestHandler<AddDiscou
 
         if (existing is not null)
         {
+            if (existing.Kind != kind)
+            {
+                throw new DomainException("این مقدار قبلاً با نوع متفاوتی در لیست سیاه ثبت شده است.");
+            }
+
             existing.Activate();
             existing.UpdateReason(request.Reason);
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -195,8 +206,16 @@ public class GetDiscountAttemptsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(request.Identifier))
         {
-            var identifier = DiscountAbuseGuard.NormalizeIdentifier(request.Identifier);
-            query = query.Where(attempt => attempt.Identifier == identifier);
+            var (lookup, isIp) = DiscountAbuseGuard.NormalizeLookupIdentifier(request.Identifier);
+            if (isIp)
+            {
+                query = query.Where(attempt =>
+                    attempt.Identifier == lookup || attempt.IpAddress == lookup);
+            }
+            else if (lookup.Length > 0)
+            {
+                query = query.Where(attempt => attempt.Identifier == lookup);
+            }
         }
 
         return await query
@@ -233,8 +252,13 @@ public class ClearDiscountAttemptsCommandHandler : IRequestHandler<ClearDiscount
 
         if (!string.IsNullOrWhiteSpace(request.Identifier))
         {
-            var identifier = DiscountAbuseGuard.NormalizeIdentifier(request.Identifier);
-            query = query.Where(attempt => attempt.Identifier == identifier);
+            var (lookup, _) = DiscountAbuseGuard.NormalizeLookupIdentifier(request.Identifier);
+            if (lookup.Length == 0)
+            {
+                return 0;
+            }
+
+            query = query.Where(attempt => attempt.Identifier == lookup);
         }
 
         var attempts = await query.ToListAsync(cancellationToken);

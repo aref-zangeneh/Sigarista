@@ -1,5 +1,7 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Common.Text;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
 
@@ -12,9 +14,67 @@ namespace Sugarista.Application.Discounts.Security;
 /// </summary>
 public static class DiscountAbuseGuard
 {
-    /// <summary>Normalizes a phone/user identifier to digits (empty when absent).</summary>
-    public static string NormalizeIdentifier(string? value) =>
-        new string((value ?? string.Empty).Where(char.IsDigit).ToArray());
+    /// <summary>Normalizes a phone/user identifier to ASCII digits (empty when absent).</summary>
+    public static string NormalizeIdentifier(string? value)
+    {
+        var ascii = DigitNormalizer.ToEnglishDigits(value) ?? string.Empty;
+        return new string(ascii.Where(static ch => ch is >= '0' and <= '9').ToArray());
+    }
+
+    /// <summary>
+    /// Normalizes a search/clear identifier while preserving IP addresses and fallback labels
+    /// (e.g. "203.0.113.10", "::1", or "unknown"). Phone-like strings normalize to ASCII digits.
+    /// </summary>
+    public static (string Value, bool IsIp) NormalizeLookupIdentifier(string? value)
+    {
+        var ascii = (DigitNormalizer.ToEnglishDigits(value) ?? string.Empty).Trim().ToLowerInvariant();
+        if (ascii.Length == 0)
+        {
+            return (string.Empty, false);
+        }
+
+        if (IPAddress.TryParse(ascii, out var parsedIp))
+        {
+            return (parsedIp.ToString().ToLowerInvariant(), true);
+        }
+
+        // Preserve dotted/colon IP fragments or literal identifiers like "unknown"
+        if (ascii.Contains('.') || ascii.Contains(':'))
+        {
+            return (ascii, true);
+        }
+
+        var digits = new string(ascii.Where(static ch => ch is >= '0' and <= '9').ToArray());
+        return digits.Length > 0 ? (digits, false) : (ascii, false);
+    }
+
+    /// <summary>Validates and normalizes an IPv4 or IPv6 address.</summary>
+    public static string? NormalizeIp(string? ipAddress)
+    {
+        var ascii = (DigitNormalizer.ToEnglishDigits(ipAddress) ?? string.Empty).Trim().ToLowerInvariant();
+        if (ascii.Length == 0)
+        {
+            return null;
+        }
+
+        return IPAddress.TryParse(ascii, out var parsed)
+            ? parsed.ToString().ToLowerInvariant()
+            : ascii;
+    }
+
+    /// <summary>Tries to parse and normalize a strict IP address for blacklist storage.</summary>
+    public static bool TryNormalizeStrictIp(string? ipAddress, out string normalized)
+    {
+        var ascii = (DigitNormalizer.ToEnglishDigits(ipAddress) ?? string.Empty).Trim().ToLowerInvariant();
+        if (IPAddress.TryParse(ascii, out var parsed))
+        {
+            normalized = parsed.ToString().ToLowerInvariant();
+            return true;
+        }
+
+        normalized = string.Empty;
+        return false;
+    }
 
     /// <summary>
     /// Throws a Persian <see cref="DomainException"/> when the phone/IP is
@@ -41,7 +101,8 @@ public static class DiscountAbuseGuard
                 "امکان استفاده از تخفیف برای این شماره یا کاربر مسدود شده است. برای پیگیری با پشتیبانی تماس بگیرید.");
         }
 
-        if (identifier.Length == 0)
+        var lockoutKey = identifier.Length > 0 ? identifier : ip;
+        if (string.IsNullOrWhiteSpace(lockoutKey))
         {
             return;
         }
@@ -53,7 +114,7 @@ public static class DiscountAbuseGuard
 
         var lastSuccess = await dbContext.DiscountAttempts
             .AsNoTracking()
-            .Where(attempt => attempt.Identifier == identifier && attempt.Succeeded)
+            .Where(attempt => attempt.Identifier == lockoutKey && attempt.Succeeded)
             .OrderByDescending(attempt => attempt.AttemptedAt)
             .Select(attempt => (DateTimeOffset?)attempt.AttemptedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -65,7 +126,7 @@ public static class DiscountAbuseGuard
 
         var failures = await dbContext.DiscountAttempts
             .AsNoTracking()
-            .Where(attempt => attempt.Identifier == identifier &&
+            .Where(attempt => attempt.Identifier == lockoutKey &&
                               !attempt.Succeeded &&
                               attempt.AttemptedAt > windowStart)
             .ToListAsync(cancellationToken);
@@ -144,27 +205,20 @@ public static class DiscountAbuseGuard
         string? ipAddress,
         CancellationToken cancellationToken = default)
     {
-        var values = new List<string>();
-        if (!string.IsNullOrWhiteSpace(identifier))
-        {
-            values.Add(identifier);
-        }
+        var hasPhone = !string.IsNullOrWhiteSpace(identifier);
+        var hasIp = !string.IsNullOrWhiteSpace(ipAddress);
 
-        if (!string.IsNullOrWhiteSpace(ipAddress))
-        {
-            values.Add(ipAddress);
-        }
-
-        if (values.Count == 0)
+        if (!hasPhone && !hasIp)
         {
             return false;
         }
 
         return await dbContext.BlacklistEntries
             .AsNoTracking()
-            .AnyAsync(entry => entry.IsActive && values.Contains(entry.Value), cancellationToken);
+            .AnyAsync(
+                entry => entry.IsActive &&
+                         ((hasPhone && entry.Kind == BlacklistKind.Phone && entry.Value == identifier) ||
+                          (hasIp && entry.Kind == BlacklistKind.IpAddress && entry.Value == ipAddress)),
+                cancellationToken);
     }
-
-    private static string? NormalizeIp(string? ipAddress) =>
-        string.IsNullOrWhiteSpace(ipAddress) ? null : ipAddress.Trim().ToLowerInvariant();
 }

@@ -43,24 +43,43 @@ public class ReceiptPrintJobService : IPrintJobService
         _logger = logger;
     }
 
-    public async Task EnqueueOrderReceiptsAsync(Order order, CancellationToken cancellationToken)
+    public Task EnqueueOrderReceiptsAsync(Order order, CancellationToken cancellationToken)
+        => EnqueueOrderReceiptsAsync(order, copies: null, forceReprint: false, cancellationToken);
+
+    public async Task<EnqueueOrderPrintResult> EnqueueOrderReceiptsAsync(
+        Order order,
+        IReadOnlyCollection<PrintJobCopyType>? copies,
+        bool forceReprint,
+        CancellationToken cancellationToken = default)
     {
+        var requestedCopies = copies is { Count: > 0 }
+            ? copies.Distinct().ToList()
+            : [PrintJobCopyType.Customer, PrintJobCopyType.Barista];
+
         try
         {
-            var hasActiveJobs = await _dbContext.PrintJobs
-                .AnyAsync(job =>
-                    job.OrderId == order.Id
-                    && (job.Status == PrintJobStatus.Pending
-                        || job.Status == PrintJobStatus.Dispatched
-                        || job.Status == PrintJobStatus.Printed),
-                    cancellationToken);
-
-            if (hasActiveJobs)
+            if (!forceReprint)
             {
-                _logger.LogInformation(
-                    "Skipping receipt enqueue for order {OrderId}: active print jobs already exist.",
-                    order.Id);
-                return;
+                var hasActiveJobs = await _dbContext.PrintJobs
+                    .AnyAsync(job =>
+                        job.OrderId == order.Id
+                        && (job.Status == PrintJobStatus.Pending
+                            || job.Status == PrintJobStatus.Dispatched
+                            || job.Status == PrintJobStatus.Printed),
+                        cancellationToken);
+
+                if (hasActiveJobs)
+                {
+                    _logger.LogInformation(
+                        "Skipping receipt enqueue for order {OrderId}: active print jobs already exist.",
+                        order.Id);
+                    return new EnqueueOrderPrintResult(
+                        order.Id,
+                        order.TrackingCode,
+                        [],
+                        requestedCopies.Select(c => c.ToString().ToLowerInvariant()).ToArray(),
+                        SkippedBecauseAlreadyQueued: true);
+                }
             }
 
             var settings = await _dbContext.SiteSettings
@@ -138,32 +157,48 @@ public class ReceiptPrintJobService : IPrintJobService
                 packagingFee,
                 shippingDeliveryFee);
 
-            var customerPayload = basePayload with { CopyType = PrintJobCopyType.Customer };
-            var baristaPayload = basePayload with { CopyType = PrintJobCopyType.Barista };
-
-            _dbContext.PrintJobs.Add(PrintJob.Create(
-                order.Id,
-                order.TrackingCode,
-                PrintJobCopyType.Customer,
-                JsonSerializer.Serialize(customerPayload, PayloadSerializerOptions)));
-
-            _dbContext.PrintJobs.Add(PrintJob.Create(
-                order.Id,
-                order.TrackingCode,
-                PrintJobCopyType.Barista,
-                JsonSerializer.Serialize(baristaPayload, PayloadSerializerOptions)));
+            var createdJobs = new List<PrintJob>(requestedCopies.Count);
+            foreach (var copyType in requestedCopies)
+            {
+                var copyPayload = basePayload with { CopyType = copyType };
+                var job = PrintJob.Create(
+                    order.Id,
+                    order.TrackingCode,
+                    copyType,
+                    JsonSerializer.Serialize(copyPayload, PayloadSerializerOptions));
+                _dbContext.PrintJobs.Add(job);
+                createdJobs.Add(job);
+            }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(
-                "Queued customer + barista receipts for order {OrderId} ({TrackingCode}).",
+                "Queued {Copies} receipt(s) for order {OrderId} ({TrackingCode}, forceReprint={ForceReprint}).",
+                string.Join("+", requestedCopies),
                 order.Id,
-                order.TrackingCode);
+                order.TrackingCode,
+                forceReprint);
+
+            return new EnqueueOrderPrintResult(
+                order.Id,
+                order.TrackingCode,
+                createdJobs.Select(j => j.Id).ToArray(),
+                requestedCopies.Select(c => c.ToString().ToLowerInvariant()).ToArray());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Receipt printing must never break checkout — log and move on.
             _logger.LogError(ex, "Failed to enqueue receipt print jobs for order {OrderId}.", order.Id);
+            if (forceReprint)
+            {
+                throw;
+            }
+
+            return new EnqueueOrderPrintResult(
+                order.Id,
+                order.TrackingCode,
+                [],
+                requestedCopies.Select(c => c.ToString().ToLowerInvariant()).ToArray());
         }
     }
 
@@ -189,13 +224,17 @@ public class ReceiptPrintJobService : IPrintJobService
                 line.Quantity,
                 ToPersianNumber(line.Quantity),
                 line.ModifierLabels?.ToList(),
-                Money(line.UnitPrice),
-                Money(line.LineTotal),
+                line.IsComplimentary ? "۰" : Money(line.UnitPrice),
+                line.IsComplimentary ? "رایگان (۰)" : Money(line.LineTotal),
                 string.IsNullOrWhiteSpace(line.PayerLabel) ? null : line.PayerLabel,
                 line.BaristaNote,
                 BuildOptionLines(line, showOptionPrices),
                 BuildOptionTotalLabel(line),
-                line.CustomDrinkSummary?.ToList()))
+                line.CustomDrinkSummary?.ToList(),
+                line.IsComplimentary,
+                line.ComplimentaryReason,
+                line.IsComplimentary && line.OriginalUnitPrice.HasValue ? Money(line.OriginalUnitPrice.Value) : null,
+                line.IsComplimentary && line.OriginalUnitPrice.HasValue ? Money(line.OriginalUnitPrice.Value * line.Quantity) : null))
             .ToList();
 
         var channelLabel = order.Channel == OrderChannel.Pos
@@ -416,6 +455,10 @@ public class ReceiptPrintJobService : IPrintJobService
 
     private static string FormatCafeLocal(DateTimeOffset moment, TimeZoneInfo timeZone)
     {
+        if (moment == default || moment.UtcDateTime < PersianCalendar.MinSupportedDateTime)
+        {
+            moment = DateTimeOffset.UtcNow;
+        }
         var local = TimeZoneInfo.ConvertTime(moment, timeZone);
         var localDateTime = local.DateTime;
         var date = $"{ToPersianNumber(PersianCalendar.GetYear(localDateTime))}/{ToPersianNumber(PersianCalendar.GetMonth(localDateTime), "00")}/{ToPersianNumber(PersianCalendar.GetDayOfMonth(localDateTime), "00")}";
@@ -469,7 +512,11 @@ public record ReceiptItemPayload(
     /// <summary>Sum of the option price deltas of the line (Toman, Persian digits).</summary>
     string? OptionTotalLabel,
     /// <summary>Custom drink builder summary lines (e.g. "۲ پیمانه سرکه مالت").</summary>
-    List<string>? CustomDrinkSummary);
+    List<string>? CustomDrinkSummary,
+    bool IsComplimentary = false,
+    string? ComplimentaryReason = null,
+    string? OriginalUnitPriceLabel = null,
+    string? OriginalTotalLabel = null);
 
 public record ReceiptOptionPayload(
     string? GroupName,

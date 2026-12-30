@@ -316,8 +316,17 @@ export function buildPosReceiptBundle(input) {
 
   const normalizedLines = cart.map((line) => {
     const qty = Number(line.quantity || 1)
-    const unitPrice = Number(line.unitPrice || 0)
-    const lineTotal = Number(line.lineTotal ?? unitPrice * qty)
+    const isComplimentary = Boolean(line.isComplimentary)
+    const unitPrice = isComplimentary ? 0 : Number(line.unitPrice || 0)
+    const lineTotal = isComplimentary ? 0 : Number(line.lineTotal ?? unitPrice * qty)
+    const rawOriginalUnitPrice =
+      line.originalUnitPrice != null ? Number(line.originalUnitPrice) : null
+    const originalUnitPrice =
+      isComplimentary && Number.isFinite(rawOriginalUnitPrice) && rawOriginalUnitPrice >= 0
+        ? rawOriginalUnitPrice
+        : null
+    const originalLineTotal = originalUnitPrice != null ? originalUnitPrice * qty : null
+    const complimentaryReason = isComplimentary ? normalizeText(line.complimentaryReason) : ''
     const modifierLabels = Array.isArray(line.modifierLabels) ? line.modifierLabels : []
     const options = Array.isArray(line.options)
       ? line.options.map((opt) =>
@@ -351,9 +360,15 @@ export function buildPosReceiptBundle(input) {
       quantity: qty,
       quantityLabel: toPersianDigits(qty),
       unitPrice,
-      unitPriceLabel: formatReceiptMoney(unitPrice),
+      unitPriceLabel: isComplimentary ? '۰' : formatReceiptMoney(unitPrice),
       lineTotal,
-      totalLabel: formatReceiptMoney(lineTotal),
+      totalLabel: isComplimentary ? 'رایگان (۰)' : formatReceiptMoney(lineTotal),
+      isComplimentary,
+      complimentaryReason,
+      originalUnitPrice,
+      originalLineTotal,
+      originalUnitPriceLabel: originalUnitPrice != null ? formatReceiptMoney(originalUnitPrice) : null,
+      originalTotalLabel: originalLineTotal != null ? formatReceiptMoney(originalLineTotal) : null,
       modifierLabels,
       options,
       customDrinkSummary,
@@ -505,6 +520,10 @@ export function buildPosReceiptBundle(input) {
       options: line.options,
       optionTotalLabel: null,
       customDrinkSummary: line.customDrinkSummary,
+      isComplimentary: line.isComplimentary,
+      complimentaryReason: line.complimentaryReason || null,
+      originalUnitPriceLabel: line.originalUnitPriceLabel,
+      originalTotalLabel: line.originalTotalLabel,
     })),
     totals: {
       subtotalLabel: formatReceiptMoney(resolvedSubtotal),
@@ -561,11 +580,22 @@ export function formatCustomerReceiptText(receipt) {
   lines.push(divider(width))
 
   receipt.lines.forEach((line) => {
-    lines.push(`${line.quantity} × ${line.name}`)
+    lines.push(`${line.quantity} × ${line.name}${line.isComplimentary ? ' (رایگان)' : ''}`)
     if (line.descriptor && line.descriptor !== line.name) {
       lines.push(`  ${line.descriptor}`)
     }
-    lines.push(padLine(formatPrice(line.unitPrice), formatPrice(line.lineTotal), width))
+    if (line.isComplimentary) {
+      if (line.complimentaryReason) {
+        lines.push(`  دلیل رایگان شدن: ${line.complimentaryReason}`)
+      }
+      const leftLabel =
+        line.originalLineTotal && line.originalLineTotal > 0
+          ? `اصلی ${formatPrice(line.originalLineTotal)}`
+          : 'رایگان'
+      lines.push(padLine(leftLabel, '۰ تومان (رایگان)', width))
+    } else {
+      lines.push(padLine(formatPrice(line.unitPrice), formatPrice(line.lineTotal), width))
+    }
   })
 
   lines.push(divider(width))
@@ -718,10 +748,15 @@ function buildCustomerBodyHtml(receipt) {
     ${receipt.lines
       .map(
         (line) => `
-          <div class="line-title">${escapeHtml(toPersianDigits(line.quantity))} × ${escapeHtml(toPersianDigits(line.name))}</div>
+          <div class="line-title">${escapeHtml(toPersianDigits(line.quantity))} × ${escapeHtml(toPersianDigits(line.name))}${line.isComplimentary ? ' <span style="display:inline-block;border:1px solid #111;border-radius:4px;padding:0 4px;font-size:10px;font-weight:800;margin-right:4px;">رایگان</span>' : ''}</div>
           ${line.descriptor ? `<div class="line-meta" style="padding-right:8px;">${escapeHtml(line.descriptor)}</div>` : ''}
-          ${line.quantity > 1 ? `<div class="line-meta" style="padding-right:8px;font-size:10px;color:#555;">(نرخ واحد: ${escapeHtml(formatPrice(line.unitPrice))} تومان)</div>` : ''}
-          <div class="row" style="margin-top:2px;"><span>جمع:</span><strong>${escapeHtml(formatPrice(line.lineTotal))} تومان</strong></div>
+          ${line.isComplimentary && line.complimentaryReason ? `<div class="line-meta" style="padding-right:8px;font-weight:600;">دلیل: ${escapeHtml(toPersianDigits(line.complimentaryReason))}</div>` : ''}
+          ${!line.isComplimentary && line.quantity > 1 ? `<div class="line-meta" style="padding-right:8px;font-size:10px;color:#555;">(نرخ واحد: ${escapeHtml(formatPrice(line.unitPrice))} تومان)</div>` : ''}
+          <div class="row" style="margin-top:2px;"><span>جمع:</span>${
+            line.isComplimentary
+              ? `<strong>${line.originalLineTotal && line.originalLineTotal > 0 ? `<s style="color:#666;font-weight:500;margin-left:5px;">${escapeHtml(formatPrice(line.originalLineTotal))}</s> ` : ''}۰ تومان (رایگان)</strong>`
+              : `<strong>${escapeHtml(formatPrice(line.lineTotal))} تومان</strong>`
+          }</div>
         `,
       )
       .join('')}
@@ -1057,7 +1092,7 @@ const PRINT_AGENT_URL =
 
 export async function fetchPrintAgentHealth() {
   const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), 2500)
+  const timeout = window.setTimeout(() => controller.abort(), 450)
   try {
     const response = await fetch(`${PRINT_AGENT_URL}/health`, {
       method: 'GET',
@@ -1277,7 +1312,7 @@ export function printHtmlDocument(html, options = {}) {
 
 async function tryPrintAgent(bundle, copies = ['customer', 'barista']) {
   const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), 4000)
+  const timeout = window.setTimeout(() => controller.abort(), 2500)
 
   try {
     const response = await fetch(`${PRINT_AGENT_URL}/print`, {
@@ -1303,6 +1338,66 @@ async function tryPrintAgent(bundle, copies = ['customer', 'barista']) {
     return false
   } finally {
     window.clearTimeout(timeout)
+  }
+}
+
+export function formatCopiesLabel(copies = ['customer', 'barista']) {
+  const normalized = Array.isArray(copies) ? copies : []
+  const hasCustomer = normalized.includes('customer')
+  const hasBarista = normalized.includes('barista')
+  if (hasCustomer && hasBarista) return 'مشتری و آشپزخانه'
+  if (hasCustomer) return 'مشتری'
+  if (hasBarista) return 'آشپزخانه'
+  return 'فیش'
+}
+
+/**
+ * Direct thermal-printer dispatch for POS — NEVER opens browser print dialogs or popups.
+ *
+ * 1. If the local print agent on 127.0.0.1 is already verified online AND a structured
+ *    receipt bundle is available, prints directly over localhost (< 1s).
+ * 2. Otherwise (every other laptop, tablet, phone, or HTTPS-restricted browser),
+ *    enqueues the requested copies into the backend PrintJobs queue so the cafe's
+ *    thermal print agent prints them automatically without any browser print dialog.
+ */
+export async function printPosReceiptsDirect({
+  orderId,
+  bundle = null,
+  copies = ['customer', 'barista'],
+  localAgentConnected = false,
+  enqueueServerPrint,
+}) {
+  const normalizedCopies = Array.isArray(copies)
+    ? copies.filter((c) => c === 'customer' || c === 'barista')
+    : []
+  const targetCopies = normalizedCopies.length ? normalizedCopies : ['customer', 'barista']
+
+  if (localAgentConnected && bundle?.renderPayload) {
+    const printedLocally = await tryPrintAgent(bundle, targetCopies)
+    if (printedLocally) {
+      return {
+        ok: true,
+        method: 'local-agent',
+        copies: targetCopies,
+        trackingCode: bundle.trackingCode,
+        agentOnline: true,
+      }
+    }
+  }
+
+  if (typeof enqueueServerPrint !== 'function' || !orderId) {
+    throw new Error('امکان ارسال فیش به چاپگر حرارتی وجود ندارد. لطفاً وضعیت ایجنت چاپگر را بررسی کنید.')
+  }
+
+  const serverRes = await enqueueServerPrint(orderId, targetCopies)
+  return {
+    ok: true,
+    method: 'server-queue',
+    copies: serverRes?.copies ?? targetCopies,
+    trackingCode: serverRes?.trackingCode ?? bundle?.trackingCode ?? '',
+    jobIds: serverRes?.jobIds ?? [],
+    agentOnline: Boolean(serverRes?.agentOnline),
+    printerName: serverRes?.printerName || 'GA-E200I',
   }
 }
 

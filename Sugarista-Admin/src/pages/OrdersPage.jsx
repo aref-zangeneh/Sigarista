@@ -464,6 +464,11 @@ export function OrdersPage() {
                       {order.orderKind === 'Complimentary' ? (
                         <span className="order-kind-badge order-kind-badge--complimentary">مهمان / رایگان</span>
                       ) : null}
+                      {order.complimentaryLineCount > 0 && order.orderKind !== 'Complimentary' ? (
+                        <span className="order-kind-badge order-kind-badge--complimentary">
+                          {toPersianNumber(order.complimentaryLineCount)} آیتم رایگان
+                        </span>
+                      ) : null}
                       {order.isExcludedFromAccounting ? (
                         <span className="order-kind-badge order-kind-badge--excluded">خارج از حسابداری</span>
                       ) : null}

@@ -7,13 +7,12 @@ import { toEnglishDigits } from '../utils/persianDigits'
 import { hasPermission, PERMISSIONS, canSubmitPosOrder } from '../utils/adminPermissions'
 import {
   buildPosReceiptBundle,
-  fetchPosReceiptPreviews,
   fetchPrintAgentHealth,
+  formatCopiesLabel,
   formatPaymentBreakdown,
-  printPosReceipts,
+  printPosReceiptsDirect,
   toPersianDigits,
 } from '../utils/posReceipt'
-import { getReceiptFontFaceCss } from '../utils/thermalInvoiceCanvas.js'
 import { Tip } from '../components/Tip'
 import { BankCardVisual, formatCardNumberGroups } from '../components/BankCardVisual.jsx'
 import { RecipeQuickBadge, RecipeQuickModal } from '../components/RecipeQuickModal.jsx'
@@ -389,19 +388,18 @@ function ProductModal({ item, initialLine = null, modifiers, onClose, onConfirm 
   )
 }
 
-function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }) {
+function PosPrintModal({
+  orderId,
+  bundle,
+  alreadyAutoQueued = false,
+  thermalPrinterStatus,
+  onDirectPrint,
+  onClose,
+}) {
   const printButtonRef = useRef(null)
   const mountedRef = useRef(true)
   const [printCustomer, setPrintCustomer] = useState(true)
   const [printBarista, setPrintBarista] = useState(true)
-  const [agentHealth, setAgentHealth] = useState({
-    connected: false,
-    printerName: 'GA-E200I',
-    printerReady: false,
-    paperWidthMm: 80,
-    printableWidthMm: 72,
-  })
-  const [previews, setPreviews] = useState(null)
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
 
@@ -411,30 +409,13 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
     onClose()
   }, [onClose])
 
-  // Always allow Esc to close the print modal even if the OS print dialog didn't fire afterprint
   useEscapeKey(true, handleClose)
 
   useEffect(() => {
     mountedRef.current = true
+    printButtonRef.current?.focus()
     return () => {
       mountedRef.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    printButtonRef.current?.focus()
-
-    fetchPrintAgentHealth().then((health) => {
-      if (active) setAgentHealth(health)
-    })
-
-    fetchPosReceiptPreviews(bundle).then((data) => {
-      if (active && data) setPreviews(data)
-    })
-
-    return () => {
-      active = false
     }
   }, [bundle])
 
@@ -445,31 +426,22 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
     return list
   }, [printCustomer, printBarista])
 
-  const handlePrint = useCallback(
-    async (forceBrowser = false) => {
-      if (printing || selectedCopies.length === 0) return
-      setPrinting(true)
-      setPrintError('')
-      try {
-        const res = await printPosReceipts(bundle, {
-          copies: selectedCopies,
-          forceBrowser,
-          agentConnected: !forceBrowser && agentHealth.connected,
-          fontFaceCss: getReceiptFontFaceCss(),
-          preferStandalone: true,
-        })
-        if (mountedRef.current) {
-          onPrinted(res)
-        }
-      } catch (err) {
-        if (mountedRef.current) {
-          setPrintError(getReadableError(err))
-          setPrinting(false)
-        }
+  const handlePrint = useCallback(async () => {
+    if (printing || selectedCopies.length === 0) return
+    setPrinting(true)
+    setPrintError('')
+    try {
+      const res = await onDirectPrint(orderId, bundle.trackingCode, selectedCopies, bundle)
+      if (mountedRef.current && res?.ok) {
+        onClose()
       }
-    },
-    [bundle, onPrinted, printing, selectedCopies],
-  )
+    } catch (err) {
+      if (mountedRef.current) {
+        setPrintError(getReadableError(err))
+        setPrinting(false)
+      }
+    }
+  }, [bundle, onClose, onDirectPrint, orderId, printing, selectedCopies])
 
   useEffect(() => {
     function onModalKeyDown(event) {
@@ -478,7 +450,7 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
           return
         }
         event.preventDefault()
-        handlePrint(false)
+        handlePrint()
       }
     }
     window.addEventListener('keydown', onModalKeyDown)
@@ -486,6 +458,9 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
   }, [handlePrint, printing, selectedCopies.length])
 
   const { customer, barista } = bundle
+  const printerName = thermalPrinterStatus?.printerName || 'GA-E200I'
+  const isOnline = Boolean(thermalPrinterStatus?.isOnline)
+  const isLocal = Boolean(thermalPrinterStatus?.localConnected)
 
   return (
     <div className="pos-modal-backdrop" onClick={handleClose}>
@@ -498,24 +473,22 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
       >
         <div className="pos-print-modal-header">
           <div>
-            <h3 id="pos-print-modal-title">چاپ فیش سفارش #{customer.trackingCode}</h3>
-            <p>تنظیمات چاپگر حرارتی از پیش تعریف شده است؛ فقط دکمهٔ «چاپ فیش» (یا Enter) را بزنید.</p>
+            <h3 id="pos-print-modal-title">پیش‌نمایش و چاپ مستقیم فیش #{customer.trackingCode}</h3>
+            <p>با یک کلیک مستقیماً روی چاپگر حرارتی چاپ می‌شود (بدون باز شدن صفحه چاپ مرورگر).</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span
-              className={`pos-print-status-badge ${agentHealth.connected && agentHealth.printerReady ? 'ready' : 'fallback'}`}
-            >
-              {agentHealth.connected && agentHealth.printerReady
-                ? `چاپگر ${agentHealth.printerName || 'GA-E200I'} آماده (ESC/POS مستقیم)`
-                : agentHealth.connected
-                  ? `چاپگر ${agentHealth.printerName || 'GA-E200I'} (بررسی صف)`
-                  : 'چاپ مرورگر'}
+            <span className={`pos-print-status-badge ${isOnline ? 'ready' : 'fallback'}`}>
+              {isLocal
+                ? `چاپگر ${printerName} متصل (مستقیم)`
+                : isOnline
+                  ? `چاپگر ${printerName} متصل (صف آنلاین)`
+                  : `صف چاپ سرور · ایجنت آفلاین`}
             </span>
             <button
               type="button"
               className="pos-modal-close"
               onClick={handleClose}
-              aria-label="بستن پنجره چاپ"
+              aria-label="بستن پنجره پیش‌نمایش"
               title="بستن (Esc)"
             >
               ×
@@ -525,18 +498,18 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
 
         {alreadyAutoQueued ? (
           <div className="feedback feedback-success" role="status" style={{ margin: '0 0 12px' }}>
-            ✅ فیش مشتری و آشپزخانه به‌صورت خودکار به صف چاپگر حرارتی ارسال شد. تنها در صورت نیاز به نسخهٔ اضافه روی چاپ کلیک کنید.
+            ✅ فیش مشتری و آشپزخانه به‌صورت خودکار به چاپگر حرارتی ارسال شده است. در صورت نیاز به نسخهٔ اضافه روی چاپ کلیک کنید.
           </div>
         ) : null}
 
         <div className="pos-print-settings-bar">
           <div className="pos-print-setting-item">
             <span className="pos-print-setting-label">چاپگر مقصد</span>
-            <strong>{agentHealth.printerName || 'GA-E200I'} (حرارتی ۸۰ میلی‌متر)</strong>
+            <strong>{printerName} (حرارتی ۸۰ میلی‌متر)</strong>
           </div>
           <div className="pos-print-setting-item">
-            <span className="pos-print-setting-label">اندازه و برش کاغذ</span>
-            <strong>عرض ۷۲ میلی‌متر (۵۷۶ نقطه) · برش خودکار</strong>
+            <span className="pos-print-setting-label">روش ارسال</span>
+            <strong>{isLocal ? 'ارسال مستقیم ESC/POS' : 'صف مستقیم چاپگر حرارتی (بدون پنجره مرورگر)'}</strong>
           </div>
           <div className="pos-print-setting-item pos-print-copies-toggle">
             <span className="pos-print-setting-label">نسخه‌های چاپ</span>
@@ -567,14 +540,7 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
           {printCustomer ? (
             <div className="pos-receipt-preview-card">
               <div className="pos-receipt-preview-badge">۱. فیش مشتری</div>
-              {previews?.customerPng ? (
-                <img
-                  src={previews.customerPng}
-                  alt="پیش‌نمایش فیش مشتری"
-                  className="pos-receipt-preview-img"
-                />
-              ) : (
-                <div className="pos-receipt-paper">
+              <div className="pos-receipt-paper">
                   <div className="pos-receipt-center pos-receipt-brand">{customer.cafeName}</div>
                   {customer.title ? (
                     <div className="pos-receipt-center pos-receipt-muted" style={{ fontSize: '0.8rem', marginBottom: 6 }}>{customer.title}</div>
@@ -598,11 +564,45 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
                   {customer.lines.map((line, idx) => (
                     <div key={idx} className="pos-receipt-item" style={{ marginBottom: 6 }}>
                       <div className="pos-receipt-row">
-                        <strong>{line.quantityLabel} × {line.name}</strong>
-                        <span>{formatPrice(line.lineTotal)} ت</span>
+                        <strong>
+                          {line.quantityLabel} × {line.name}
+                          {line.isComplimentary ? (
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                border: '1px solid #111',
+                                borderRadius: 4,
+                                padding: '0 4px',
+                                fontSize: '0.7rem',
+                                marginRight: 5,
+                              }}
+                            >
+                              رایگان
+                            </span>
+                          ) : null}
+                        </strong>
+                        <span>
+                          {line.isComplimentary ? (
+                            <>
+                              {line.originalLineTotal > 0 ? (
+                                <s style={{ color: '#777', marginLeft: 4 }}>
+                                  {formatPrice(line.originalLineTotal)}
+                                </s>
+                              ) : null}
+                              <strong>۰ ت</strong>
+                            </>
+                          ) : (
+                            `${formatPrice(line.lineTotal)} ت`
+                          )}
+                        </span>
                       </div>
                       {line.descriptor ? <div className="pos-receipt-meta" style={{ paddingRight: 6 }}>{line.descriptor}</div> : null}
-                      {line.quantity > 1 ? <div className="pos-receipt-meta" style={{ paddingRight: 6, fontSize: '0.75rem', color: '#666' }}>(نرخ واحد: {formatPrice(line.unitPrice)} تومان)</div> : null}
+                      {line.isComplimentary && line.complimentaryReason ? (
+                        <div className="pos-receipt-meta" style={{ paddingRight: 6, fontWeight: 600 }}>
+                          دلیل: {line.complimentaryReason}
+                        </div>
+                      ) : null}
+                      {!line.isComplimentary && line.quantity > 1 ? <div className="pos-receipt-meta" style={{ paddingRight: 6, fontSize: '0.75rem', color: '#666' }}>(نرخ واحد: {formatPrice(line.unitPrice)} تومان)</div> : null}
                     </div>
                   ))}
                   <div className="pos-receipt-divider" />
@@ -687,21 +687,13 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
                     <div className="pos-receipt-ornament" aria-hidden="true">✦ {customer.ornamentIcon || '☕'} ✦</div>
                   ) : null}
                 </div>
-              )}
             </div>
           ) : null}
 
           {printBarista ? (
             <div className="pos-receipt-preview-card">
               <div className="pos-receipt-preview-badge">۲. فیش آشپزخانه / باریستا</div>
-              {previews?.baristaPng ? (
-                <img
-                  src={previews.baristaPng}
-                  alt="پیش‌نمایش فیش آشپزخانه"
-                  className="pos-receipt-preview-img"
-                />
-              ) : (
-                <div className="pos-receipt-paper">
+              <div className="pos-receipt-paper">
                   <div className="pos-receipt-center pos-receipt-brand">فیش باریستا</div>
                   <div className="pos-receipt-center pos-receipt-ticket-code">#{barista.trackingCode}</div>
                   <div className="pos-receipt-row"><span>زمان</span><span>{barista.printedAt}</span></div>
@@ -734,7 +726,6 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
                     </div>
                   ))}
                 </div>
-              )}
             </div>
           ) : null}
         </div>
@@ -749,27 +740,16 @@ function PosPrintModal({ bundle, alreadyAutoQueued = false, onClose, onPrinted }
           >
             بستن (Esc)
           </button>
-          {agentHealth.connected ? (
-            <button
-              type="button"
-              className="pos-secondary-button"
-              onClick={() => handlePrint(true)}
-              disabled={printing || selectedCopies.length === 0}
-              title="باز کردن نسخهٔ قابل چاپ در پنجره مجزا (مناسب همه مرورگرها و ذخیره PDF)"
-            >
-              چاپ از مرورگر
-            </button>
-          ) : null}
           <button
             ref={printButtonRef}
             type="button"
             className="pos-primary-button pos-print-confirm-button"
-            onClick={() => handlePrint(false)}
+            onClick={handlePrint}
             disabled={printing || selectedCopies.length === 0}
           >
             {printing
-              ? 'در حال چاپ فیش‌ها…'
-              : `چاپ فیش (${printCustomer && printBarista ? 'مشتری + آشپزخانه' : printCustomer ? 'فقط مشتری' : 'فقط آشپزخانه'}) ↵`}
+              ? 'در حال ارسال به چاپگر…'
+              : `🖨 چاپ مستقیم (${printCustomer && printBarista ? 'مشتری + آشپزخانه' : printCustomer ? 'فقط مشتری' : 'فقط آشپزخانه'}) ↵`}
           </button>
         </div>
       </div>
@@ -1192,6 +1172,16 @@ export function PosPage() {
   const [productModal, setProductModal] = useState(null)
   const [recipePreviewLine, setRecipePreviewLine] = useState(null)
   const [printModal, setPrintModal] = useState(null)
+  const [lastPrintedOrder, setLastPrintedOrder] = useState(null)
+  const [printingJobKey, setPrintingJobKey] = useState(null)
+  const [printedFeedbackKey, setPrintedFeedbackKey] = useState(null)
+  const [localAgentHealth, setLocalAgentHealth] = useState({ connected: false, printerName: '' })
+  const [serverPrintStatus, setServerPrintStatus] = useState({
+    agentOnline: false,
+    printerName: 'GA-E200I',
+    pendingCount: 0,
+    failedCount: 0,
+  })
   const [splitPaymentModalOpen, setSplitPaymentModalOpen] = useState(false)
   const [splitPaymentInitialWallet, setSplitPaymentInitialWallet] = useState('')
   const [managerNoteModalOrder, setManagerNoteModalOrder] = useState(null)
@@ -1336,6 +1326,53 @@ export function PosPage() {
 
     loadAdminBankCards()
   }, [loadBootstrap, loadAdminBankCards, session.token])
+
+  useEffect(() => {
+    let active = true
+
+    const refreshPrintStatus = () => {
+      apiRequest('/admin/pos/print-status', { token: session.token })
+        .then((data) => {
+          if (active && data) {
+            setServerPrintStatus({
+              agentOnline: Boolean(data.agentOnline),
+              printerName: data.printerName || 'GA-E200I',
+              pendingCount: Number(data.pendingCount || 0),
+              failedCount: Number(data.failedCount || 0),
+            })
+          }
+        })
+        .catch(() => {})
+    }
+
+    // One ultra-fast 450ms check for localhost thermal agent + periodic server agent heartbeat
+    fetchPrintAgentHealth().then((health) => {
+      if (active && health) {
+        setLocalAgentHealth({
+          connected: Boolean(health.connected),
+          printerName: health.printerName || '',
+        })
+      }
+    })
+    refreshPrintStatus()
+    const timer = window.setInterval(refreshPrintStatus, 20000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [session.token])
+
+  const thermalPrinterStatus = useMemo(
+    () => ({
+      localConnected: localAgentHealth.connected,
+      isOnline: localAgentHealth.connected || serverPrintStatus.agentOnline,
+      printerName: localAgentHealth.printerName || serverPrintStatus.printerName || 'GA-E200I',
+      pendingCount: serverPrintStatus.pendingCount,
+      failedCount: serverPrintStatus.failedCount,
+    }),
+    [localAgentHealth, serverPrintStatus],
+  )
 
   useEffect(() => {
     if (!message) return undefined
@@ -1953,8 +1990,28 @@ export function PosPage() {
   }
 
   function addToCart(line, replaceCartKey = null) {
-    const cartKey = buildCartLineKey(line.menuItemId, line.sizeKey, line.modifierIds, line.optionIds)
     setCart((current) => {
+      const oldEntry = replaceCartKey ? current.find((entry) => entry.cartKey === replaceCartKey) : null
+      const isComplimentary = Boolean(line.isComplimentary ?? oldEntry?.isComplimentary)
+      const complimentaryReason = isComplimentary
+        ? (line.complimentaryReason ?? oldEntry?.complimentaryReason ?? '')
+        : ''
+      const rawCatalogUnitPrice = Number(line.originalUnitPrice ?? line.unitPrice) || 0
+      const normalizedLine = {
+        ...line,
+        isComplimentary,
+        complimentaryReason,
+        originalUnitPrice: rawCatalogUnitPrice,
+        unitPrice: isComplimentary ? 0 : rawCatalogUnitPrice,
+      }
+      const cartKey = buildCartLineKey(
+        normalizedLine.menuItemId,
+        normalizedLine.sizeKey,
+        normalizedLine.modifierIds,
+        normalizedLine.optionIds,
+        isComplimentary,
+      )
+
       if (replaceCartKey) {
         const withoutOld = current.filter((entry) => entry.cartKey !== replaceCartKey)
         const existing = withoutOld.find((entry) => entry.cartKey === cartKey)
@@ -1963,14 +2020,15 @@ export function PosPage() {
             entry.cartKey === cartKey
               ? {
                   ...entry,
-                  quantity: entry.quantity + line.quantity,
-                  baristaNote: line.baristaNote || entry.baristaNote,
+                  quantity: entry.quantity + normalizedLine.quantity,
+                  baristaNote: normalizedLine.baristaNote || entry.baristaNote,
+                  complimentaryReason: normalizedLine.complimentaryReason || entry.complimentaryReason,
                 }
               : entry,
           )
         }
         return current.map((entry) =>
-          entry.cartKey === replaceCartKey ? { ...entry, ...line, cartKey } : entry,
+          entry.cartKey === replaceCartKey ? { ...entry, ...normalizedLine, cartKey } : entry,
         )
       }
 
@@ -1980,14 +2038,14 @@ export function PosPage() {
           entry.cartKey === cartKey
             ? {
                 ...entry,
-                quantity: entry.quantity + line.quantity,
-                baristaNote: line.baristaNote || entry.baristaNote,
+                quantity: entry.quantity + normalizedLine.quantity,
+                baristaNote: normalizedLine.baristaNote || entry.baristaNote,
               }
             : entry,
         )
       }
 
-      return [...current, { ...line, cartKey }]
+      return [...current, { ...normalizedLine, cartKey }]
     })
     setProductModal(null)
     setError('')
@@ -2006,6 +2064,61 @@ export function PosPage() {
   function updateLineNote(cartKey, baristaNote) {
     setCart((current) =>
       current.map((line) => (line.cartKey === cartKey ? { ...line, baristaNote } : line)),
+    )
+  }
+
+  function toggleLineComplimentary(cartKey) {
+    setCart((current) => {
+      const target = current.find((line) => line.cartKey === cartKey)
+      if (!target) return current
+      const nextComp = !target.isComplimentary
+      const restoredPrice = Number(target.originalUnitPrice ?? target.unitPrice) || 0
+      const nextKey = buildCartLineKey(
+        target.menuItemId,
+        target.sizeKey,
+        target.modifierIds,
+        target.optionIds,
+        nextComp,
+      )
+      const existingSibling = current.find(
+        (line) => line.cartKey === nextKey && line.cartKey !== cartKey,
+      )
+      if (existingSibling) {
+        return current
+          .filter((line) => line.cartKey !== cartKey)
+          .map((line) =>
+            line.cartKey === nextKey
+              ? {
+                  ...line,
+                  quantity: line.quantity + target.quantity,
+                  baristaNote: line.baristaNote || target.baristaNote,
+                  complimentaryReason: nextComp
+                    ? line.complimentaryReason || target.complimentaryReason || ''
+                    : '',
+                }
+              : line,
+          )
+      }
+      return current.map((line) =>
+        line.cartKey === cartKey
+          ? {
+              ...line,
+              cartKey: nextKey,
+              isComplimentary: nextComp,
+              originalUnitPrice: restoredPrice,
+              unitPrice: nextComp ? 0 : restoredPrice,
+              complimentaryReason: nextComp ? (line.complimentaryReason ?? '') : '',
+            }
+          : line,
+      )
+    })
+  }
+
+  function updateLineComplimentaryReason(cartKey, complimentaryReason) {
+    setCart((current) =>
+      current.map((line) =>
+        line.cartKey === cartKey ? { ...line, complimentaryReason } : line,
+      ),
     )
   }
 
@@ -2213,14 +2326,18 @@ export function PosPage() {
         },
       })
 
-      setPrintModal({ bundle, alreadyAutoQueued: true })
+      setLastPrintedOrder({
+        orderId: amendingPaidOrder.orderId,
+        trackingCode: result.trackingCode,
+        bundle,
+      })
       const diffAbs = Math.abs(Number(result.differenceAmount || 0))
       const summaryMsg =
         result.direction === 'Collect'
-          ? `سفارش #${result.trackingCode} اصلاح شد و مابه‌التفاوت +${formatPrice(diffAbs)} تومان دریافت گردید.`
+          ? `سفارش #${result.trackingCode} اصلاح شد (+${formatPrice(diffAbs)} ت) و فیش به چاپگر حرارتی ارسال شد.`
           : result.direction === 'Refund'
-            ? `سفارش #${result.trackingCode} اصلاح شد و مابه‌التفاوت ${formatPrice(diffAbs)} تومان استرداد گردید.`
-            : `سفارش #${result.trackingCode} بدون اختلاف مبلغ اصلاح شد.`
+            ? `سفارش #${result.trackingCode} اصلاح شد (استرداد ${formatPrice(diffAbs)} ت) و فیش به چاپگر حرارتی ارسال شد.`
+            : `سفارش #${result.trackingCode} اصلاح شد و فیش به چاپگر حرارتی ارسال شد.`
       setMessage(summaryMsg)
       resetCart()
       await loadBootstrap()
@@ -2387,13 +2504,17 @@ export function PosPage() {
                   }))
                 : null,
         })
-        setPrintModal({ bundle, alreadyAutoQueued: true })
+        setLastPrintedOrder({
+          orderId: result.orderId,
+          trackingCode: result.trackingCode,
+          bundle,
+        })
         setMessage(
           action === 'InternalUse'
-            ? `سفارش مصرف داخلی ${result.trackingCode} ثبت شد و موجودی کسر گردید.`
+            ? `سفارش مصرف داخلی #${result.trackingCode} ثبت شد و فیش به چاپگر ارسال شد.`
             : action === 'Complimentary'
-              ? `سفارش مهمان / رایگان ${result.trackingCode} ثبت شد و موجودی کسر گردید.`
-              : `پرداخت سفارش ${result.trackingCode} ثبت شد${result.customerId ? ' و امتیاز/سابقهٔ باشگاه مشتریان بروزرسانی گردید' : ''}.`,
+              ? `سفارش مهمان / رایگان #${result.trackingCode} ثبت شد و فیش به چاپگر ارسال شد.`
+              : `پرداخت سفارش #${result.trackingCode} ثبت شد و فیش مشتری و آشپزخانه به چاپگر ارسال شد.`,
         )
         resetCart()
       }
@@ -2410,8 +2531,60 @@ export function PosPage() {
     }
   }
 
-  async function reprintOrder(id) {
-    setSubmitting(true)
+  const enqueueServerPrint = useCallback(
+    async (targetOrderId, copies) => {
+      const res = await apiRequest(`/admin/pos/orders/${targetOrderId}/print`, {
+        method: 'POST',
+        body: { copies },
+        token: session.token,
+      })
+      setServerPrintStatus((prev) => ({
+        ...prev,
+        agentOnline: Boolean(res?.agentOnline),
+        printerName: res?.printerName || prev.printerName,
+      }))
+      return res
+    },
+    [session.token],
+  )
+
+  const quickPrintOrder = useCallback(
+    async (targetOrderId, targetCode = '', copies = ['customer', 'barista'], optionalBundle = null) => {
+      const key = `${targetOrderId}:${copies.join('+')}`
+      setPrintingJobKey(key)
+      setError('')
+      try {
+        const res = await printPosReceiptsDirect({
+          orderId: targetOrderId,
+          bundle: optionalBundle,
+          copies,
+          localAgentConnected: localAgentHealth.connected,
+          enqueueServerPrint,
+        })
+        const code = res.trackingCode || targetCode
+        const copyLabel = formatCopiesLabel(res.copies)
+        setPrintedFeedbackKey(key)
+        window.setTimeout(() => {
+          setPrintedFeedbackKey((current) => (current === key ? null : current))
+        }, 2000)
+
+        if (res.method === 'local-agent' || res.agentOnline) {
+          setMessage(`✓ فیش ${copyLabel} سفارش #${code} به چاپگر حرارتی (${res.printerName || thermalPrinterStatus.printerName}) ارسال شد.`)
+        } else {
+          setMessage(`فیش ${copyLabel} سفارش #${code} در صف چاپ ثبت شد (چاپگر کافه فعلاً آفلاین است؛ پس از اتصال خودکار چاپ می‌شود).`)
+        }
+        return res
+      } catch (printErr) {
+        setError(getReadableError(printErr))
+        throw printErr
+      } finally {
+        setPrintingJobKey((current) => (current === key ? null : current))
+      }
+    },
+    [enqueueServerPrint, localAgentHealth.connected, thermalPrinterStatus.printerName],
+  )
+
+  async function openReceiptPreview(id) {
     setError('')
     try {
       const order = await apiRequest(`/admin/pos/orders/${id}`, { token: session.token })
@@ -2454,11 +2627,9 @@ export function PosPage() {
         siteSettings,
         createdAt: order.createdAt,
       })
-      setPrintModal({ bundle })
+      setPrintModal({ orderId: order.id, bundle })
     } catch (reprintError) {
       setError(getReadableError(reprintError))
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -3749,8 +3920,16 @@ export function PosPage() {
                               menuItem.optionGroups?.length),
                         )
                         const missingRequired = findMissingRequiredOptionGroup(menuItem, line.optionIds)
+                        const isLineComp = Boolean(line.isComplimentary)
+                        const originalLineTotal =
+                          isLineComp && Number(line.originalUnitPrice) > 0
+                            ? Number(line.originalUnitPrice) * line.quantity
+                            : 0
                         return (
-                          <div key={line.cartKey} className="pos-cart-line">
+                          <div
+                            key={line.cartKey}
+                            className={`pos-cart-line ${isLineComp ? 'pos-cart-line--complimentary' : ''}`}
+                          >
                             <div className="pos-cart-line-top">
                               {line.imageUrl ? (
                                 <img src={line.imageUrl} alt="" className="pos-cart-thumb" />
@@ -3763,6 +3942,9 @@ export function PosPage() {
                                 <div className="pos-cart-line-title-row">
                                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
                                     <h4>{line.name}</h4>
+                                    {isLineComp ? (
+                                      <span className="pos-cart-comp-badge">رایگان</span>
+                                    ) : null}
                                     {line.menuItemId ? (
                                       <RecipeQuickBadge
                                         title={`مشاهده رسپی ${line.name}`}
@@ -3777,8 +3959,21 @@ export function PosPage() {
                                       />
                                     ) : null}
                                   </div>
-                                  <strong className="pos-cart-line-total">
-                                    {formatPrice(line.unitPrice * line.quantity)} <small>ت</small>
+                                  <strong className={`pos-cart-line-total ${isLineComp ? 'pos-cart-line-total--free' : ''}`}>
+                                    {isLineComp ? (
+                                      <>
+                                        {originalLineTotal > 0 ? (
+                                          <s className="pos-cart-line-orig-price">
+                                            {formatPrice(originalLineTotal)}
+                                          </s>
+                                        ) : null}
+                                        <span>۰ <small>ت</small></span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        {formatPrice(line.unitPrice * line.quantity)} <small>ت</small>
+                                      </>
+                                    )}
                                   </strong>
                                 </div>
                                 <div className="pos-cart-line-meta">
@@ -3796,7 +3991,9 @@ export function PosPage() {
                                     </span>
                                   ))}
                                   <small className="pos-cart-unit-price">
-                                    واحد: {formatPrice(line.unitPrice)}
+                                    {isLineComp
+                                      ? `رایگان${Number(line.originalUnitPrice) > 0 ? ` (اصلی: ${formatPrice(line.originalUnitPrice)})` : ''}`
+                                      : `واحد: ${formatPrice(line.unitPrice)}`}
                                   </small>
                                 </div>
                               </div>
@@ -3824,6 +4021,16 @@ export function PosPage() {
                               </div>
 
                               <div className="pos-cart-line-tools">
+                                {orderKind === 'Standard' ? (
+                                  <button
+                                    type="button"
+                                    className={`pos-note-toggle-btn pos-comp-toggle-btn ${isLineComp ? 'active' : ''}`}
+                                    onClick={() => toggleLineComplimentary(line.cartKey)}
+                                    title={isLineComp ? 'بازگرداندن قیمت عادی آیتم' : 'صفر کردن مبلغ این آیتم (رایگان برای مشتری)'}
+                                  >
+                                    {isLineComp ? '✓ رایگان' : '🎁 رایگان'}
+                                  </button>
+                                ) : null}
                                 {canEditOptions ? (
                                   <button
                                     type="button"
@@ -3857,6 +4064,40 @@ export function PosPage() {
                                 </button>
                               </div>
                             </div>
+
+                            {isLineComp ? (
+                              <div className="pos-line-comp-box">
+                                <input
+                                  type="text"
+                                  maxLength={250}
+                                  className="pos-line-comp-input"
+                                  placeholder="دلیل رایگان شدن آیتم (اختیاری) — در فیش و تاریخچه ثبت می‌شود..."
+                                  value={line.complimentaryReason ?? ''}
+                                  onChange={(event) =>
+                                    updateLineComplimentaryReason(line.cartKey, event.target.value)
+                                  }
+                                />
+                                <div className="pos-line-comp-presets">
+                                  {['مهمان مجموعه', 'جبران خطا / تاخیر', 'هدیه مشتری', 'تست / سمپل'].map(
+                                    (preset) => (
+                                      <button
+                                        key={preset}
+                                        type="button"
+                                        className={`pos-line-comp-preset ${line.complimentaryReason === preset ? 'active' : ''}`}
+                                        onClick={() =>
+                                          updateLineComplimentaryReason(
+                                            line.cartKey,
+                                            line.complimentaryReason === preset ? '' : preset,
+                                          )
+                                        }
+                                      >
+                                        {preset}
+                                      </button>
+                                    ),
+                                  )}
+                                </div>
+                              </div>
+                            ) : null}
 
                             {showNoteInput ? (
                               <input
@@ -4243,12 +4484,32 @@ export function PosPage() {
             {sidePanel === 'recent' ? (
               <div className="pos-side-panel-section">
                 <div className="pos-panel-head">
-                  <span>سفارش‌های اخیر</span>
-                  <Tip k="pos.recent_orders" />
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <span>سفارش‌های اخیر</span>
+                    <Tip k="pos.recent_orders" />
+                  </div>
+                  <span
+                    className={`pos-printer-pill ${thermalPrinterStatus.isOnline ? 'is-online' : 'is-offline'}`}
+                    title={
+                      thermalPrinterStatus.isOnline
+                        ? `چاپگر حرارتی ${thermalPrinterStatus.printerName} متصل است — چاپ با یک کلیک بدون پنجره مرورگر`
+                        : 'ایجنت چاپگر کافه فعلاً آفلاین است — فیش‌ها در صف چاپ ذخیره می‌شوند'
+                    }
+                  >
+                    <span className="pos-printer-dot" aria-hidden="true" />
+                    {thermalPrinterStatus.isOnline ? 'چاپگر متصل' : 'چاپگر آفلاین'}
+                  </span>
                 </div>
                 <div className="pos-recent-list">
                   {recentOrders.length === 0 ? <p className="pos-empty-muted">سفارش اخیری ثبت نشده است.</p> : null}
-                  {recentOrders.map((order) => (
+                  {recentOrders.map((order) => {
+                    const bothKey = `${order.id}:customer+barista`
+                    const custKey = `${order.id}:customer`
+                    const barKey = `${order.id}:barista`
+                    const isPrintingBoth = printingJobKey === bothKey
+                    const isPrintingCust = printingJobKey === custKey
+                    const isPrintingBar = printingJobKey === barKey
+                    return (
                     <div key={order.id} className="pos-held-item">
                       <div className="pos-held-head">
                         <div className="pos-held-title-group">
@@ -4266,6 +4527,11 @@ export function PosPage() {
                               ? 'مهمان / رایگان'
                               : formatPaymentBreakdown(order.paymentMethod, order.paymentLegs)}
                         </span>
+                        {order.complimentaryLineCount > 0 && (order.orderKind ?? 'Standard') === 'Standard' ? (
+                          <span className="pos-held-payment-badge pos-held-payment-badge--comp">
+                            🎁 {toPersianNumber(order.complimentaryLineCount)} آیتم رایگان
+                          </span>
+                        ) : null}
                         {order.isExcludedFromAccounting ? (
                           <span className="pos-held-payment-badge pos-held-payment-badge--warn">خارج از حسابداری</span>
                         ) : null}
@@ -4277,9 +4543,48 @@ export function PosPage() {
                       ) : null}
 
                       <div className="pos-held-actions">
-                        <button type="button" className="pos-primary-button pos-btn-sm" onClick={() => reprintOrder(order.id)}>
-                          چاپ فیش
-                        </button>
+                        <div className="pos-quick-print-group">
+                          <button
+                            type="button"
+                            className={`pos-primary-button pos-btn-sm pos-quick-print-main ${printedFeedbackKey === bothKey ? 'is-done' : ''}`}
+                            disabled={Boolean(printingJobKey)}
+                            title="چاپ فوری فیش مشتری و آشپزخانه روی چاپگر حرارتی (تک‌کلیک)"
+                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['customer', 'barista']).catch(() => {})}
+                          >
+                            {isPrintingBoth
+                              ? 'در حال ارسال…'
+                              : printedFeedbackKey === bothKey
+                                ? '✓ چاپ شد'
+                                : '🖨 چاپ فیش'}
+                          </button>
+                          <button
+                            type="button"
+                            className={`pos-secondary-button pos-btn-sm pos-quick-print-sub ${printedFeedbackKey === custKey ? 'is-done' : ''}`}
+                            disabled={Boolean(printingJobKey)}
+                            title="چاپ فوری فقط فیش مشتری"
+                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['customer']).catch(() => {})}
+                          >
+                            {isPrintingCust ? '…' : printedFeedbackKey === custKey ? '✓' : 'مشتری'}
+                          </button>
+                          <button
+                            type="button"
+                            className={`pos-secondary-button pos-btn-sm pos-quick-print-sub ${printedFeedbackKey === barKey ? 'is-done' : ''}`}
+                            disabled={Boolean(printingJobKey)}
+                            title="چاپ فوری فقط فیش آشپزخانه / باریستا"
+                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['barista']).catch(() => {})}
+                          >
+                            {isPrintingBar ? '…' : printedFeedbackKey === barKey ? '✓' : 'آشپزخانه'}
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-secondary-button pos-btn-sm pos-btn-icon"
+                            title="پیش‌نمایش فیش در صفحه"
+                            aria-label="پیش‌نمایش فیش"
+                            onClick={() => openReceiptPreview(order.id)}
+                          >
+                            👁
+                          </button>
+                        </div>
                         {canAmendPaidOrder &&
                         order.status === 'Paid' &&
                         (order.orderKind ?? 'Standard') === 'Standard' ? (
@@ -4325,7 +4630,8 @@ export function PosPage() {
                         ) : null}
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             ) : null}
@@ -4333,6 +4639,83 @@ export function PosPage() {
 
           {/* ── ناحیه ۳ (فوتر ثابت و فشردهٔ پرداخت — همیشه ۱۰۰٪ قابل مشاهده) ── */}
           <div className="pos-cart-footer">
+            {lastPrintedOrder ? (
+              <div className="pos-last-print-bar" role="status">
+                <div className="pos-last-print-bar-top">
+                  <span>
+                    🖨 آخرین فیش: <strong dir="ltr" data-latin-digits="true">#{lastPrintedOrder.trackingCode}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="pos-feedback-close"
+                    onClick={() => setLastPrintedOrder(null)}
+                    aria-label="بستن نوار چاپ سریع"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="pos-last-print-bar-actions">
+                  <button
+                    type="button"
+                    className="pos-secondary-button pos-btn-sm"
+                    disabled={Boolean(printingJobKey)}
+                    onClick={() =>
+                      quickPrintOrder(
+                        lastPrintedOrder.orderId,
+                        lastPrintedOrder.trackingCode,
+                        ['customer', 'barista'],
+                        lastPrintedOrder.bundle,
+                      ).catch(() => {})
+                    }
+                  >
+                    چاپ مجدد هر دو
+                  </button>
+                  <button
+                    type="button"
+                    className="pos-secondary-button pos-btn-sm"
+                    disabled={Boolean(printingJobKey)}
+                    onClick={() =>
+                      quickPrintOrder(
+                        lastPrintedOrder.orderId,
+                        lastPrintedOrder.trackingCode,
+                        ['customer'],
+                        lastPrintedOrder.bundle,
+                      ).catch(() => {})
+                    }
+                  >
+                    مشتری
+                  </button>
+                  <button
+                    type="button"
+                    className="pos-secondary-button pos-btn-sm"
+                    disabled={Boolean(printingJobKey)}
+                    onClick={() =>
+                      quickPrintOrder(
+                        lastPrintedOrder.orderId,
+                        lastPrintedOrder.trackingCode,
+                        ['barista'],
+                        lastPrintedOrder.bundle,
+                      ).catch(() => {})
+                    }
+                  >
+                    آشپزخانه
+                  </button>
+                  <button
+                    type="button"
+                    className="pos-secondary-button pos-btn-sm"
+                    onClick={() =>
+                      setPrintModal({
+                        orderId: lastPrintedOrder.orderId,
+                        bundle: lastPrintedOrder.bundle,
+                        alreadyAutoQueued: true,
+                      })
+                    }
+                  >
+                    پیش‌نمایش
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {error ? (
               <div className="pos-action-feedback pos-feedback-error" role="alert">
                 <span>{error}</span>
@@ -5311,15 +5694,12 @@ export function PosPage() {
 
       {printModal ? (
         <PosPrintModal
+          orderId={printModal.orderId}
           bundle={printModal.bundle}
           alreadyAutoQueued={Boolean(printModal.alreadyAutoQueued)}
+          thermalPrinterStatus={thermalPrinterStatus}
+          onDirectPrint={quickPrintOrder}
           onClose={() => setPrintModal(null)}
-          onPrinted={(printResult) => {
-            const code = printModal.bundle.trackingCode
-            const printLabel = printResult.method === 'agent' ? 'چاپگر حرارتی کافه' : 'چاپ مرورگر'
-            setPrintModal(null)
-            setMessage(`فیش مشتری و آشپزخانه سفارش #${code} (${printLabel}) با موفقیت چاپ شد.`)
-          }}
         />
       ) : null}
 

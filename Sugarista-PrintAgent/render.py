@@ -859,7 +859,9 @@ def draw_items_table(r: Receipt, payload: dict, items: list[dict], layout_data: 
     for index, item in enumerate(items):
         qty = item.get("quantityLabel") or str(item.get("quantity", 1))
         name = item.get("name", "")
-        name_text = f"{qty} × {name}" if qty_visible else name
+        is_comp = bool(item.get("isComplimentary"))
+        comp_suffix = " (رایگان)" if (is_comp and not is_barista) else ""
+        name_text = f"{qty} × {name}{comp_suffix}" if qty_visible else f"{name}{comp_suffix}"
 
         lines = wrap(name_text, size, True, name_width)
         if not lines:
@@ -887,11 +889,20 @@ def draw_items_table(r: Receipt, payload: dict, items: list[dict], layout_data: 
                 draw_visual(r.draw, (WIDTH - MARGIN) - w, r.y, visual, max(20, size - 8), False)
                 r.y += (max(20, size - 8)) + 6
 
+        if not is_barista and is_comp:
+            comp_reason = str(item.get("complimentaryReason") or "").strip()
+            orig_total = str(item.get("originalTotalLabel") or "").strip()
+            if orig_total:
+                r.paragraph(f"قیمت اصلی: {orig_total} تومان (رایگان شده)", size=20, indent=16, gap=4)
+            if comp_reason:
+                r.paragraph(f"دلیل: {comp_reason}", size=20, indent=16, gap=4)
+
         # Note of the unit price when it has no column of its own (customer copy).
         unit_price_column = any(column.get("key") == "unitPrice" for column in columns)
         show_note = bool(layout_items.get("showUnitPriceNote", True))
         if (
             not is_barista
+            and not is_comp
             and show_note
             and not unit_price_column
             and item.get("unitPriceLabel")

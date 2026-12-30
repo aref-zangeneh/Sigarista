@@ -244,3 +244,64 @@ test('computeCustomerClubPreview excludes admin-removed auto discounts and expos
     'campaign:11111111-1111-1111-1111-111111111111',
   ])
 })
+
+test('per-item complimentary cart key, payload serialization, and orderToCart restoration work cleanly', () => {
+  const paidKey = buildCartLineKey('item-americano', null, [], ['opt-100ml'], false)
+  const freeKey = buildCartLineKey('item-americano', null, [], ['opt-100ml'], true)
+  assert.notEqual(paidKey, freeKey)
+
+  const restored = orderToCart(
+    {
+      lines: [
+        {
+          menuItemId: 'item-americano',
+          persianName: 'آمریکانو',
+          sizeKey: null,
+          sizeLabel: null,
+          quantity: 1,
+          unitPrice: 0,
+          originalUnitPrice: 120000,
+          isComplimentary: true,
+          complimentaryReason: 'جبران تاخیر',
+          taxPercent: 0,
+          modifierIds: [],
+          modifierLabels: [],
+          optionIds: ['opt-100ml'],
+          optionLabels: ['۱۰۰ میل آب'],
+          baristaNote: '',
+        },
+      ],
+    },
+    [americanoItem],
+  )
+
+  assert.equal(restored.length, 1)
+  assert.equal(restored[0].cartKey, freeKey)
+  assert.equal(restored[0].unitPrice, 0)
+  assert.equal(restored[0].originalUnitPrice, 120000)
+  assert.equal(restored[0].isComplimentary, true)
+  assert.equal(restored[0].complimentaryReason, 'جبران تاخیر')
+
+  const payload = buildUpsertPayload({
+    serviceType: 'TakeAway',
+    cart: [
+      ...restored,
+      {
+        menuItemId: 'item-americano',
+        sizeKey: null,
+        quantity: 1,
+        unitPrice: 120000,
+        modifierIds: [],
+        optionIds: [],
+        isComplimentary: false,
+        complimentaryReason: 'should-be-ignored',
+      },
+    ],
+    action: 'PayCash',
+  })
+
+  assert.equal(payload.items[0].isComplimentary, true)
+  assert.equal(payload.items[0].complimentaryReason, 'جبران تاخیر')
+  assert.equal(payload.items[1].isComplimentary, false)
+  assert.equal(payload.items[1].complimentaryReason, null)
+})

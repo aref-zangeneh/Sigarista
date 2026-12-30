@@ -112,7 +112,8 @@ public record PosOrderSummaryDto(
     string? PaymentMethod = null,
     IReadOnlyCollection<PosPaymentLegDto>? PaymentLegs = null,
     string? ManagerNote = null,
-    string? CustomerPhone = null);
+    string? CustomerPhone = null,
+    int ComplimentaryLineCount = 0);
 
 public record PosOrderDetailDto(
     Guid Id,
@@ -171,7 +172,10 @@ public record PosOrderLineDto(
     DrinkBuilderSnapshot? CustomDrink,
     IReadOnlyCollection<string>? OptionLabels = null,
     IReadOnlyCollection<Guid>? OptionIds = null,
-    OrderLineBundleSnapshot? Bundle = null);
+    OrderLineBundleSnapshot? Bundle = null,
+    bool IsComplimentary = false,
+    string? ComplimentaryReason = null,
+    decimal? OriginalUnitPrice = null);
 
 public record PosSplitShareDto(
     string PayerKey,

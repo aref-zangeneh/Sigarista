@@ -38,10 +38,10 @@ const TMP_DIR = path.join(os.tmpdir(), "sugarista-print-agent");
 
 const DEFAULT_LOCAL_PORT = Number(process.env.POS_PRINT_PORT || 9101);
 const MAX_ATTEMPTS = 3;
-const DRAIN_POLL_MS = 300;
-// Let the printer finish cutting/feeding the previous job before streaming a
-// new one into it — starting data mid-cut-cycle corrupts the leading bytes.
-const GROUP_SETTLE_MS = 1500;
+const DRAIN_POLL_MS = 120;
+// Only pause between back-to-back physical print jobs if the previous job
+// finished less than this many ms ago — avoids a blind 1.5s delay on idle printers.
+const GROUP_SETTLE_MS = 500;
 // After a fully failed group whose printer/queue was stuck, hold off claiming
 // for this long so a dead printer does not spin the agent retry loop.
 const STUCK_QUEUE_COOLDOWN_MS = 25_000;
@@ -49,14 +49,23 @@ const STUCK_QUEUE_COOLDOWN_MS = 25_000;
 // Set while the printer/queue is considered unavailable (stuck-queue failure);
 // claim polling pauses until it elapses.
 let stuckQueueCooldownUntil = 0;
+let lastPrintCompletedAt = 0;
 
-// Orders printed via the local HTTP endpoint (POST /print from POS popup) or
-// currently open in the POS print popup (POST /preview) so background polling
-// on localhost never races or double-prints the same order.
+// Orders printed via the local HTTP endpoint (POST /print from POS) so
+// background polling on localhost never double-prints the same initial job,
+// while still allowing newer explicit reprints to print immediately.
 const recentlyPrintedOrders = new Map();
 const popupHeldOrders = new Map();
 const PRINTED_ORDER_TTL_MS = 30 * 60 * 1000;
 const POPUP_HOLD_TTL_MS = 5 * 60 * 1000;
+
+async function waitSettleIfNeeded() {
+  if (!lastPrintCompletedAt) return;
+  const remaining = GROUP_SETTLE_MS - (Date.now() - lastPrintCompletedAt);
+  if (remaining > 0) {
+    await sleep(remaining);
+  }
+}
 
 let printQueueChain = Promise.resolve();
 
@@ -69,10 +78,10 @@ function withPrintLock(taskFn) {
 function rememberPrintedOrder(code) {
   if (!code || code === "—" || code === "receipt") return;
   const now = Date.now();
-  recentlyPrintedOrders.set(code, now + PRINTED_ORDER_TTL_MS);
+  recentlyPrintedOrders.set(code, { printedAt: now, expiresAt: now + PRINTED_ORDER_TTL_MS });
   popupHeldOrders.delete(code);
-  for (const [k, exp] of recentlyPrintedOrders.entries()) {
-    if (exp < now) recentlyPrintedOrders.delete(k);
+  for (const [k, entry] of recentlyPrintedOrders.entries()) {
+    if (!entry || entry.expiresAt < now) recentlyPrintedOrders.delete(k);
   }
 }
 
@@ -85,13 +94,21 @@ function holdOrderForPopup(code) {
   }
 }
 
-function isOrderAlreadyPrinted(code) {
+function isOrderAlreadyPrinted(code, jobCreatedAt) {
   if (!code) return false;
-  const exp = recentlyPrintedOrders.get(code);
-  if (!exp) return false;
-  if (exp < Date.now()) {
+  const entry = recentlyPrintedOrders.get(code);
+  if (!entry) return false;
+  if (entry.expiresAt < Date.now()) {
     recentlyPrintedOrders.delete(code);
     return false;
+  }
+  // If the DB job was created AFTER the earlier local print (explicit reprint / amendment),
+  // NEVER suppress it — print it right away!
+  if (jobCreatedAt) {
+    const jobTs = Date.parse(jobCreatedAt);
+    if (Number.isFinite(jobTs) && jobTs > entry.printedAt + 2000) {
+      return false;
+    }
   }
   return true;
 }
@@ -128,7 +145,7 @@ function loadConfig() {
     serverUrl: String(raw.serverUrl || "http://localhost").replace(/\/+$/, ""),
     apiKey: String(raw.apiKey || ""),
     printerName: String(raw.printerName || "GA-E200I"),
-    pollSeconds: Number(raw.pollSeconds || 4),
+    pollSeconds: Number(raw.pollSeconds || 1),
     maxJobsPerPoll: Number(raw.maxJobsPerPoll || 10),
     printTimeoutSeconds: Number(raw.printTimeoutSeconds || 60),
     localPort: Number(raw.localPort || DEFAULT_LOCAL_PORT),
@@ -212,6 +229,7 @@ async function printEscpos(config, escposPath) {
   }
 
   const deadline = Date.now() + config.printTimeoutSeconds * 1000;
+  let pollTick = 0;
   while (Date.now() < deadline) {
     const queuedOut = await execFileAsync("lpstat", ["-W", "not-completed", "-o", config.printerName], { timeout: 10_000 })
       .then((r) => r.stdout)
@@ -219,14 +237,18 @@ async function printEscpos(config, escposPath) {
     const task = listQueuedJobIds(queuedOut).includes(jobId) ? "queued" : "drained";
 
     if (task === "drained") {
+      lastPrintCompletedAt = Date.now();
       return { jobId, verified: true };
     }
 
-    const pOut = await execFileAsync("lpstat", ["-p", config.printerName], { timeout: 10_000 })
-      .then((r) => r.stdout)
-      .catch(() => "");
-    if (isQueueDisabled(pOut)) {
-      throw new QueueStuckError(`queue "${config.printerName}" is disabled while job ${jobId} sits unprinted (printer offline / paper out?)`);
+    pollTick += 1;
+    if (pollTick >= 2) {
+      const pOut = await execFileAsync("lpstat", ["-p", config.printerName], { timeout: 10_000 })
+        .then((r) => r.stdout)
+        .catch(() => "");
+      if (isQueueDisabled(pOut)) {
+        throw new QueueStuckError(`queue "${config.printerName}" is disabled while job ${jobId} sits unprinted (printer offline / paper out?)`);
+      }
     }
 
     await sleep(DRAIN_POLL_MS);
@@ -291,18 +313,18 @@ async function processJobGroup(config, group) {
     const escposPaths = [];
     try {
       if (attempt === 1) {
-        // Fresh submission after the previous job: give the cutter/feed a
-        // moment so our leading bytes never collide with the paper finish.
-        await sleep(GROUP_SETTLE_MS);
+        // Only settle briefly if another physical job just finished; 0ms when idle.
+        await waitSettleIfNeeded();
         await waitForIdleQueue(config);
       } else {
         await healQueueAfterError(config);
       }
 
-      for (const job of group) {
-        const payload = JSON.parse(job.payloadJson);
-        escposPaths.push(await renderReceipt(payload, copyTypeOf(job)));
-      }
+      // Render all copies in parallel (cuts Python render latency in half).
+      const renderedPaths = await Promise.all(
+        group.map((job) => renderReceipt(JSON.parse(job.payloadJson), copyTypeOf(job))),
+      );
+      escposPaths.push(...renderedPaths);
 
       const combinedPath = escposPaths[0].replace(/\.escpos$/, "-combined.escpos");
       const stream = await Promise.all(escposPaths.map((p) => fs.promises.readFile(p)));
@@ -361,15 +383,16 @@ async function printDirectPayload(config, payload, copies, trackingCode) {
       const escposPaths = [];
       try {
         if (attempt === 1) {
-          await sleep(300);
+          await waitSettleIfNeeded();
           await waitForIdleQueue(config);
         } else {
           await healQueueAfterError(config);
         }
 
-        for (const copy of targetCopies) {
-          escposPaths.push(await renderReceipt(payload, copy, "escpos"));
-        }
+        const renderedPaths = await Promise.all(
+          targetCopies.map((copy) => renderReceipt(payload, copy, "escpos")),
+        );
+        escposPaths.push(...renderedPaths);
 
         const combinedPath = escposPaths[0].replace(/\.escpos$/, "-combined.escpos");
         const stream = await Promise.all(escposPaths.map((p) => fs.promises.readFile(p)));
@@ -594,7 +617,10 @@ async function pollOnce(config) {
   }
   const jobs = await apiFetch(
     config,
-    `/api/print-agent/pending?maxJobs=${config.maxJobsPerPoll}`
+    `/api/print-agent/pending?maxJobs=${config.maxJobsPerPoll}`,
+    {
+      headers: config.printerName ? { "X-Printer-Name": config.printerName } : {},
+    }
   );
 
   if (!Array.isArray(jobs) || jobs.length === 0) return 0;
@@ -616,10 +642,15 @@ async function pollOnce(config) {
       .map((j) => copyTypeOf(j))
       .join(" + ");
 
-    // If this order was already printed directly via the POS print popup (POST /print),
-    // mark the DB jobs as printed immediately so it never prints twice.
-    if (isOrderAlreadyPrinted(orderCode)) {
-      log(`Order ${orderCode} already printed via POS popup — marking ${labels} as printed.`);
+    // If this order was already printed directly via the POS local HTTP endpoint (POST /print)
+    // for the SAME initial checkout (not a newer explicit reprint), mark DB jobs printed so it never doubles.
+    const latestJobCreatedAt = group
+      .map((j) => j.createdAt)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    if (isOrderAlreadyPrinted(orderCode, latestJobCreatedAt)) {
+      log(`Order ${orderCode} already printed via local POS HTTP — marking ${labels} as printed.`);
       for (const job of group) {
         await markJobResult(config, job, true, null);
       }
@@ -697,12 +728,15 @@ async function main() {
   startLocalHttpServer(config);
 
   while (!stopping) {
+    let processed = 0;
     try {
-      await pollOnce(config);
+      processed = await pollOnce(config);
     } catch (error) {
       log(`Poll failed: ${error instanceof Error ? error.message : error}`);
     }
-    await new Promise((resolve) => setTimeout(resolve, Math.max(config.pollSeconds, 1) * 1000));
+    if (processed === 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.max(config.pollSeconds, 0.5) * 1000));
+    }
   }
 }
 

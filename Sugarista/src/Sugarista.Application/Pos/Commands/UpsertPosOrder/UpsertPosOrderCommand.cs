@@ -65,7 +65,9 @@ public record PosOrderLineRequest(
     string? PayerKey = null,
     string? PayerLabel = null,
     DrinkBuilderLineRequest? CustomDrink = null,
-    IReadOnlyCollection<Guid>? OptionIds = null);
+    IReadOnlyCollection<Guid>? OptionIds = null,
+    bool IsComplimentary = false,
+    string? ComplimentaryReason = null);
 
 public record UpsertPosOrderCommand(
     Guid? OrderId,
@@ -149,6 +151,7 @@ public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCo
             item.RuleFor(i => i.MenuItemId).NotEmpty();
             item.RuleFor(i => i.Quantity).GreaterThan(0);
             item.RuleFor(i => i.BaristaNote).MaximumLength(500);
+            item.RuleFor(i => i.ComplimentaryReason).MaximumLength(250);
         });
         RuleFor(c => c.ServiceType)
             .Must(value => Enum.TryParse<PosServiceType>(value, true, out _))
@@ -377,9 +380,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 splitBillMode,
                 request.GuestCount);
 
-            foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson) in resolvedLines)
+            foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
             {
-                order.AddLine(CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson));
+                order.AddLine(CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice));
             }
 
             if (isSplitBill && request.SplitShares is { Count: > 0 })
@@ -1592,7 +1595,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
     private async Task ReplaceLinesAsync(
         Order order,
-        IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson)> resolvedLines,
+        IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)> resolvedLines,
         CancellationToken cancellationToken)
     {
         foreach (var existingLine in order.Lines.ToList())
@@ -1611,9 +1614,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
         order.Lines.Clear();
 
-        foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson) in resolvedLines)
+        foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
         {
-            var line = CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson);
+            var line = CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice);
             order.AddLine(line);
             _dbContext.OrderLines.Add(line);
         }
@@ -1625,7 +1628,8 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         PosOrderLineRequest lineRequest,
         DrinkBuilderSnapshot? snapshot,
         MenuItemOptionSnapshot? optionSnapshot,
-        string? bundleSnapshotJson) =>
+        string? bundleSnapshotJson,
+        decimal? originalUnitPrice) =>
         new(
             orderId,
             resolved.MenuItemId,
@@ -1644,9 +1648,12 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             snapshot?.SummaryLabels,
             resolved.OptionLabels,
             optionSnapshot is { Components.Count: > 0 } ? MenuItemOptionPricing.Serialize(optionSnapshot) : null,
-            bundleSnapshotJson);
+            bundleSnapshotJson,
+            lineRequest.IsComplimentary,
+            lineRequest.IsComplimentary ? lineRequest.ComplimentaryReason : null,
+            lineRequest.IsComplimentary ? originalUnitPrice : null);
 
-    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson)>> ResolveLinesAsync(
+    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)>> ResolveLinesAsync(
         IReadOnlyCollection<PosOrderLineRequest> items,
         CancellationToken cancellationToken)
     {
@@ -1788,7 +1795,14 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     bundleSnapshotJson = BundlePricingService.SerializeSnapshot(valuation);
                 }
 
-                return (resolved, item, snapshot, optionSnapshot, bundleSnapshotJson);
+                decimal? originalUnitPrice = null;
+                if (item.IsComplimentary)
+                {
+                    originalUnitPrice = resolved.UnitPrice;
+                    resolved = resolved with { UnitPrice = 0m };
+                }
+
+                return (resolved, item, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice);
             })
             .ToArray();
     }

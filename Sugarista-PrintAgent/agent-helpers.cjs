@@ -124,8 +124,11 @@ function normalizePrintRequest(body = {}) {
     const cLine = customerLines[i] || {};
     const bLine = baristaLines[i] || {};
     const qty = Number(cLine.quantity ?? bLine.quantity ?? 1) || 1;
-    const unitPrice = Number(cLine.unitPrice ?? 0) || 0;
-    const lineTotal = Number(cLine.lineTotal ?? unitPrice * qty) || 0;
+    const isComplimentary = Boolean(cLine.isComplimentary);
+    const unitPrice = isComplimentary ? 0 : (Number(cLine.unitPrice ?? 0) || 0);
+    const lineTotal = isComplimentary ? 0 : (Number(cLine.lineTotal ?? unitPrice * qty) || 0);
+    const origUnit =
+      isComplimentary && cLine.originalUnitPrice != null ? Number(cLine.originalUnitPrice) : null;
 
     items.push({
       name: String(cLine.name || bLine.name || ""),
@@ -137,13 +140,19 @@ function normalizePrintRequest(body = {}) {
         : Array.isArray(bLine.modifierLabels)
           ? bLine.modifierLabels
           : [],
-      unitPriceLabel: formatMoneyPersian(unitPrice),
-      totalLabel: formatMoneyPersian(lineTotal),
+      unitPriceLabel: isComplimentary ? "۰" : formatMoneyPersian(unitPrice),
+      totalLabel: isComplimentary ? "رایگان (۰)" : formatMoneyPersian(lineTotal),
       payerLabel: cLine.payerLabel || null,
       baristaNote: String(cLine.baristaNote ?? bLine.baristaNote ?? "").trim() || null,
       options: Array.isArray(cLine.options) ? cLine.options : [],
       optionTotalLabel: cLine.optionTotalLabel || null,
       customDrinkSummary: Array.isArray(cLine.customDrinkSummary) ? cLine.customDrinkSummary : [],
+      isComplimentary,
+      complimentaryReason: isComplimentary
+        ? String(cLine.complimentaryReason || "").trim() || null
+        : null,
+      originalUnitPriceLabel: origUnit != null && origUnit > 0 ? formatMoneyPersian(origUnit) : null,
+      originalTotalLabel: origUnit != null && origUnit > 0 ? formatMoneyPersian(origUnit * qty) : null,
     });
   }
 

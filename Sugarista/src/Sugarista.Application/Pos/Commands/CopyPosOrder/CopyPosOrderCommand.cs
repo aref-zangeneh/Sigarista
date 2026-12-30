@@ -69,7 +69,11 @@ public class CopyPosOrderCommandHandler : IRequestHandler<CopyPosOrderCommand, P
                 line.CustomizationJson,
                 line.CustomDrinkSummary,
                 line.OptionLabels,
-                line.OptionsJson));
+                line.OptionsJson,
+                line.BundleSnapshotJson,
+                line.IsComplimentary,
+                line.ComplimentaryReason,
+                line.OriginalUnitPrice));
         }
 
         foreach (var share in source.SplitShares.OrderBy(entry => entry.SortOrder))

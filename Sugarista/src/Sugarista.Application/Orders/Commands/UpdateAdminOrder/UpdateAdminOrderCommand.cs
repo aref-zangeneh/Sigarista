@@ -96,7 +96,10 @@ public record AdminOrderLineDto(
     IReadOnlyCollection<string> CustomDrinkSummary,
     DrinkBuilderSnapshot? CustomDrink,
     IReadOnlyCollection<string> OptionLabels,
-    OrderLineBundleSnapshot? Bundle = null);
+    OrderLineBundleSnapshot? Bundle = null,
+    bool IsComplimentary = false,
+    string? ComplimentaryReason = null,
+    decimal? OriginalUnitPrice = null);
 
 public record AdminOrderPaymentDto(
     Guid Id,
@@ -304,7 +307,12 @@ public class UpdateAdminOrderCommandHandler : IRequestHandler<UpdateAdminOrderCo
                 var hasExistingAddons = existingLine.ModifierLabels.Length > 0 ||
                                         !string.IsNullOrWhiteSpace(existingLine.OptionsJson) ||
                                         !string.IsNullOrWhiteSpace(existingLine.CustomizationJson);
-                if (sameItemAndSize && lineRequest.ModifierIds.Count == 0 && hasExistingAddons)
+                if (existingLine.IsComplimentary)
+                {
+                    // Keep complimentary zero-priced line at 0 even if quantity changes.
+                    existingLine.UpdateUnitPrice(0m);
+                }
+                else if (sameItemAndSize && lineRequest.ModifierIds.Count == 0 && hasExistingAddons)
                 {
                     // Keep original unit price intact.
                 }
@@ -410,7 +418,10 @@ public static class AdminOrderMapper
                     line.CustomDrinkSummary,
                     DrinkBuilderPricing.Deserialize(line.CustomizationJson),
                     line.OptionLabels,
-                    BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson)))
+                    BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson),
+                    line.IsComplimentary,
+                    line.ComplimentaryReason,
+                    line.OriginalUnitPrice))
                 .ToArray(),
             order.Payments
                 .Select(payment => new AdminOrderPaymentDto(

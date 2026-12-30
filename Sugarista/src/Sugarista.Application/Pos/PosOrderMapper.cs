@@ -110,7 +110,10 @@ public static class PosOrderMapper
             DrinkBuilderPricing.Deserialize(line.CustomizationJson),
             line.OptionLabels,
             optionIds,
-            BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson));
+            BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson),
+            line.IsComplimentary,
+            line.ComplimentaryReason,
+            line.OriginalUnitPrice);
     }
 
     public static PosOrderSummaryDto ToSummary(
@@ -154,7 +157,8 @@ public static class PosOrderMapper
             order.PaymentMethod?.ToString(),
             MapPaymentLegs(order),
             includeManagerNote ? order.ManagerNote : null,
-            cleanPhone);
+            cleanPhone,
+            order.Lines.Count(line => line.IsComplimentary));
     }
 
     internal static async Task<IReadOnlyDictionary<Guid, string>> LoadTableNamesAsync(

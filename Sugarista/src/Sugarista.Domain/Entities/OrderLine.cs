@@ -27,7 +27,10 @@ public class OrderLine : BaseEntity
         IReadOnlyCollection<string>? customDrinkSummary = null,
         IReadOnlyCollection<string>? optionLabels = null,
         string? optionsJson = null,
-        string? bundleSnapshotJson = null)
+        string? bundleSnapshotJson = null,
+        bool isComplimentary = false,
+        string? complimentaryReason = null,
+        decimal? originalUnitPrice = null)
     {
         if (orderId == Guid.Empty)
         {
@@ -54,6 +57,11 @@ public class OrderLine : BaseEntity
             throw new DomainException("Order line unit price must be greater than or equal to zero.");
         }
 
+        if (originalUnitPrice.HasValue && originalUnitPrice.Value < 0)
+        {
+            throw new DomainException("Order line original unit price must be greater than or equal to zero.");
+        }
+
         OrderId = orderId;
         MenuItemId = menuItemId;
         PersianName = persianName.Trim();
@@ -61,8 +69,21 @@ public class OrderLine : BaseEntity
         SizeKey = string.IsNullOrWhiteSpace(sizeKey) ? null : sizeKey.Trim().ToLowerInvariant();
         SizeLabel = string.IsNullOrWhiteSpace(sizeLabel) ? null : sizeLabel.Trim();
         Quantity = quantity;
-        UnitPrice = unitPrice;
-        LineTotal = unitPrice * quantity;
+        IsComplimentary = isComplimentary;
+        if (isComplimentary)
+        {
+            OriginalUnitPrice = originalUnitPrice ?? unitPrice;
+            ComplimentaryReason = string.IsNullOrWhiteSpace(complimentaryReason) ? null : complimentaryReason.Trim();
+            UnitPrice = 0m;
+            LineTotal = 0m;
+        }
+        else
+        {
+            OriginalUnitPrice = null;
+            ComplimentaryReason = null;
+            UnitPrice = unitPrice;
+            LineTotal = unitPrice * quantity;
+        }
         ModifierLabels = NormalizeList(modifierLabels);
         CustomDrinkSummary = NormalizeList(customDrinkSummary ?? []);
         OptionLabels = NormalizeList(optionLabels ?? []);
@@ -142,6 +163,43 @@ public class OrderLine : BaseEntity
     public int InventoryDeductedQuantity { get; private set; }
 
     public string? BaristaNote { get; private set; }
+
+    /// <summary>True when this specific item line was zero-priced (complimentary/free) for the customer in POS.</summary>
+    public bool IsComplimentary { get; private set; }
+
+    /// <summary>Optional cashier/admin reason explaining why this line was given free of charge.</summary>
+    public string? ComplimentaryReason { get; private set; }
+
+    /// <summary>Snapshot of the original catalog unit price before zeroing out a complimentary line.</summary>
+    public decimal? OriginalUnitPrice { get; private set; }
+
+    public void MarkAsComplimentary(decimal originalUnitPrice, string? reason = null)
+    {
+        if (originalUnitPrice < 0)
+        {
+            throw new DomainException("Order line original unit price must be greater than or equal to zero.");
+        }
+
+        IsComplimentary = true;
+        OriginalUnitPrice = originalUnitPrice;
+        ComplimentaryReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        UnitPrice = 0m;
+        LineTotal = 0m;
+    }
+
+    public void ClearComplimentary(decimal unitPrice)
+    {
+        if (unitPrice < 0)
+        {
+            throw new DomainException("Order line unit price must be greater than or equal to zero.");
+        }
+
+        IsComplimentary = false;
+        OriginalUnitPrice = null;
+        ComplimentaryReason = null;
+        UnitPrice = unitPrice;
+        LineTotal = unitPrice * Quantity;
+    }
 
     public void UpdateBaristaNote(string? baristaNote)
     {

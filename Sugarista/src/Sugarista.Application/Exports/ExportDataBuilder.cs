@@ -172,6 +172,9 @@ public sealed class ExportDataBuilder(IApplicationDbContext dbContext, ISender s
                     line.PayerLabel ?? string.Empty,
                     line.BaristaNote ?? string.Empty,
                     line.InventoryDeductedQuantity,
+                    line.IsComplimentary ? "بله (رایگان)" : "خیر",
+                    line.OriginalUnitPrice,
+                    line.ComplimentaryReason ?? string.Empty,
                 });
             }
 
@@ -202,6 +205,7 @@ public sealed class ExportDataBuilder(IApplicationDbContext dbContext, ISender s
             {
                 "کد پیگیری", "آیتم", "نام انگلیسی", "سایز", "تعداد", "قیمت واحد (تومان)",
                 "جمع ردیف (تومان)", "درصد مالیات", "پرداخت‌کننده (دُنگ)", "یادداشت باریستا", "موجودی کسرشده",
+                "آیتم رایگان؟", "قیمت اصلی واحد (تومان)", "دلیل رایگان شدن",
             }, lines.Rows),
             new("پرداخت‌ها", new[]
             {

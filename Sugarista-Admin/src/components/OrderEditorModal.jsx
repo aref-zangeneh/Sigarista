@@ -442,14 +442,22 @@ export function OrderEditorModal() {
                     ...(line.customDrinkSummary ?? []),
                   ].filter(Boolean)
 
+                  const origLineTotal =
+                    line.isComplimentary && Number(line.originalUnitPrice) > 0
+                      ? Number(line.originalUnitPrice) * line.quantity
+                      : 0
+
                   return (
                     <div
                       key={line.id}
-                      className={`oem-line-row ${line.remove ? 'is-removed' : ''}`}
+                      className={`oem-line-row ${line.remove ? 'is-removed' : ''} ${line.isComplimentary ? 'oem-line-row--complimentary' : ''}`}
                     >
                       <div className="oem-line-info">
                         <div className="oem-line-name-row">
                           <span className="oem-line-name">{line.persianName}</span>
+                          {line.isComplimentary ? (
+                            <span className="oem-line-tag oem-line-tag--complimentary">رایگان</span>
+                          ) : null}
                           {line.menuItemId ? (
                             <RecipeQuickBadge
                               title={`مشاهده رسپی ${line.persianName}`}
@@ -468,6 +476,11 @@ export function OrderEditorModal() {
                         </div>
                         {subParts.length > 0 ? (
                           <div className="oem-line-sub">{subParts.join(' · ')}</div>
+                        ) : null}
+                        {line.isComplimentary && line.complimentaryReason ? (
+                          <div className="oem-line-comp-reason">
+                            دلیل رایگان شدن: {line.complimentaryReason}
+                          </div>
                         ) : null}
                       </div>
 
@@ -492,8 +505,17 @@ export function OrderEditorModal() {
                           </button>
                         </div>
 
-                        <span className="oem-line-price">
-                          {formatMoney(line.lineTotal)} ت
+                        <span className={`oem-line-price ${line.isComplimentary ? 'oem-line-price--free' : ''}`}>
+                          {line.isComplimentary ? (
+                            <>
+                              {origLineTotal > 0 ? (
+                                <s className="oem-line-orig-price">{formatMoney(origLineTotal)}</s>
+                              ) : null}
+                              <span>۰ ت (رایگان)</span>
+                            </>
+                          ) : (
+                            `${formatMoney(line.lineTotal)} ت`
+                          )}
                         </span>
 
                         {orderEditForm.lines.length > 1 || line.remove ? (

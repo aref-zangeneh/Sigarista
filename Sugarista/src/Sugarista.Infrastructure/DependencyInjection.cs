@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddSingleton<IAffiliateQrCodeService, AffiliateQrCodeService>();
         services.AddScoped<IPaymentGateway, MockPaymentGateway>();
         services.AddScoped<IPrintJobService, ReceiptPrintJobService>();
+        services.AddSingleton<IPrintAgentStatusTracker, PrintAgentStatusTracker>();
         services.AddScoped<IPickupSlotReservationService, PickupSlotReservationService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IImageProcessingService, SkiaSharpImageProcessingService>();

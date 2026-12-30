@@ -2,7 +2,7 @@
   "serverUrl": "https://sugarista.example.com",
   "apiKey": "ChangeMe-PrintAgent-Key",
   "printerName": "GA-E200I",
-  "pollSeconds": 4,
+  "pollSeconds": 1,
   "maxJobsPerPoll": 10,
   "printTimeoutSeconds": 60,
   "printOptions": [

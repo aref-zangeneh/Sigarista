@@ -1481,6 +1481,11 @@ export function buildOrderColumns({ toPersianNumber, formatDateTime, openOrderEd
             </div>
             <div className="order-badges-inline">
               {orderKindBadge(row.original)}
+              {row.original.complimentaryLineCount > 0 && row.original.orderKind !== 'Complimentary' ? (
+                <span className="order-kind-badge order-kind-badge--complimentary">
+                  {toPersianNumber(row.original.complimentaryLineCount)} آیتم رایگان
+                </span>
+              ) : null}
               {row.original.manualDiscountAmount > 0 ? (
                 <span className="order-kind-badge order-kind-badge--discount">
                   تخفیف دلخواه

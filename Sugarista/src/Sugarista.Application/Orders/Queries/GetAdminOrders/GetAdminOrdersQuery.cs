@@ -61,7 +61,8 @@ public record AdminOrderListItemDto(
     string? ManualDiscountReason = null,
     string? ManualDiscountAppliedBy = null,
     string? ManagerNote = null,
-    string Channel = "Online");
+    string Channel = "Online",
+    int ComplimentaryLineCount = 0);
 
 public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, PaginatedList<AdminOrderListItemDto>>
 {
@@ -101,7 +102,8 @@ public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, P
                 order.Lines.Any(line =>
                     line.PersianName.ToLower().Contains(search) ||
                     line.EnglishName.ToLower().Contains(search) ||
-                    (line.BaristaNote != null && line.BaristaNote.ToLower().Contains(search))) ||
+                    (line.BaristaNote != null && line.BaristaNote.ToLower().Contains(search)) ||
+                    (line.ComplimentaryReason != null && line.ComplimentaryReason.ToLower().Contains(search))) ||
                 order.Payments.Any(payment =>
                     (payment.ReferenceId != null && payment.ReferenceId.ToLower().Contains(search)) ||
                     payment.PaymentAuthority.ToLower().Contains(search)));
@@ -279,7 +281,8 @@ public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, P
                 order.ManualDiscountReason,
                 order.ManualDiscountAppliedBy,
                 includeManagerNote ? order.ManagerNote : null,
-                order.Channel.ToString()))
+                order.Channel.ToString(),
+                order.Lines.Count(line => line.IsComplimentary)))
             .ToPaginatedListAsync(pagination, cancellationToken);
     }
 

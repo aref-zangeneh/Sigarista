@@ -49,6 +49,15 @@ public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
         builder.Property(l => l.BaristaNote)
             .HasMaxLength(500);
 
+        builder.Property(l => l.IsComplimentary)
+            .HasDefaultValue(false);
+
+        builder.Property(l => l.ComplimentaryReason)
+            .HasMaxLength(250);
+
+        builder.Property(l => l.OriginalUnitPrice)
+            .HasColumnType("numeric(18,2)");
+
         builder.Property(l => l.UnitPrice)
             .HasColumnType("numeric(18,2)");
 

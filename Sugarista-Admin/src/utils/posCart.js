@@ -10,10 +10,17 @@ export function formatPrice(value) {
   return amount.toLocaleString('fa-IR')
 }
 
-export function buildCartLineKey(menuItemId, sizeKey, modifierIds = [], optionIds = []) {
+export function buildCartLineKey(
+  menuItemId,
+  sizeKey,
+  modifierIds = [],
+  optionIds = [],
+  isComplimentary = false,
+) {
   const modifiers = [...modifierIds].sort().join(',')
   const options = [...optionIds].sort().join(',')
-  return `${menuItemId}:${sizeKey || 'default'}:${modifiers}:${options}`
+  const base = `${menuItemId}:${sizeKey || 'default'}:${modifiers}:${options}`
+  return isComplimentary ? `${base}:comp` : base
 }
 
 export function resolveItemPrice(item, sizeKey) {
@@ -335,6 +342,8 @@ export function buildUpsertPayload({
       baristaNote: line.baristaNote?.trim() || null,
       payerKey: line.payerKey ?? null,
       payerLabel: line.payerLabel ?? null,
+      isComplimentary: Boolean(line.isComplimentary),
+      complimentaryReason: line.isComplimentary ? (line.complimentaryReason?.trim() || null) : null,
     })),
     action,
     isSplitBill: splitBill,
@@ -468,15 +477,30 @@ export function orderToCart(order, menuItems) {
       ? resolvedOptions
       : (line.optionLabels?.map((label) => ({ optionName: label })) ?? [])
 
+    const isComplimentary = Boolean(line.isComplimentary)
     return {
-      cartKey: buildCartLineKey(line.menuItemId, line.sizeKey, line.modifierIds, optionIds),
+      cartKey: buildCartLineKey(
+        line.menuItemId,
+        line.sizeKey,
+        line.modifierIds,
+        optionIds,
+        isComplimentary,
+      ),
       menuItemId: line.menuItemId,
       name: line.persianName,
       imageUrl: menuItem?.imageUrl ?? null,
       sizeKey: line.sizeKey,
       sizeLabel: line.sizeLabel,
       quantity: line.quantity,
-      unitPrice: line.unitPrice,
+      unitPrice: isComplimentary ? 0 : line.unitPrice,
+      originalUnitPrice:
+        line.originalUnitPrice != null
+          ? Number(line.originalUnitPrice)
+          : isComplimentary
+            ? resolveItemPrice(menuItem ?? {}, line.sizeKey)
+            : Number(line.unitPrice) || 0,
+      isComplimentary,
+      complimentaryReason: line.complimentaryReason ?? '',
       taxPercent: line.taxPercent ?? menuItem?.taxPercent ?? 0,
       modifierIds: line.modifierIds ?? [],
       modifierLabels: line.modifierLabels ?? [],

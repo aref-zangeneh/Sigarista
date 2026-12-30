@@ -61,7 +61,10 @@ function formatMoney(value) {
 
 function estimateCustomerHeight(receipt) {
   let height = 420
-  height += receipt.lines.length * 72
+  height += receipt.lines.reduce(
+    (sum, line) => sum + 72 + (line.isComplimentary && line.complimentaryReason ? 30 : 0),
+    0,
+  )
   if (receipt.note) height += 36
   if (receipt.address) height += 28
   if (receipt.contactPhone) height += 28
@@ -127,14 +130,32 @@ export function buildCustomerReceiptSvg(receipt) {
   y += 32
 
   receipt.lines.forEach((line) => {
-    parts.push(textLine(y, `${line.quantity} × ${line.name}`, { size: 24, bold: true }))
+    parts.push(
+      textLine(y, `${line.quantity} × ${line.name}${line.isComplimentary ? ' (رایگان)' : ''}`, {
+        size: 24,
+        bold: true,
+      }),
+    )
     y += 30
     if (line.descriptor && line.descriptor !== line.name) {
       const metaLines = wrapText(line.descriptor, 30)
       parts.push(multilineBlock(y, metaLines, { size: 18 }))
       y += metaLines.length * 26
     }
-    parts.push(textLine(y, `${formatMoney(line.unitPrice)}    ${formatMoney(line.lineTotal)}`, { size: 20 }))
+    if (line.isComplimentary && line.complimentaryReason) {
+      const reasonLines = wrapText(`دلیل: ${line.complimentaryReason}`, 30)
+      parts.push(multilineBlock(y, reasonLines, { size: 18 }))
+      y += reasonLines.length * 26
+    }
+    if (line.isComplimentary) {
+      const origLabel =
+        line.originalLineTotal && line.originalLineTotal > 0
+          ? `اصلی ${formatMoney(line.originalLineTotal)}   `
+          : ''
+      parts.push(textLine(y, `${origLabel}۰ تومان (رایگان)`, { size: 20, bold: true }))
+    } else {
+      parts.push(textLine(y, `${formatMoney(line.unitPrice)}    ${formatMoney(line.lineTotal)}`, { size: 20 }))
+    }
     y += 34
   })
 

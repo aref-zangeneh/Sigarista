@@ -27,7 +27,8 @@ public record PrintJobDispatchDto(
     string CopyType,
     string OrderTrackingCode,
     string PayloadJson,
-    int AttemptCount);
+    int AttemptCount,
+    DateTimeOffset? CreatedAt = null);
 
 public class ClaimPendingPrintJobsCommandHandler
     : IRequestHandler<ClaimPendingPrintJobsCommand, List<PrintJobDispatchDto>>
@@ -65,12 +66,6 @@ public class ClaimPendingPrintJobsCommandHandler
         var now = DateTimeOffset.UtcNow;
         foreach (var job in jobs)
         {
-            job.MarkBackToPending();
-        }
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-        foreach (var job in jobs)
-        {
             job.MarkDispatched(now);
         }
 
@@ -82,7 +77,8 @@ public class ClaimPendingPrintJobsCommandHandler
                 job.CopyType.ToString().ToLowerInvariant(),
                 job.OrderTrackingCode,
                 job.PayloadJson,
-                job.AttemptCount))
+                job.AttemptCount,
+                job.CreatedAt))
             .ToList();
     }
 }

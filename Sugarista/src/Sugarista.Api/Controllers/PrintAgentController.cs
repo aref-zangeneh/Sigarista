@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.PrintJobs.Commands.ClaimPendingPrintJobs;
 using Sugarista.Application.PrintJobs.Commands.MarkPrintJobFailed;
 using Sugarista.Application.PrintJobs.Commands.MarkPrintJobPrinted;
@@ -15,18 +16,26 @@ namespace Sugarista.Api.Controllers;
 public class PrintAgentController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IPrintAgentStatusTracker _statusTracker;
 
-    public PrintAgentController(IMediator mediator)
+    public PrintAgentController(
+        IMediator mediator,
+        IPrintAgentStatusTracker statusTracker)
     {
         _mediator = mediator;
+        _statusTracker = statusTracker;
     }
 
     /// <summary>Claims pending receipt print jobs (also reclaims stale dispatches).</summary>
     [HttpGet("pending")]
     public async Task<ActionResult<List<PrintJobDispatchDto>>> GetPending(
         [FromQuery] int maxJobs = 20,
+        [FromQuery] string? printerName = null,
         CancellationToken cancellationToken = default)
     {
+        var headerPrinter = Request.Headers["X-Printer-Name"].FirstOrDefault();
+        _statusTracker.RecordHeartbeat(string.IsNullOrWhiteSpace(headerPrinter) ? printerName : headerPrinter);
+
         var jobs = await _mediator.Send(new ClaimPendingPrintJobsCommand(maxJobs), cancellationToken);
         return Ok(jobs);
     }

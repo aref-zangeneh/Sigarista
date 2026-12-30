@@ -17,6 +17,7 @@ using Sugarista.Application.Pos.Queries.GetPosCustomerByPhone;
 using Sugarista.Application.Pos.Queries.GetPosOrder;
 using Sugarista.Application.Pos.Queries.PreviewPosAutoDiscounts;
 using Sugarista.Domain.Constants;
+using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
 
 namespace Sugarista.Api.Controllers;
@@ -26,6 +27,25 @@ public sealed record UpdateManagerNoteBody(string? ManagerNote);
 public sealed record UpdateCustomerNoteBody(string? Note);
 
 public sealed record UpsertCustomerNoteByPhoneBody(string CustomerPhone, string? CustomerName, string? Note);
+
+public sealed record PrintPosOrderReceiptsBody(IReadOnlyCollection<string>? Copies = null);
+
+public sealed record PrintPosOrderReceiptsResponse(
+    bool Ok,
+    Guid OrderId,
+    string TrackingCode,
+    IReadOnlyCollection<string> Copies,
+    IReadOnlyCollection<Guid> JobIds,
+    bool AgentOnline,
+    DateTimeOffset? AgentLastSeenAt,
+    string? PrinterName);
+
+public sealed record PosPrintStatusResponse(
+    bool AgentOnline,
+    DateTimeOffset? LastSeenAt,
+    string? PrinterName,
+    int PendingCount,
+    int FailedCount);
 
 public sealed record PosCustomerSearchItemDto(
     Guid Id,
@@ -40,13 +60,19 @@ public class AdminPosController : ApiControllerBase
 {
     private readonly IAffiliateTrackingService _affiliateTrackingService;
     private readonly IApplicationDbContext _dbContext;
+    private readonly IPrintJobService _printJobService;
+    private readonly IPrintAgentStatusTracker _printAgentStatusTracker;
 
     public AdminPosController(
         IAffiliateTrackingService affiliateTrackingService,
-        IApplicationDbContext dbContext)
+        IApplicationDbContext dbContext,
+        IPrintJobService printJobService,
+        IPrintAgentStatusTracker printAgentStatusTracker)
     {
         _affiliateTrackingService = affiliateTrackingService;
         _dbContext = dbContext;
+        _printJobService = printJobService;
+        _printAgentStatusTracker = printAgentStatusTracker;
     }
 
     [HttpGet("affiliate-coupon")]
@@ -314,6 +340,92 @@ public class AdminPosController : ApiControllerBase
             new UpdatePosOrderManagerNoteCommand(id, body.ManagerNote),
             cancellationToken);
         return Ok(new { orderId = id, managerNote = updated });
+    }
+
+    [HttpPost("orders/{id:guid}/print")]
+    [RequireAnyPermission(
+        AdminPermissions.Pos.View,
+        AdminPermissions.Pos.Create,
+        AdminPermissions.Pos.Update,
+        AdminPermissions.Pos.Pay,
+        AdminPermissions.Orders.View)]
+    public async Task<ActionResult<PrintPosOrderReceiptsResponse>> PrintOrderReceipts(
+        Guid id,
+        [FromBody] PrintPosOrderReceiptsBody? body,
+        CancellationToken cancellationToken)
+    {
+        var order = await _dbContext.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Include(o => o.Payments)
+            .Include(o => o.Discounts)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+        if (order is null)
+        {
+            return NotFound(new { message = "سفارش موردنظر یافت نشد." });
+        }
+
+        List<PrintJobCopyType>? parsedCopies = null;
+        if (body?.Copies is { Count: > 0 })
+        {
+            parsedCopies = [];
+            foreach (var raw in body.Copies)
+            {
+                if (Enum.TryParse<PrintJobCopyType>(raw, ignoreCase: true, out var copyType)
+                    && !parsedCopies.Contains(copyType))
+                {
+                    parsedCopies.Add(copyType);
+                }
+            }
+
+            if (parsedCopies.Count == 0)
+            {
+                return BadRequest(new { message = "حداقل یک نسخه معتبر (مشتری یا آشپزخانه) باید انتخاب شود." });
+            }
+        }
+
+        var enqueued = await _printJobService.EnqueueOrderReceiptsAsync(
+            order,
+            parsedCopies,
+            forceReprint: true,
+            cancellationToken);
+        var agentStatus = _printAgentStatusTracker.GetSnapshot();
+
+        return Ok(new PrintPosOrderReceiptsResponse(
+            Ok: true,
+            OrderId: enqueued.OrderId,
+            TrackingCode: enqueued.TrackingCode,
+            Copies: enqueued.Copies,
+            JobIds: enqueued.JobIds,
+            AgentOnline: agentStatus.IsOnline,
+            AgentLastSeenAt: agentStatus.LastSeenAt,
+            PrinterName: agentStatus.PrinterName));
+    }
+
+    [HttpGet("print-status")]
+    [RequireAnyPermission(
+        AdminPermissions.Pos.View,
+        AdminPermissions.Pos.Create,
+        AdminPermissions.Pos.Update,
+        AdminPermissions.Pos.Pay,
+        AdminPermissions.Orders.View)]
+    public async Task<ActionResult<PosPrintStatusResponse>> GetPrintStatus(CancellationToken cancellationToken)
+    {
+        var snapshot = _printAgentStatusTracker.GetSnapshot();
+        var pendingCount = await _dbContext.PrintJobs
+            .AsNoTracking()
+            .CountAsync(j => j.Status == PrintJobStatus.Pending || j.Status == PrintJobStatus.Dispatched, cancellationToken);
+        var failedCount = await _dbContext.PrintJobs
+            .AsNoTracking()
+            .CountAsync(j => j.Status == PrintJobStatus.Failed, cancellationToken);
+
+        return Ok(new PosPrintStatusResponse(
+            AgentOnline: snapshot.IsOnline,
+            LastSeenAt: snapshot.LastSeenAt,
+            PrinterName: snapshot.PrinterName,
+            PendingCount: pendingCount,
+            FailedCount: failedCount));
     }
 
     [HttpPost("orders/{id:guid}/copy")]

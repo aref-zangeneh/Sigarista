@@ -881,3 +881,44 @@
     justify-content: space-between;
   }
 }
+
+.oem-line-row--complimentary {
+  background: rgba(16, 185, 129, 0.06);
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+
+.oem-line-tag--complimentary {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #047857 !important;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-weight: 700;
+}
+
+.oem-line-comp-reason {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #047857;
+}
+
+.oem-line-price--free {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #059669 !important;
+  font-weight: 700;
+}
+
+.oem-line-orig-price {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+[data-theme='dark'] .oem-line-tag--complimentary,
+[data-theme='dark'] .oem-line-comp-reason,
+[data-theme='dark'] .oem-line-price--free {
+  color: #34d399 !important;
+}

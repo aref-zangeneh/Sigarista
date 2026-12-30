@@ -688,6 +688,9 @@ export function AdminProvider({ children }) {
           optionLabels: line.optionLabels ?? [],
           customDrinkSummary: line.customDrinkSummary ?? [],
           customDrink: line.customDrink ?? null,
+          isComplimentary: Boolean(line.isComplimentary),
+          complimentaryReason: line.complimentaryReason ?? null,
+          originalUnitPrice: line.originalUnitPrice ?? null,
           remove: false,
         })),
       })

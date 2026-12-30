@@ -6728,6 +6728,10 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<string>("BundleSnapshotJson")
                         .HasColumnType("text");
 
+                    b.Property<string>("ComplimentaryReason")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
                     b.PrimitiveCollection<string[]>("CustomDrinkSummary")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -6742,6 +6746,11 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<int>("InventoryDeductedQuantity")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("IsComplimentary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<decimal>("LineTotal")
                         .HasColumnType("numeric(18,2)");
@@ -6762,6 +6771,9 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("OriginalUnitPrice")
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<string>("PayerKey")
                         .HasMaxLength(50)

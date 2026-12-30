@@ -72,6 +72,7 @@ public sealed class AmendPaidPosOrderCommandValidator : AbstractValidator<AmendP
             item.RuleFor(i => i.MenuItemId).NotEmpty();
             item.RuleFor(i => i.Quantity).GreaterThan(0);
             item.RuleFor(i => i.BaristaNote).MaximumLength(500);
+            item.RuleFor(i => i.ComplimentaryReason).MaximumLength(250);
         });
         RuleFor(c => c.ServiceType)
             .Must(value => Enum.TryParse<PosServiceType>(value, true, out _))
@@ -203,7 +204,7 @@ public sealed class AmendPaidPosOrderCommandHandler
             order.Lines.Clear();
         }
 
-        foreach (var (resolved, lineReq, optionSnapshot, bundleSnapshotJson) in resolvedLines)
+        foreach (var (resolved, lineReq, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
         {
             var newLine = new OrderLine(
                 order.Id,
@@ -223,7 +224,10 @@ public sealed class AmendPaidPosOrderCommandHandler
                 null,
                 resolved.OptionLabels,
                 optionSnapshot is { Components.Count: > 0 } ? MenuItemOptionPricing.Serialize(optionSnapshot) : null,
-                bundleSnapshotJson);
+                bundleSnapshotJson,
+                lineReq.IsComplimentary,
+                lineReq.IsComplimentary ? lineReq.ComplimentaryReason : null,
+                lineReq.IsComplimentary ? originalUnitPrice : null);
             order.AddLine(newLine);
             _dbContext.OrderLines.Add(newLine);
         }
@@ -513,7 +517,11 @@ public sealed class AmendPaidPosOrderCommandHandler
             cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        await _printJobService.EnqueueOrderReceiptsAsync(order, cancellationToken);
+        await _printJobService.EnqueueOrderReceiptsAsync(
+            order,
+            copies: null,
+            forceReprint: true,
+            cancellationToken);
 
         return new AmendPaidPosOrderResultDto(
             OrderId: order.Id,
@@ -567,7 +575,7 @@ public sealed class AmendPaidPosOrderCommandHandler
         return null;
     }
 
-    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson)>> ResolveLinesAsync(
+    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)>> ResolveLinesAsync(
         IReadOnlyCollection<PosOrderLineRequest> items,
         CancellationToken cancellationToken)
     {
@@ -605,7 +613,7 @@ public sealed class AmendPaidPosOrderCommandHandler
             .ToDictionary(g => g.Key, g => (IReadOnlyList<MenuItemOptionGroup>)g.ToList());
 
         var menuById = menuItems.ToDictionary(m => m.Id);
-        var results = new List<(OrderPricing.ResolvedLine, PosOrderLineRequest, MenuItemOptionSnapshot?, string?)>(items.Count);
+        var results = new List<(OrderPricing.ResolvedLine, PosOrderLineRequest, MenuItemOptionSnapshot?, string?, decimal?)>(items.Count);
 
         foreach (var itemReq in items)
         {
@@ -652,7 +660,14 @@ public sealed class AmendPaidPosOrderCommandHandler
                 bundleJson = BundlePricingService.SerializeSnapshot(valuation);
             }
 
-            results.Add((resolved, itemReq, optionSnapshot, bundleJson));
+            decimal? originalUnitPrice = null;
+            if (itemReq.IsComplimentary)
+            {
+                originalUnitPrice = resolved.UnitPrice;
+                resolved = resolved with { UnitPrice = 0m };
+            }
+
+            results.Add((resolved, itemReq, optionSnapshot, bundleJson, originalUnitPrice));
         }
 
         return results;

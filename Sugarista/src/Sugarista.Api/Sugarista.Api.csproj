@@ -23,4 +23,8 @@
     <ProjectReference Include="..\Sugarista.Infrastructure\Sugarista.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="PrintAgentBundle\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

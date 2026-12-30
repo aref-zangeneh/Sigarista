@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAdmin } from '../context/AdminContext'
 import { settingsSections } from '../constants/adminForms'
 import { ReceiptLayoutPanel } from '../components/ReceiptLayoutPanel'
+import { PrintAgentDownloadPanel } from '../components/PrintAgentDownloadPanel.jsx'
 import { ServerMaintenancePanel } from '../components/ServerMaintenancePanel'
 import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
@@ -573,6 +574,7 @@ export function SiteSettingsPage() {
     { id: 'settings-order-alert-sound', title: 'صدای اعلان سفارش', icon: 'bell' },
     { id: 'settings-event-banner', title: 'بنر ایونت و مناسبت', icon: 'hero' },
     { id: 'settings-pickup', title: 'سفارش پیش از مراجعه', icon: 'clock' },
+    { id: 'settings-print-agent', title: 'چاپگر حرارتی (مک)', icon: 'steps' },
     { id: 'settings-receipt', title: 'طرح فیش‌های چاپی', icon: 'steps' },
     { id: 'settings-abandoned-cart', title: 'سبد رهاشده', icon: 'bell' },
     { id: 'settings-loyalty', title: 'باشگاه مشتریان', icon: 'brand' },
@@ -2326,6 +2328,13 @@ export function SiteSettingsPage() {
 
       {/* ---------- تولید محتوا با Gemini (ذخیرهٔ مستقل) ---------- */}
       <GeminiSettingsPanel
+        session={session}
+        apiRequest={apiRequest}
+        getReadableError={getReadableError}
+      />
+
+      {/* ---------- چاپگر حرارتی و دانلود بستهٔ آمادهٔ ایجنت مک ---------- */}
+      <PrintAgentDownloadPanel
         session={session}
         apiRequest={apiRequest}
         getReadableError={getReadableError}

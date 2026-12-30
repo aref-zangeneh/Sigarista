@@ -264,6 +264,7 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<Sugarista.Api.Monitoring.SystemTelemetryCollector>();
 builder.Services.AddSingleton<Sugarista.Api.Services.LiveVisitorPresenceStore>();
+builder.Services.AddSingleton<Sugarista.Api.Services.PrintAgentPackageBuilder>();
 
 var app = builder.Build();
 

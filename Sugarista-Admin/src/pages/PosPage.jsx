@@ -473,8 +473,8 @@ function PosPrintModal({
       >
         <div className="pos-print-modal-header">
           <div>
-            <h3 id="pos-print-modal-title">پیش‌نمایش و چاپ مستقیم فیش #{customer.trackingCode}</h3>
-            <p>با یک کلیک مستقیماً روی چاپگر حرارتی چاپ می‌شود (بدون باز شدن صفحه چاپ مرورگر).</p>
+            <h3 id="pos-print-modal-title">چاپ فیش سفارش #{customer.trackingCode}</h3>
+            <p>با یک کلیک یا کلید Enter مستقیم روی چاپگر حرارتی چاپ می‌شود (بدون پنجره چاپ مرورگر).</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={`pos-print-status-badge ${isOnline ? 'ready' : 'fallback'}`}>
@@ -488,7 +488,7 @@ function PosPrintModal({
               type="button"
               className="pos-modal-close"
               onClick={handleClose}
-              aria-label="بستن پنجره پیش‌نمایش"
+              aria-label="بستن پنجره چاپ"
               title="بستن (Esc)"
             >
               ×
@@ -497,8 +497,14 @@ function PosPrintModal({
         </div>
 
         {alreadyAutoQueued ? (
-          <div className="feedback feedback-success" role="status" style={{ margin: '0 0 12px' }}>
-            ✅ فیش مشتری و آشپزخانه به‌صورت خودکار به چاپگر حرارتی ارسال شده است. در صورت نیاز به نسخهٔ اضافه روی چاپ کلیک کنید.
+          <div
+            className={`feedback ${isOnline ? 'feedback-success' : 'feedback-info'}`}
+            role="status"
+            style={{ margin: '0 0 12px' }}
+          >
+            {isOnline
+              ? '✅ فیش مشتری و آشپزخانه به‌صورت خودکار برای چاپگر حرارتی ارسال شد. برای نسخهٔ مجدد روی چاپ بزنید یا Esc را بزنید.'
+              : '⏳ فیش در صف چاپ سرور ثبت شد و به‌محض اتصال چاپگر کافه چاپ می‌شود.'}
           </div>
         ) : null}
 
@@ -1172,9 +1178,7 @@ export function PosPage() {
   const [productModal, setProductModal] = useState(null)
   const [recipePreviewLine, setRecipePreviewLine] = useState(null)
   const [printModal, setPrintModal] = useState(null)
-  const [lastPrintedOrder, setLastPrintedOrder] = useState(null)
-  const [printingJobKey, setPrintingJobKey] = useState(null)
-  const [printedFeedbackKey, setPrintedFeedbackKey] = useState(null)
+  const [loadingReceiptOrderId, setLoadingReceiptOrderId] = useState(null)
   const [localAgentHealth, setLocalAgentHealth] = useState({ connected: false, printerName: '' })
   const [serverPrintStatus, setServerPrintStatus] = useState({
     agentOnline: false,
@@ -2326,10 +2330,10 @@ export function PosPage() {
         },
       })
 
-      setLastPrintedOrder({
+      setPrintModal({
         orderId: amendingPaidOrder.orderId,
-        trackingCode: result.trackingCode,
         bundle,
+        alreadyAutoQueued: true,
       })
       const diffAbs = Math.abs(Number(result.differenceAmount || 0))
       const summaryMsg =
@@ -2340,7 +2344,7 @@ export function PosPage() {
             : `سفارش #${result.trackingCode} اصلاح شد و فیش به چاپگر حرارتی ارسال شد.`
       setMessage(summaryMsg)
       resetCart()
-      await loadBootstrap()
+      void loadBootstrap()
     } catch (amendError) {
       setError(getReadableError(amendError))
     } finally {
@@ -2504,10 +2508,10 @@ export function PosPage() {
                   }))
                 : null,
         })
-        setLastPrintedOrder({
+        setPrintModal({
           orderId: result.orderId,
-          trackingCode: result.trackingCode,
           bundle,
+          alreadyAutoQueued: true,
         })
         setMessage(
           action === 'InternalUse'
@@ -2519,7 +2523,7 @@ export function PosPage() {
         resetCart()
       }
 
-      await loadBootstrap()
+      void loadBootstrap()
       return { ok: true }
     } catch (submitError) {
       const readable = getReadableError(submitError)
@@ -2550,8 +2554,6 @@ export function PosPage() {
 
   const quickPrintOrder = useCallback(
     async (targetOrderId, targetCode = '', copies = ['customer', 'barista'], optionalBundle = null) => {
-      const key = `${targetOrderId}:${copies.join('+')}`
-      setPrintingJobKey(key)
       setError('')
       try {
         const res = await printPosReceiptsDirect({
@@ -2563,10 +2565,6 @@ export function PosPage() {
         })
         const code = res.trackingCode || targetCode
         const copyLabel = formatCopiesLabel(res.copies)
-        setPrintedFeedbackKey(key)
-        window.setTimeout(() => {
-          setPrintedFeedbackKey((current) => (current === key ? null : current))
-        }, 2000)
 
         if (res.method === 'local-agent' || res.agentOnline) {
           setMessage(`✓ فیش ${copyLabel} سفارش #${code} به چاپگر حرارتی (${res.printerName || thermalPrinterStatus.printerName}) ارسال شد.`)
@@ -2577,14 +2575,13 @@ export function PosPage() {
       } catch (printErr) {
         setError(getReadableError(printErr))
         throw printErr
-      } finally {
-        setPrintingJobKey((current) => (current === key ? null : current))
       }
     },
     [enqueueServerPrint, localAgentHealth.connected, thermalPrinterStatus.printerName],
   )
 
   async function openReceiptPreview(id) {
+    setLoadingReceiptOrderId(id)
     setError('')
     try {
       const order = await apiRequest(`/admin/pos/orders/${id}`, { token: session.token })
@@ -2630,6 +2627,8 @@ export function PosPage() {
       setPrintModal({ orderId: order.id, bundle })
     } catch (reprintError) {
       setError(getReadableError(reprintError))
+    } finally {
+      setLoadingReceiptOrderId((current) => (current === id ? null : current))
     }
   }
 
@@ -4502,14 +4501,7 @@ export function PosPage() {
                 </div>
                 <div className="pos-recent-list">
                   {recentOrders.length === 0 ? <p className="pos-empty-muted">سفارش اخیری ثبت نشده است.</p> : null}
-                  {recentOrders.map((order) => {
-                    const bothKey = `${order.id}:customer+barista`
-                    const custKey = `${order.id}:customer`
-                    const barKey = `${order.id}:barista`
-                    const isPrintingBoth = printingJobKey === bothKey
-                    const isPrintingCust = printingJobKey === custKey
-                    const isPrintingBar = printingJobKey === barKey
-                    return (
+                  {recentOrders.map((order) => (
                     <div key={order.id} className="pos-held-item">
                       <div className="pos-held-head">
                         <div className="pos-held-title-group">
@@ -4543,48 +4535,15 @@ export function PosPage() {
                       ) : null}
 
                       <div className="pos-held-actions">
-                        <div className="pos-quick-print-group">
-                          <button
-                            type="button"
-                            className={`pos-primary-button pos-btn-sm pos-quick-print-main ${printedFeedbackKey === bothKey ? 'is-done' : ''}`}
-                            disabled={Boolean(printingJobKey)}
-                            title="چاپ فوری فیش مشتری و آشپزخانه روی چاپگر حرارتی (تک‌کلیک)"
-                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['customer', 'barista']).catch(() => {})}
-                          >
-                            {isPrintingBoth
-                              ? 'در حال ارسال…'
-                              : printedFeedbackKey === bothKey
-                                ? '✓ چاپ شد'
-                                : '🖨 چاپ فیش'}
-                          </button>
-                          <button
-                            type="button"
-                            className={`pos-secondary-button pos-btn-sm pos-quick-print-sub ${printedFeedbackKey === custKey ? 'is-done' : ''}`}
-                            disabled={Boolean(printingJobKey)}
-                            title="چاپ فوری فقط فیش مشتری"
-                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['customer']).catch(() => {})}
-                          >
-                            {isPrintingCust ? '…' : printedFeedbackKey === custKey ? '✓' : 'مشتری'}
-                          </button>
-                          <button
-                            type="button"
-                            className={`pos-secondary-button pos-btn-sm pos-quick-print-sub ${printedFeedbackKey === barKey ? 'is-done' : ''}`}
-                            disabled={Boolean(printingJobKey)}
-                            title="چاپ فوری فقط فیش آشپزخانه / باریستا"
-                            onClick={() => quickPrintOrder(order.id, order.trackingCode, ['barista']).catch(() => {})}
-                          >
-                            {isPrintingBar ? '…' : printedFeedbackKey === barKey ? '✓' : 'آشپزخانه'}
-                          </button>
-                          <button
-                            type="button"
-                            className="pos-secondary-button pos-btn-sm pos-btn-icon"
-                            title="پیش‌نمایش فیش در صفحه"
-                            aria-label="پیش‌نمایش فیش"
-                            onClick={() => openReceiptPreview(order.id)}
-                          >
-                            👁
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          className="pos-primary-button pos-btn-sm"
+                          disabled={loadingReceiptOrderId === order.id}
+                          title="مشاهده و چاپ سریع فیش روی چاپگر حرارتی"
+                          onClick={() => openReceiptPreview(order.id)}
+                        >
+                          {loadingReceiptOrderId === order.id ? 'در حال آماده‌سازی…' : '🖨 چاپ فیش'}
+                        </button>
                         {canAmendPaidOrder &&
                         order.status === 'Paid' &&
                         (order.orderKind ?? 'Standard') === 'Standard' ? (
@@ -4630,8 +4589,7 @@ export function PosPage() {
                         ) : null}
                       </div>
                     </div>
-                    )
-                  })}
+                  ))}
                 </div>
               </div>
             ) : null}
@@ -4639,83 +4597,6 @@ export function PosPage() {
 
           {/* ── ناحیه ۳ (فوتر ثابت و فشردهٔ پرداخت — همیشه ۱۰۰٪ قابل مشاهده) ── */}
           <div className="pos-cart-footer">
-            {lastPrintedOrder ? (
-              <div className="pos-last-print-bar" role="status">
-                <div className="pos-last-print-bar-top">
-                  <span>
-                    🖨 آخرین فیش: <strong dir="ltr" data-latin-digits="true">#{lastPrintedOrder.trackingCode}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="pos-feedback-close"
-                    onClick={() => setLastPrintedOrder(null)}
-                    aria-label="بستن نوار چاپ سریع"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="pos-last-print-bar-actions">
-                  <button
-                    type="button"
-                    className="pos-secondary-button pos-btn-sm"
-                    disabled={Boolean(printingJobKey)}
-                    onClick={() =>
-                      quickPrintOrder(
-                        lastPrintedOrder.orderId,
-                        lastPrintedOrder.trackingCode,
-                        ['customer', 'barista'],
-                        lastPrintedOrder.bundle,
-                      ).catch(() => {})
-                    }
-                  >
-                    چاپ مجدد هر دو
-                  </button>
-                  <button
-                    type="button"
-                    className="pos-secondary-button pos-btn-sm"
-                    disabled={Boolean(printingJobKey)}
-                    onClick={() =>
-                      quickPrintOrder(
-                        lastPrintedOrder.orderId,
-                        lastPrintedOrder.trackingCode,
-                        ['customer'],
-                        lastPrintedOrder.bundle,
-                      ).catch(() => {})
-                    }
-                  >
-                    مشتری
-                  </button>
-                  <button
-                    type="button"
-                    className="pos-secondary-button pos-btn-sm"
-                    disabled={Boolean(printingJobKey)}
-                    onClick={() =>
-                      quickPrintOrder(
-                        lastPrintedOrder.orderId,
-                        lastPrintedOrder.trackingCode,
-                        ['barista'],
-                        lastPrintedOrder.bundle,
-                      ).catch(() => {})
-                    }
-                  >
-                    آشپزخانه
-                  </button>
-                  <button
-                    type="button"
-                    className="pos-secondary-button pos-btn-sm"
-                    onClick={() =>
-                      setPrintModal({
-                        orderId: lastPrintedOrder.orderId,
-                        bundle: lastPrintedOrder.bundle,
-                        alreadyAutoQueued: true,
-                      })
-                    }
-                  >
-                    پیش‌نمایش
-                  </button>
-                </div>
-              </div>
-            ) : null}
             {error ? (
               <div className="pos-action-feedback pos-feedback-error" role="alert">
                 <span>{error}</span>

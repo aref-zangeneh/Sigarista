@@ -67,7 +67,12 @@ public static class DependencyInjection
         services.AddScoped<IAffiliateNotificationService, AffiliateNotificationService>();
         services.AddScoped<IAffiliatePortalService, AffiliatePortalService>();
         services.AddSingleton<IAffiliateQrCodeService, AffiliateQrCodeService>();
-        services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+        services.AddScoped<MockPaymentGateway>();
+        services.AddHttpClient<ISepPaymentService, SepPaymentService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(25);
+        });
+        services.AddScoped<IPaymentGateway, DynamicPaymentGatewayRouter>();
         services.AddScoped<IPrintJobService, ReceiptPrintJobService>();
         services.AddSingleton<IPrintAgentStatusTracker, PrintAgentStatusTracker>();
         services.AddScoped<IPickupSlotReservationService, PickupSlotReservationService>();

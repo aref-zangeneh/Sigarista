@@ -339,6 +339,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<StaffNotification> StaffNotifications => Set<StaffNotification>();
 
     public DbSet<PaymentGatewayConfig> PaymentGatewayConfigs => Set<PaymentGatewayConfig>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

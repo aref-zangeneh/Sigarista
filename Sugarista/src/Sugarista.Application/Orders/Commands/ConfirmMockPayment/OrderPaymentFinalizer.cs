@@ -17,6 +17,13 @@ namespace Sugarista.Application.Orders.Commands.ConfirmMockPayment;
 public interface IOrderPaymentFinalizer
 {
     Task FinalizePaidOrderAsync(Order order, CancellationToken cancellationToken = default);
+
+    Task FinalizePaidSplitPaymentAsync(
+        Order order,
+        OrderPayment payment,
+        string? referenceId,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 }
 
 public class OrderPaymentFinalizer : IOrderPaymentFinalizer
@@ -58,5 +65,37 @@ public class OrderPaymentFinalizer : IOrderPaymentFinalizer
 
         // Loyalty award chain: points, stamp cards, badges, membership tier.
         await _loyaltyService.AwardForPaidOrderAsync(order, cancellationToken);
+    }
+
+    public async Task FinalizePaidSplitPaymentAsync(
+        Order order,
+        OrderPayment payment,
+        string? referenceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (payment.Status != OrderPaymentStatus.PendingPayment)
+        {
+            return;
+        }
+
+        payment.MarkPaid(referenceId);
+        var payerLines = order.Lines
+            .Where(l => string.Equals(l.PayerKey, payment.PayerKey, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        await OrderInventoryService.DeductInventoryForOrderLinesAsync(
+            _dbContext,
+            order,
+            payerLines,
+            cancellationToken);
+
+        order.RecordPartialPayment(payment.Amount);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (order.Status == OrderStatus.Paid)
+        {
+            await _printJobService.EnqueueOrderReceiptsAsync(order, cancellationToken);
+            await _loyaltyService.AwardForPaidOrderAsync(order, cancellationToken);
+        }
     }
 }

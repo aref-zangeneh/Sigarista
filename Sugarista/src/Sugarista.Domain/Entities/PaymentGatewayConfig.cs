@@ -39,6 +39,7 @@ public sealed class PaymentGatewayConfig : BaseAuditableEntity
     public int SandboxDelayMs { get; private set; }
     public string? Description { get; private set; }
     public int DisplayOrder { get; private set; }
+    public string? SettingsJson { get; private set; }
 
     private PaymentGatewayConfig()
     {
@@ -57,7 +58,8 @@ public sealed class PaymentGatewayConfig : BaseAuditableEntity
         SandboxPaymentOutcome sandboxDefaultOutcome = SandboxPaymentOutcome.AskUser,
         int sandboxDelayMs = 0,
         string? description = null,
-        int displayOrder = 0)
+        int displayOrder = 0,
+        string? settingsJson = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -79,6 +81,7 @@ public sealed class PaymentGatewayConfig : BaseAuditableEntity
             SandboxDelayMs = Math.Clamp(sandboxDelayMs, 0, 10_000),
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
             DisplayOrder = displayOrder,
+            SettingsJson = string.IsNullOrWhiteSpace(settingsJson) ? null : settingsJson.Trim(),
         };
     }
 
@@ -109,7 +112,8 @@ public sealed class PaymentGatewayConfig : BaseAuditableEntity
         SandboxPaymentOutcome sandboxDefaultOutcome,
         int sandboxDelayMs,
         string? description,
-        int displayOrder)
+        int displayOrder,
+        string? settingsJson = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
@@ -130,7 +134,14 @@ public sealed class PaymentGatewayConfig : BaseAuditableEntity
         SandboxDelayMs = Math.Clamp(sandboxDelayMs, 0, 10_000);
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         DisplayOrder = displayOrder;
+        if (settingsJson is not null)
+        {
+            SettingsJson = string.IsNullOrWhiteSpace(settingsJson) ? null : settingsJson.Trim();
+        }
     }
+
+    public void SetSettingsJson(string? settingsJson)
+        => SettingsJson = string.IsNullOrWhiteSpace(settingsJson) ? null : settingsJson.Trim();
 
     public void SetEnabled(bool enabled) => IsEnabled = enabled;
 

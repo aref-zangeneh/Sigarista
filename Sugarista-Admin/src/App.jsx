@@ -35,6 +35,7 @@ import { RecordSalePage } from './pages/RecordSalePage'
 import { PosPage } from './pages/PosPage'
 import { ExternalOrderSourcesPage } from './pages/ExternalOrderSourcesPage.jsx'
 import { AccountingPage } from './pages/AccountingPage'
+import { PaymentMethodsPage } from './pages/PaymentMethodsPage.jsx'
 import { OrdersPage } from './pages/OrdersPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { WalletsPage } from './pages/WalletsPage.jsx'
@@ -114,6 +115,7 @@ const pageComponents = {
   'delivery-methods': DeliveryMethodsPage,
   'smart-packaging': SmartPackagingPage,
   accounting: AccountingPage,
+  'payment-methods': PaymentMethodsPage,
   orders: OrdersPage,
   customers: CustomersPage,
   wallets: WalletsPage,

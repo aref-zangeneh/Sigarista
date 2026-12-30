@@ -389,6 +389,12 @@ const ROUTE_ICONS = {
       <path d="M3 10h18M7 15h4M15 15h2" />
     </>,
   ),
+  'payment-methods': icon(
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19M6.5 14.5h4M14.5 14.5h3" />
+    </>,
+  ),
   badges: icon(
     <>
       <circle cx="12" cy="9" r="5" />
@@ -523,6 +529,7 @@ const ROUTE_ICON_COLORS = {
   // فروش و مالی
   'record-sale': '#10b981',
   accounting: '#3b82f6',
+  'payment-methods': '#0ea5e9',
   exports: '#16a34a',
   affiliates: '#ec4899',
   'customer-groups': '#d946ef',
@@ -563,7 +570,7 @@ const NAV_GROUPS = [
   { title: 'منو و محصولات', routes: ['categories', 'menu-items', 'quick-stock', 'order-list', 'option-templates', 'addons', 'drink-builder', 'discounts', 'modifiers', 'blog', 'content-calendar'] },
   { title: 'آشپزخانه و تولید', routes: ['ingredients', 'recipes', 'production', 'product-wiki'] },
   { title: 'انبار', routes: ['warehouses', 'warehouse-vouchers', 'inventory', 'moq-alerts', 'inventory-purchases', 'suppliers', 'assets', 'maintenance'] },
-  { title: 'فروش و مالی', routes: ['record-sale', 'accounting', 'exports', 'affiliates'] },
+  { title: 'فروش و مالی', routes: ['record-sale', 'accounting', 'payment-methods', 'exports', 'affiliates'] },
   { title: 'منابع انسانی', routes: ['hr', 'barista-kpi', 'my-portal', 'staff-tasks'] },
   { title: 'مدیریت پیامک', routes: ['sms-dashboard', 'sms-send', 'sms-bulk', 'sms-contacts', 'sms-groups', 'sms-templates', 'sms-history', 'sms-providers', 'sms-settings'] },
   { title: 'سیستم', routes: ['monitoring', 'backups', 'site-settings', 'landing', 'special-routes', 'admin-users', 'activity-log'] },

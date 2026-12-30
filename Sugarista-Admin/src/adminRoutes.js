@@ -36,6 +36,7 @@ export const adminRoutes = [
   { id: 'delivery-methods', path: 'delivery-methods', label: 'روش‌های تحویل' },
   { id: 'smart-packaging', path: 'smart-packaging', label: 'بسته‌بندی هوشمند' },
   { id: 'accounting', path: 'accounting', label: 'حسابداری' },
+  { id: 'payment-methods', path: 'payment-methods', label: 'روش‌های پرداخت و درگاه‌ها' },
   { id: 'exports', path: 'exports', label: 'خروجی اکسل' },
   { id: 'affiliates', path: 'affiliates', label: 'همکاری در فروش' },
   { id: 'orders', path: 'orders', label: 'سفارش‌ها' },

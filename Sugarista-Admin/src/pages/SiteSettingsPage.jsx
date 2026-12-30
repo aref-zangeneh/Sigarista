@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAdmin } from '../context/AdminContext'
 import { settingsSections } from '../constants/adminForms'
 import { ReceiptLayoutPanel } from '../components/ReceiptLayoutPanel'
 import { ServerMaintenancePanel } from '../components/ServerMaintenancePanel'
 import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
-import { PaymentMethodsPanel } from '../components/PaymentMethodsPanel.jsx'
 import { SeasonalThemePanel } from '../components/SeasonalThemePanel.jsx'
 import { NumericInput } from '../components/NumericInput.jsx'
 import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
@@ -2301,12 +2301,21 @@ export function SiteSettingsPage() {
         getReadableError={getReadableError}
       />
 
-      {/* ---------- روش‌های پرداخت و درگاه سندباکس ---------- */}
-      <PaymentMethodsPanel
-        session={session}
-        apiRequest={apiRequest}
-        getReadableError={getReadableError}
-      />
+      {/* ---------- روش‌های پرداخت و درگاه‌های بانکی (صفحه مجزا) ---------- */}
+      <section id="settings-payment-methods" className="panel settings-section">
+        <div className="panel-head">
+          <div className="settings-section-head">
+            <span className="settings-section-badge">💳</span>
+            <div>
+              <h2>روش‌های پرداخت و درگاه‌های بانکی (سامان سپ / سندباکس)</h2>
+              <p>مدیریت کامل درگاه پرداخت الکترونیک سامان، تسهیم چندحسابی، Neo-PG، سندباکس و تاریخچه تراکنش‌ها به بخش مجزا منتقل شد.</p>
+            </div>
+          </div>
+          <Link to="/payment-methods" className="primary-button">
+            ورود به بخش درگاه‌های پرداخت ←
+          </Link>
+        </div>
+      </section>
 
       {/* ---------- کارت‌های بانکی ادمین (کارت به کارت POS) ---------- */}
       <AdminBankCardsPanel

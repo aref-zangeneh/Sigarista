@@ -319,18 +319,25 @@ app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
     var isMagRoute = context.Request.Path.StartsWithSegments("/mag");
+    var isSepRedirectRoute = context.Request.Path.StartsWithSegments("/api/payments/sep/redirect");
     headers.TryAdd("X-Content-Type-Options", "nosniff");
     headers.TryAdd("X-Frame-Options", "SAMEORIGIN");
-    headers.TryAdd("Referrer-Policy", isMagRoute ? "strict-origin-when-cross-origin" : "no-referrer");
+    // SEP (Saman Electronic Payment) strictly requires a Referer header from the merchant origin.
+    headers.TryAdd("Referrer-Policy", (isMagRoute || isSepRedirectRoute) ? "origin-when-cross-origin" : "no-referrer");
     headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
     headers.TryAdd("Cross-Origin-Resource-Policy", "same-site");
 
-    // The first-run setup page and public SSR magazine (/mag) need inline styles/scripts
-    // and same-origin fonts/images; JSON API endpoints keep the strictest CSP.
+    // The first-run setup page, SEP handoff page, and public SSR magazine (/mag) need
+    // scoped inline styles/scripts; JSON API endpoints keep the strictest CSP.
     if (isMagRoute)
     {
         headers.TryAdd("Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+    }
+    else if (isSepRedirectRoute)
+    {
+        headers.TryAdd("Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action https://sep.shaparak.ir https://*.sep.ir https:; frame-ancestors 'none'; base-uri 'none'");
     }
     else if (context.Request.Path.StartsWithSegments("/api/setup"))
     {

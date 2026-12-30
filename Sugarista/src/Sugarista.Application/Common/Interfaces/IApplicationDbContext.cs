@@ -331,5 +331,7 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.PaymentGatewayConfig> PaymentGatewayConfigs { get; }
 
+    DbSet<Sugarista.Domain.Entities.PaymentTransaction> PaymentTransactions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -996,6 +996,18 @@ document.addEventListener("alpine:init", () => {
     handleRouteState() {
       const params = new URLSearchParams(window.location.search);
 
+      const paymentError = params.get("payment_error");
+      if (paymentError) {
+        this.checkoutError = paymentError;
+        try {
+          const cleanUrl = `${window.location.pathname}`;
+          window.history.replaceState({}, "", cleanUrl);
+        } catch {
+          // ignore history errors
+        }
+        return;
+      }
+
       const successCode = params.get("code");
       if (params.get("order") === "success" && successCode) {
         const discountCode = params.get("discount");

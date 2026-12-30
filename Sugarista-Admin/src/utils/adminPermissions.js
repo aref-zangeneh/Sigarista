@@ -375,6 +375,10 @@ export function viewPermissionForRoute(routeId) {
     return PERMISSIONS.pos.view
   }
 
+  if (routeId === 'payment-methods') {
+    return PERMISSIONS['site-settings'].view
+  }
+
   return PERMISSIONS[routeId]?.view ?? null
 }
 

@@ -1,4 +1,4 @@
-import { viewPermissionForRoute } from './utils/adminPermissions'
+import { viewPermissionForRoute } from './utils/adminPermissions.js'
 
 export const adminRoutes = [
   { id: 'overview', path: 'dashboard', label: 'نمای کلی' },
@@ -103,4 +103,22 @@ export function routeForPath(pathname) {
   const normalized = (pathname ?? '').replace(/\/+$/, '')
   const segment = normalized.split('/').filter(Boolean).pop() ?? 'dashboard'
   return routeByPath[segment] ?? routeById.overview
+}
+
+export const ADMIN_TITLE_BRAND = 'شوگریستا'
+
+export function getAdminPageTitle(
+  pathname,
+  { isAuthenticated = true, hasAnyAccess = true } = {},
+) {
+  if (!isAuthenticated) {
+    return `ورود به پنل | ${ADMIN_TITLE_BRAND}`
+  }
+
+  if (!hasAnyAccess) {
+    return `دسترسی محدود | ${ADMIN_TITLE_BRAND}`
+  }
+
+  const route = routeForPath(pathname)
+  return route?.label ? `${route.label} | ${ADMIN_TITLE_BRAND}` : `پنل مدیریت ${ADMIN_TITLE_BRAND}`
 }

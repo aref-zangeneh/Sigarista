@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { AdminProvider, useAdmin } from './context/AdminContext'
 import { AdminLayout } from './layout/AdminLayout'
 import { LoginPage } from './pages/LoginPage'
-import { adminRoutes, isKnownAdminPath, routeForPath } from './adminRoutes'
+import { adminRoutes, getAdminPageTitle, isKnownAdminPath, routeForPath } from './adminRoutes'
 import { canViewRoute, getDefaultRoutePath } from './utils/adminPermissions'
 import { DashboardPage } from './pages/DashboardPage'
 import { CostDashboardPage } from './pages/CostDashboardPage'
@@ -188,11 +188,20 @@ function AdminRoutes() {
   const location = useLocation()
   const navigate = useNavigate()
 
+  const defaultPath = session?.token ? getDefaultRoutePath(session, adminRoutes) : null
+  const hasAnyAccess = Boolean(defaultPath)
+
   useEffect(() => {
     document.documentElement.lang = 'fa'
     document.documentElement.dir = 'rtl'
-    document.title = 'پنل مدیریت شوگریستا'
   }, [])
+
+  useEffect(() => {
+    document.title = getAdminPageTitle(location.pathname, {
+      isAuthenticated: Boolean(session?.token),
+      hasAnyAccess,
+    })
+  }, [location.pathname, session?.token, hasAnyAccess])
 
   useEffect(() => {
     if (!session?.token) {
@@ -223,7 +232,6 @@ function AdminRoutes() {
     return <LoginPage />
   }
 
-  const defaultPath = getDefaultRoutePath(session, adminRoutes)
   if (!defaultPath) {
     return <NoAccessPage />
   }

@@ -235,7 +235,6 @@ export function AdminProvider({ children }) {
   useEffect(() => {
     document.documentElement.lang = 'fa'
     document.documentElement.dir = 'rtl'
-    document.title = 'پنل مدیریت شوگریستا'
   }, [])
 
   useEffect(() => {

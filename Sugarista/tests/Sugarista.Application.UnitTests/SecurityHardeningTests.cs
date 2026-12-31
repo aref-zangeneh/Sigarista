@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Sugarista.Infrastructure.Auth;
 using Sugarista.Application.Auth.Commands.LoginAdmin;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Exports.CreateExportJob;
@@ -324,5 +326,65 @@ public class SecurityHardeningTests
         block.RecordViolation("public-general", "/api/menu", null, tLater);
         Assert.Equal(1, block.StrikeCount);
         Assert.Equal(tLater.AddMinutes(2), block.BlockedUntilUtc);
+    }
+
+    [Fact]
+    public void JwtTokenGenerator_ShouldProduceCompactCookieSafeTokenEvenForSuperAdminWithAllPermissions()
+    {
+        var generator = new JwtTokenGenerator(Options.Create(new JwtOptions
+        {
+            SigningKey = "super-secret-signing-key-at-least-32-chars-long-12345",
+            Issuer = "Sugarista",
+            Audience = "SugaristaAdmin",
+            ExpirationMinutes = 720,
+        }));
+
+        var superAdmin = new AdminUser("superadmin", "مدیر کل سیستم", "hash", RoleNames.Admin, isActive: true);
+        superAdmin.UpdateProfile("superadmin", "مدیر کل سیستم", RoleNames.Admin, isActive: true, isSuperAdmin: true);
+        var jwt = generator.GenerateToken(superAdmin, AdminPermissions.AllKeys);
+
+        // Must stay far below both Nginx's default 4 KB proxy_buffer_size (prevents 502 Bad Gateway on /api/auth/login)
+        // and RFC 6265's 4096-byte browser cookie limit.
+        Assert.True(jwt.Length < 1024, $"Expected compact JWT < 1024 bytes, got {jwt.Length} bytes.");
+    }
+
+    [Fact]
+    public async Task AdminSessionValidation_ShouldHydrateDirectAndRolePermissionsServerSide()
+    {
+        var dbName = $"sec-session-perms-{Guid.NewGuid():N}";
+        var root = new InMemoryDatabaseRoot();
+
+        var services = new ServiceCollection();
+        services.AddDbContext<IApplicationDbContext, ApplicationDbContext>(opts =>
+            opts.UseInMemoryDatabase(dbName, root));
+        services.AddMemoryCache();
+        await using var sp = services.BuildServiceProvider();
+
+        Guid staffId;
+        using (var scope = sp.CreateScope())
+        {
+            var db = (ApplicationDbContext)scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            var role = new AdminRole("Barista", "باریستا", isSystem: false);
+            role.ReplacePermissions([AdminPermissions.Pos.View, AdminPermissions.Orders.View]);
+            db.AdminRoles.Add(role);
+
+            var staff = new AdminUser("barista1", "باریستا اول", "hash", "Barista", isActive: true);
+            staff.Permissions.Add(new AdminUserPermission(staff.Id, AdminPermissions.Pos.Create));
+            db.AdminUsers.Add(staff);
+            await db.SaveChangesAsync();
+            staffId = staff.Id;
+        }
+
+        var validator = new AdminSessionValidationService(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<IMemoryCache>());
+
+        var result = await validator.ValidateSessionAsync(staffId, 1);
+        Assert.True(result.IsValid);
+        Assert.False(result.IsSuperAdmin);
+        Assert.Contains(AdminPermissions.Pos.View, result.Permissions);
+        Assert.Contains(AdminPermissions.Orders.View, result.Permissions);
+        Assert.Contains(AdminPermissions.Pos.Create, result.Permissions);
+        Assert.DoesNotContain(AdminPermissions.Accounting.View, result.Permissions);
     }
 }

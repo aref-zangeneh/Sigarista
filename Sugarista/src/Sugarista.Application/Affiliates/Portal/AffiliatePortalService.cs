@@ -394,7 +394,7 @@ public sealed class AffiliatePortalService : IAffiliatePortalService
             .ToListAsync(cancellationToken);
 
         var effectiveRate = AffiliateTierCalculator.ResolveEffectiveCommissionRate(affiliate, affiliate.Tier);
-        var creditBonusPct = affiliate.Tier is not null && affiliate.Tier.CreditBonusPercentage > 0m
+        var creditBonusPct = affiliate.Tier is not null
             ? affiliate.Tier.CreditBonusPercentage
             : defaultCreditBonus;
 
@@ -537,7 +537,7 @@ public sealed class AffiliatePortalService : IAffiliatePortalService
             .OrderBy(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var bonusPct = affiliate.Tier is not null && affiliate.Tier.CreditBonusPercentage > 0m
+        var bonusPct = affiliate.Tier is not null
             ? affiliate.Tier.CreditBonusPercentage
             : (settings?.AffiliateDefaultCreditBonusPercent ?? 20m);
 

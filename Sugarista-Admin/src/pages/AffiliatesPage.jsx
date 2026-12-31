@@ -559,19 +559,27 @@ export function AffiliatesPage() {
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem' }}>
-                          {(aff.coupons ?? []).map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              className={`aff-status-chip ${c.isActive ? 'aff-status-chip--active' : ''}`}
-                              style={{ cursor: canManage ? 'pointer' : 'default', border: 'none' }}
-                              title="کلیک برای ویرایش بازه زمانی و سقف تعداد کد تخفیف"
-                              onClick={() => canManage && openEditCouponModal(aff, c)}
-                            >
-                              <span dir="ltr">{c.code}</span>
-                              {c.maxTotalUsages ? ` (${toPersianNumber(c.maxTotalUsages)}×)` : ''}
-                            </button>
-                          ))}
+                          {(aff.coupons ?? []).map((c) => {
+                            const discBadge =
+                              c.discountType === 'FixedAmount'
+                                ? `${toPersianNumber(c.discountValue)} ت`
+                                : `${toPersianNumber(c.discountValue)}٪`
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                className={`aff-status-chip ${c.isActive ? 'aff-status-chip--active' : ''}`}
+                                style={{ cursor: canManage ? 'pointer' : 'default', border: 'none' }}
+                                title="کلیک برای ویرایش درصد تخفیف مشتری، بازه زمانی و سقف استفاده"
+                                onClick={() => canManage && openEditCouponModal(aff, c)}
+                              >
+                                <span dir="ltr">{c.code}</span>
+                                {' · '}
+                                <span>{discBadge}</span>
+                                {c.maxTotalUsages ? ` (${toPersianNumber(c.maxTotalUsages)}×)` : ''}
+                              </button>
+                            )
+                          })}
                         </div>
                       </td>
                       {canManage && (
@@ -614,6 +622,11 @@ export function AffiliatesPage() {
         <>
           <section className="aff-admin-panel">
             <h2 style={{ margin: 0, fontSize: '1.02rem' }}>سطوح پلکانی (AffiliateTiers)</h2>
+            <p style={{ margin: '0.25rem 0 0.75rem', fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.7 }}>
+              <strong>پورسانت (٪)</strong> سهمی است که از فروش خالص مشتریان معرفی‌شده به حساب خود همکار واریز می‌شود.{' '}
+              <strong>بونوس اعتبار کافه (٪)</strong> پاداش اضافه‌ای است که اگر همکار درآمدش را به‌جای برداشت بانکی به اعتبار خرید از کافه تبدیل کند می‌گیرد (مثلاً ۱۰۰ ت ← ۱۰۷ ت).{' '}
+              <strong>تخفیف مشتری</strong> از داخل «کد تخفیف» هر همکار در تب «بازاریاب‌ها» تنظیم می‌شود.
+            </p>
             {canManage && (
               <form className="aff-admin-form-grid" onSubmit={handleSaveTier}>
                 <div className="aff-admin-field">
@@ -625,11 +638,11 @@ export function AffiliatesPage() {
                   <input type="number" min="0" value={tierForm.minMonthlySales} onChange={(e) => setTierForm((p) => ({ ...p, minMonthlySales: e.target.value }))} />
                 </div>
                 <div className="aff-admin-field">
-                  <label>درصد پورسانت (٪)</label>
+                  <label>درصد پورسانت همکار (٪)</label>
                   <input type="number" step="0.1" min="0" max="100" value={tierForm.commissionPercentage} onChange={(e) => setTierForm((p) => ({ ...p, commissionPercentage: e.target.value }))} />
                 </div>
                 <div className="aff-admin-field">
-                  <label>بونوس اعتبار کافه (٪)</label>
+                  <label>بونوس تبدیل به اعتبار کافه (٪)</label>
                   <input type="number" step="0.1" min="0" max="100" value={tierForm.creditBonusPercentage} onChange={(e) => setTierForm((p) => ({ ...p, creditBonusPercentage: e.target.value }))} />
                 </div>
                 <button type="submit">{tierForm.id ? 'بروزرسانی سطح' : 'افزودن سطح'}</button>
@@ -826,9 +839,24 @@ export function AffiliatesPage() {
                 onChange={(e) => setCreateForm((p) => ({ ...p, shebaNumber: formatSheba(e.target.value) }))}
               />
             </div>
-            <div className="aff-admin-field">
-              <label>کد تخفیف اولیه (مثلاً ALI15 — اختیاری)</label>
-              <input dir="ltr" value={createForm.initialCouponCode} onChange={(e) => setCreateForm((p) => ({ ...p, initialCouponCode: e.target.value }))} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+              <div className="aff-admin-field">
+                <label>کد تخفیف اولیه (مثلاً ALI7 — اختیاری)</label>
+                <input dir="ltr" data-latin-digits="true" value={createForm.initialCouponCode} onChange={(e) => setCreateForm((p) => ({ ...p, initialCouponCode: e.target.value }))} />
+              </div>
+              <div className="aff-admin-field">
+                <label>درصد تخفیف مشتری برای کد اولیه (٪)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  max="100"
+                  disabled={!createForm.initialCouponCode.trim()}
+                  placeholder="مثلاً 7"
+                  value={createForm.initialCouponPercent}
+                  onChange={(e) => setCreateForm((p) => ({ ...p, initialCouponPercent: e.target.value }))}
+                />
+              </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button type="button" className="ghost-button" onClick={() => setCreateModalOpen(false)}>انصراف</button>

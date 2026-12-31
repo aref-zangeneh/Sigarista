@@ -21,10 +21,12 @@ public class JwtTokenGenerator : IJwtTokenGenerator
 
     public string GenerateToken(AdminUser user, IReadOnlyCollection<string> permissions)
     {
-        var effectivePermissions = user.IsSuperAdmin
-            ? AdminPermissions.AllKeys.ToList()
-            : permissions.Distinct(StringComparer.Ordinal).ToList();
-
+        // Keep the JWT compact (~400 bytes) by storing only core identity + session version claims.
+        // Putting 180+ permission strings into the JWT produces a >7 KB Set-Cookie header, which
+        // overflows Nginx's default 4 KB proxy_buffer_size (causing 502 Bad Gateway on /api/auth/login)
+        // and exceeds the RFC 6265 4096-byte browser cookie limit. Authoritative permissions are
+        // hydrated server-side from AdminSessionValidationService (15s cache) during OnTokenValidated,
+        // while LoginAdminResultDto still returns the full permissions array in the JSON response body.
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -34,9 +36,6 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new(AdminPermissions.SuperAdminClaimType, user.IsSuperAdmin.ToString()),
             new("ver", Math.Max(1, user.TokenVersion).ToString()),
         };
-
-        claims.AddRange(
-            effectivePermissions.Select(permission => new Claim(AdminPermissions.ClaimType, permission)));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.SigningKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

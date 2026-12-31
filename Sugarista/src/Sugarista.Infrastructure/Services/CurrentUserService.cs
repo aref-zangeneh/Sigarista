@@ -27,11 +27,13 @@ public class CurrentUserService : ICurrentUserService
             StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> Permissions =>
-        User?.FindAll(AdminPermissions.ClaimType)
-            .Select(claim => claim.Value)
-            .Distinct(StringComparer.Ordinal)
-            .ToList()
-        ?? [];
+        IsSuperAdmin
+            ? AdminPermissions.AllKeys
+            : User?.FindAll(AdminPermissions.ClaimType)
+                .Select(claim => claim.Value)
+                .Distinct(StringComparer.Ordinal)
+                .ToList()
+              ?? [];
 
     public bool HasPermission(string permission)
     {

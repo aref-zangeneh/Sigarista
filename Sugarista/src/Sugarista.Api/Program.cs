@@ -239,14 +239,42 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var validator = context.HttpContext.RequestServices
                     .GetRequiredService<IAdminSessionValidationService>();
 
-                var isValid = await validator.IsSessionValidAsync(
+                var validation = await validator.ValidateSessionAsync(
                     userId,
                     tokenVersion,
                     context.HttpContext.RequestAborted);
 
-                if (!isValid)
+                if (!validation.IsValid)
                 {
                     context.Fail("Admin session has been revoked or deactivated.");
+                    return;
+                }
+
+                if (context.Principal?.Identity is ClaimsIdentity identity)
+                {
+                    var existingSuperClaim = identity.FindFirst(Sugarista.Domain.Constants.AdminPermissions.SuperAdminClaimType);
+                    if (existingSuperClaim is not null)
+                    {
+                        identity.RemoveClaim(existingSuperClaim);
+                    }
+                    identity.AddClaim(new Claim(
+                        Sugarista.Domain.Constants.AdminPermissions.SuperAdminClaimType,
+                        validation.IsSuperAdmin.ToString()));
+
+                    foreach (var stalePerm in identity.FindAll(Sugarista.Domain.Constants.AdminPermissions.ClaimType).ToList())
+                    {
+                        identity.RemoveClaim(stalePerm);
+                    }
+
+                    if (!validation.IsSuperAdmin && validation.Permissions.Count > 0)
+                    {
+                        foreach (var permission in validation.Permissions)
+                        {
+                            identity.AddClaim(new Claim(
+                                Sugarista.Domain.Constants.AdminPermissions.ClaimType,
+                                permission));
+                        }
+                    }
                 }
             }
         };

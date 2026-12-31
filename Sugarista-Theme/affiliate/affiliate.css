@@ -1,3 +1,21 @@
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/fonts/vazirmatn-arabic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200E;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/fonts/vazirmatn-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
 :root {
   --aff-bg: #faf9f6;
   --aff-surface: #ffffff;
@@ -86,7 +104,20 @@ body {
 .aff-nav-right {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
+}
+
+@media (max-width: 560px) {
+  .aff-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .aff-nav-right {
+    justify-content: flex-start;
+  }
 }
 
 /* Buttons */
@@ -196,9 +227,111 @@ body {
 }
 
 .aff-hero-copy {
-  margin: 0 0 1.4rem;
+  margin: 0 0 1rem;
   color: var(--aff-muted);
   font-size: 0.94rem;
+}
+
+.aff-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.4rem;
+}
+
+.aff-hero-cta-hint {
+  font-size: 0.8rem;
+  color: var(--aff-muted);
+}
+
+.aff-auth-lead {
+  margin: -0.35rem 0 1rem;
+  font-size: 0.8rem;
+  color: var(--aff-muted);
+  line-height: 1.65;
+}
+
+.aff-otp-resend {
+  margin-top: 0.65rem;
+  text-align: center;
+}
+
+.aff-link-btn {
+  background: none;
+  border: none;
+  padding: 0.2rem 0.4rem;
+  color: var(--aff-accent);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aff-link-btn:disabled {
+  color: var(--aff-muted);
+  cursor: not-allowed;
+}
+
+/* Login Modal */
+.aff-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(24, 24, 27, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.aff-modal {
+  width: min(430px, 100%);
+  background: var(--aff-surface);
+  border: 1px solid var(--aff-border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+}
+
+.aff-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.aff-modal-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+.aff-modal-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--aff-muted);
+  line-height: 1.55;
+}
+
+.aff-modal-close {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--aff-border);
+  background: var(--aff-bg);
+  color: var(--aff-text);
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.aff-modal-close:hover {
+  background: var(--aff-surface-soft);
 }
 
 .aff-perks {

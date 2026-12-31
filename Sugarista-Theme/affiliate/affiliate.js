@@ -9,11 +9,16 @@ function affiliatePortalApp() {
     mediaFilter: 'all',
 
     // OTP Login state
+    loginModalOpen: false,
     otpStep: 'phone', // 'phone' | 'code'
     otpPhone: '',
     otpCode: '',
     otpName: '',
+    otpDevHint: '',
+    otpResendSeconds: 0,
+    otpResendTimer: null,
     otpBusy: false,
+    logoutBusy: false,
 
     // Apply form state
     applySheba: '',
@@ -92,15 +97,67 @@ function affiliatePortalApp() {
       }
     },
 
+    toEnglishDigits(val) {
+      return String(val ?? '')
+        .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    },
+
+    openLoginModal() {
+      this.loginModalOpen = true;
+      this.$nextTick(() => {
+        if (this.otpStep === 'code' && this.$refs.modalCodeInput) {
+          this.$refs.modalCodeInput.focus();
+        } else if (this.$refs.modalPhoneInput) {
+          this.$refs.modalPhoneInput.focus();
+        }
+      });
+    },
+
+    closeLoginModal() {
+      this.loginModalOpen = false;
+    },
+
+    resetOtpToPhone() {
+      this.otpStep = 'phone';
+      this.otpCode = '';
+      this.otpDevHint = '';
+      if (this.otpResendTimer) {
+        clearInterval(this.otpResendTimer);
+        this.otpResendTimer = null;
+      }
+      this.otpResendSeconds = 0;
+      this.$nextTick(() => {
+        if (this.loginModalOpen && this.$refs.modalPhoneInput) {
+          this.$refs.modalPhoneInput.focus();
+        }
+      });
+    },
+
+    startResendCountdown(seconds = 60) {
+      if (this.otpResendTimer) clearInterval(this.otpResendTimer);
+      this.otpResendSeconds = Math.max(0, Number(seconds) || 60);
+      this.otpResendTimer = setInterval(() => {
+        if (this.otpResendSeconds <= 1) {
+          this.otpResendSeconds = 0;
+          clearInterval(this.otpResendTimer);
+          this.otpResendTimer = null;
+        } else {
+          this.otpResendSeconds -= 1;
+        }
+      }, 1000);
+    },
+
     async requestOtp() {
-      const phone = this.otpPhone.trim();
+      const phone = this.toEnglishDigits(this.otpPhone).replace(/\s+/g, '').trim();
       if (!phone) {
         this.notify('لطفاً شماره موبایل خود را وارد کنید.', true);
         return;
       }
+      this.otpPhone = phone;
       this.otpBusy = true;
       try {
-        await this.api('/customers/auth/otp/request', {
+        const res = await this.api('/customers/auth/otp/request', {
           method: 'POST',
           body: JSON.stringify({
             phoneNumber: phone,
@@ -108,7 +165,15 @@ function affiliatePortalApp() {
           }),
         });
         this.otpStep = 'code';
-        this.notify('کد تایید پیامکی ارسال شد.');
+        this.otpCode = '';
+        this.otpDevHint = res?.devCode ? `کد تست لوکال: ${res.devCode}` : '';
+        this.startResendCountdown(res?.resendAfterSeconds || 60);
+        this.notify(res?.devCode ? `کد تایید ارسال شد (تست: ${res.devCode})` : 'کد تایید پیامکی ارسال شد.');
+        this.$nextTick(() => {
+          if (this.loginModalOpen && this.$refs.modalCodeInput) {
+            this.$refs.modalCodeInput.focus();
+          }
+        });
       } catch (err) {
         this.notify(err.message, true);
       } finally {
@@ -117,7 +182,9 @@ function affiliatePortalApp() {
     },
 
     async verifyOtp() {
-      if (!this.otpCode.trim()) {
+      const phone = this.toEnglishDigits(this.otpPhone).replace(/\s+/g, '').trim();
+      const code = this.toEnglishDigits(this.otpCode).replace(/\s+/g, '').trim();
+      if (!code) {
         this.notify('کد تایید را وارد کنید.', true);
         return;
       }
@@ -126,17 +193,35 @@ function affiliatePortalApp() {
         await this.api('/customers/auth/otp/verify', {
           method: 'POST',
           body: JSON.stringify({
-            phoneNumber: this.otpPhone.trim(),
-            code: this.otpCode.trim(),
+            phoneNumber: phone,
+            code,
             persianName: this.otpName.trim() || undefined,
           }),
         });
-        this.notify('احراز هویت با موفقیت انجام شد.');
+        this.loginModalOpen = false;
+        this.resetOtpToPhone();
+        this.notify('خوش آمدید! در حال بارگذاری پروفایل همکاری...');
         await this.loadDashboard();
       } catch (err) {
         this.notify(err.message, true);
       } finally {
         this.otpBusy = false;
+      }
+    },
+
+    async logout() {
+      this.logoutBusy = true;
+      try {
+        await this.api('/customers/auth/logout', { method: 'POST' });
+        this.resetOtpToPhone();
+        this.otpPhone = '';
+        this.otpName = '';
+        await this.loadDashboard();
+        this.notify('از حساب کاربری خارج شدید.');
+      } catch (err) {
+        this.notify(err.message, true);
+      } finally {
+        this.logoutBusy = false;
       }
     },
 
@@ -239,7 +324,10 @@ function affiliatePortalApp() {
 
     get convertPreview() {
       const amt = Number(this.convertAmount) || 0;
-      const bonusPct = Number(this.dashboard?.creditBonusPercentage) || 20;
+      const bonusPct =
+        this.dashboard?.creditBonusPercentage != null
+          ? Number(this.dashboard.creditBonusPercentage) || 0
+          : 0;
       const bonus = Math.floor((amt * bonusPct) / 100);
       return {
         amount: amt,

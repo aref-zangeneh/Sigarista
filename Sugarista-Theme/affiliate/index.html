@@ -23,8 +23,16 @@
         </span>
       </a>
       <div class="aff-nav-right">
+        <template x-if="!loading && !dashboard?.isAuthenticated">
+          <button type="button" class="aff-btn aff-btn--sm" @click="openLoginModal()">
+            <span>ورود به پروفایل همکاری</span>
+          </button>
+        </template>
         <template x-if="dashboard?.isAuthenticated && dashboard?.hasAffiliateAccount">
           <span class="aff-badge aff-badge--accent" x-text="'سطح ' + (dashboard.tierName || 'پایه') + ' • ' + formatNum(dashboard.effectiveCommissionPercentage) + '٪ پورسانت'"></span>
+        </template>
+        <template x-if="dashboard?.isAuthenticated">
+          <button type="button" class="aff-btn aff-btn--ghost aff-btn--sm" :disabled="logoutBusy" @click="logout()" x-text="logoutBusy ? 'در حال خروج...' : 'خروج'"></button>
         </template>
         <a href="/menu" class="aff-btn aff-btn--ghost aff-btn--sm">منوی کافه</a>
       </div>
@@ -44,6 +52,12 @@
           <p class="aff-hero-copy">
             با لینک اختصاصی و کد تخفیف شخصی خودت، هم از سفارش‌های آنلاین سایت و هم از سفارش‌های حضوری داخل کافه پورسانت شفاف بگیر؛ هر زمان خواستی نقدی تسویه کن یا با بونوس اضافه به اعتبار خرید کافه تبدیل کن.
           </p>
+          <div class="aff-hero-cta" x-show="!dashboard?.isAuthenticated">
+            <button type="button" class="aff-btn" @click="openLoginModal()">
+              ورود به پروفایل همکاری
+            </button>
+            <span class="aff-hero-cta-hint">قبلاً همکار فروش هستید؟ با شماره موبایل وارد شوید تا داشبورد و درآمدتان را ببینید.</span>
+          </div>
           <div class="aff-perks">
             <div class="aff-perk">
               <strong>پورسانت پلکانی</strong>
@@ -61,40 +75,53 @@
         </div>
 
         <!-- Auth / Apply Card -->
-        <div class="aff-card">
+        <div class="aff-card" id="aff-auth-card">
           <!-- Step A: OTP Verification -->
           <template x-if="!dashboard?.isAuthenticated">
             <div>
               <div class="aff-card-head">
-                <h2>ورود و ثبت درخواست همکاری</h2>
+                <h2>ورود به پروفایل همکاری / ثبت‌نام</h2>
                 <span class="aff-badge aff-badge--accent">تایید از طریق پیامک</span>
               </div>
+              <p class="aff-auth-lead">
+                اگر قبلاً همکار فروش شده‌اید، پس از ورود مستقیم وارد داشبورد و پروفایل خود می‌شوید؛ در غیر این صورت می‌توانید درخواست همکاری ثبت کنید.
+              </p>
 
               <div x-show="otpStep === 'phone'">
                 <div class="aff-field">
                   <label>شماره موبایل</label>
-                  <input type="tel" dir="ltr" placeholder="09123456789" x-model="otpPhone" @keydown.enter="requestOtp()">
-                  <small>کد تایید ۶ رقمی به این شماره ارسال می‌شود.</small>
+                  <input type="tel" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789" x-model="otpPhone" @keydown.enter="requestOtp()">
+                  <small>کد تایید ۶ رقمی به این شماره پیامک می‌شود.</small>
                 </div>
                 <div class="aff-field">
-                  <label>نام و نام خانوادگی (برای کاربران جدید)</label>
-                  <input type="text" placeholder="مثلاً علی محمدی" x-model="otpName">
+                  <label>نام و نام خانوادگی (اختیاری — ویژه کاربران جدید)</label>
+                  <input type="text" autocomplete="name" placeholder="مثلاً علی محمدی" x-model="otpName" @keydown.enter="requestOtp()">
                 </div>
                 <button type="button" class="aff-btn" style="width:100%" :disabled="otpBusy" @click="requestOtp()">
-                  <span x-text="otpBusy ? 'در حال ارسال...' : 'ارسال کد تایید پیامکی'"></span>
+                  <span x-text="otpBusy ? 'در حال ارسال...' : 'دریافت کد تایید و ورود'"></span>
                 </button>
               </div>
 
               <div x-show="otpStep === 'code'">
                 <div class="aff-field">
-                  <label>کد تایید پیامکی ارسال‌شده به <span dir="ltr" x-text="otpPhone"></span></label>
-                  <input type="text" dir="ltr" inputmode="numeric" placeholder="123456" x-model="otpCode" @keydown.enter="verifyOtp()">
+                  <label>کد تایید ارسال‌شده به <span dir="ltr" x-text="otpPhone"></span></label>
+                  <input type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" x-model="otpCode" @keydown.enter="verifyOtp()">
+                  <small x-show="otpDevHint" style="color:var(--aff-accent); font-weight:700;" x-text="otpDevHint"></small>
                 </div>
-                <div style="display:flex; gap:0.5rem;">
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                   <button type="button" class="aff-btn" style="flex:1" :disabled="otpBusy" @click="verifyOtp()">
-                    <span x-text="otpBusy ? 'در حال بررسی...' : 'تایید و ادامه'"></span>
+                    <span x-text="otpBusy ? 'در حال بررسی...' : 'تایید و ورود به پروفایل'"></span>
                   </button>
-                  <button type="button" class="aff-btn aff-btn--ghost" @click="otpStep = 'phone'">تغییر شماره</button>
+                  <button type="button" class="aff-btn aff-btn--ghost" @click="resetOtpToPhone()">تغییر شماره</button>
+                </div>
+                <div class="aff-otp-resend">
+                  <button
+                    type="button"
+                    class="aff-link-btn"
+                    :disabled="otpBusy || otpResendSeconds > 0"
+                    @click="requestOtp()"
+                    x-text="otpResendSeconds > 0 ? ('ارسال مجدد کد (' + formatNum(otpResendSeconds) + ' ثانیه)') : 'ارسال مجدد کد تایید'"
+                  ></button>
                 </div>
               </div>
             </div>
@@ -419,6 +446,93 @@
         </section>
       </div>
     </main>
+  </div>
+
+  <!-- Login Modal (accessible from top nav & hero CTA when logged out) -->
+  <div
+    x-cloak
+    x-show="loginModalOpen && !dashboard?.isAuthenticated"
+    class="aff-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="aff-login-modal-title"
+    @click.self="closeLoginModal()"
+    @keydown.escape.window="closeLoginModal()"
+  >
+    <div class="aff-modal">
+      <div class="aff-modal-head">
+        <div>
+          <h2 id="aff-login-modal-title">ورود به پروفایل همکاری در فروش</h2>
+          <p class="aff-modal-sub">با شماره موبایل خود وارد شوید تا داشبورد، کد تخفیف و درآمدتان نمایش داده شود.</p>
+        </div>
+        <button type="button" class="aff-modal-close" aria-label="بستن" @click="closeLoginModal()">✕</button>
+      </div>
+
+      <div x-show="otpStep === 'phone'">
+        <div class="aff-field">
+          <label for="aff-modal-phone">شماره موبایل</label>
+          <input
+            id="aff-modal-phone"
+            x-ref="modalPhoneInput"
+            type="tel"
+            dir="ltr"
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="09123456789"
+            x-model="otpPhone"
+            @keydown.enter="requestOtp()"
+          >
+          <small>کد تایید ۶ رقمی از طریق پیامک ارسال می‌شود.</small>
+        </div>
+        <div class="aff-field">
+          <label for="aff-modal-name">نام و نام خانوادگی (اختیاری — برای کاربران جدید)</label>
+          <input
+            id="aff-modal-name"
+            type="text"
+            autocomplete="name"
+            placeholder="مثلاً علی محمدی"
+            x-model="otpName"
+            @keydown.enter="requestOtp()"
+          >
+        </div>
+        <button type="button" class="aff-btn" style="width:100%" :disabled="otpBusy" @click="requestOtp()">
+          <span x-text="otpBusy ? 'در حال ارسال...' : 'ارسال کد تایید پیامکی'"></span>
+        </button>
+      </div>
+
+      <div x-show="otpStep === 'code'">
+        <div class="aff-field">
+          <label for="aff-modal-code">کد تایید ارسال‌شده به <span dir="ltr" x-text="otpPhone"></span></label>
+          <input
+            id="aff-modal-code"
+            x-ref="modalCodeInput"
+            type="text"
+            dir="ltr"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            placeholder="123456"
+            x-model="otpCode"
+            @keydown.enter="verifyOtp()"
+          >
+          <small x-show="otpDevHint" style="color:var(--aff-accent); font-weight:700;" x-text="otpDevHint"></small>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="aff-btn" style="flex:1" :disabled="otpBusy" @click="verifyOtp()">
+            <span x-text="otpBusy ? 'در حال بررسی...' : 'ورود به پروفایل'"></span>
+          </button>
+          <button type="button" class="aff-btn aff-btn--ghost" @click="resetOtpToPhone()">تغییر شماره</button>
+        </div>
+        <div class="aff-otp-resend">
+          <button
+            type="button"
+            class="aff-link-btn"
+            :disabled="otpBusy || otpResendSeconds > 0"
+            @click="requestOtp()"
+            x-text="otpResendSeconds > 0 ? ('ارسال مجدد کد (' + formatNum(otpResendSeconds) + ' ثانیه)') : 'ارسال مجدد کد تایید'"
+          ></button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Toast -->

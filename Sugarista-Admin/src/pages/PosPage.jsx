@@ -30,6 +30,7 @@ import {
   computeSplitPaymentSummary,
   findMissingRequiredOptionGroup,
   formatPrice,
+  getLinePricingSummary,
   orderToCart,
   parseNumericInput,
   resolveDefaultSizeKey,
@@ -583,12 +584,23 @@ function PosPrintModal({
                                 marginRight: 5,
                               }}
                             >
-                              رایگان
+                              {line.isPartialComplimentary
+                                ? `${line.complimentaryQuantityLabel || toPersianDigits(line.complimentaryQuantity)} عدد رایگان`
+                                : 'رایگان'}
                             </span>
                           ) : null}
                         </strong>
                         <span>
-                          {line.isComplimentary ? (
+                          {line.isPartialComplimentary ? (
+                            <>
+                              {line.originalLineTotal > 0 ? (
+                                <s style={{ color: '#777', marginLeft: 4 }}>
+                                  {formatPrice(line.originalLineTotal)}
+                                </s>
+                              ) : null}
+                              <strong>{formatPrice(line.lineTotal)} ت</strong>
+                            </>
+                          ) : line.isComplimentary ? (
                             <>
                               {line.originalLineTotal > 0 ? (
                                 <s style={{ color: '#777', marginLeft: 4 }}>
@@ -603,6 +615,11 @@ function PosPrintModal({
                         </span>
                       </div>
                       {line.descriptor ? <div className="pos-receipt-meta" style={{ paddingRight: 6 }}>{line.descriptor}</div> : null}
+                      {line.isPartialComplimentary ? (
+                        <div className="pos-receipt-meta" style={{ paddingRight: 6, fontSize: '0.74rem', color: '#333' }}>
+                          محاسبه شده: {line.billableQuantityLabel || toPersianDigits(line.billableQuantity)} عدد × {formatPrice(line.unitPrice)} ت · رایگان: {line.complimentaryQuantityLabel || toPersianDigits(line.complimentaryQuantity)} عدد (−{formatPrice(line.complimentarySavings)} ت)
+                        </div>
+                      ) : null}
                       {line.isComplimentary && line.complimentaryReason ? (
                         <div className="pos-receipt-meta" style={{ paddingRight: 6, fontWeight: 600 }}>
                           دلیل: {line.complimentaryReason}
@@ -1757,12 +1774,17 @@ export function PosPage() {
           method: 'POST',
           token: session.token,
           body: {
-            items: cart.map((line) => ({
-              menuItemId: line.menuItemId,
-              sizeKey: line.sizeKey || null,
-              quantity: Number(line.quantity) || 1,
-              unitPrice: Number(line.unitPrice) || 0,
-            })),
+            items: cart
+              .map((line) => {
+                const pricing = getLinePricingSummary(line)
+                return {
+                  menuItemId: line.menuItemId,
+                  sizeKey: line.sizeKey || null,
+                  quantity: pricing.billableQuantity,
+                  unitPrice: pricing.effectiveUnitPrice,
+                }
+              })
+              .filter((entry) => entry.quantity > 0),
             deliveryFee: Math.max(0, Number(deliveryFee) || 0),
             customerId: customerLookup?.customerId ?? null,
           },
@@ -1996,17 +2018,29 @@ export function PosPage() {
   function addToCart(line, replaceCartKey = null) {
     setCart((current) => {
       const oldEntry = replaceCartKey ? current.find((entry) => entry.cartKey === replaceCartKey) : null
-      const isComplimentary = Boolean(line.isComplimentary ?? oldEntry?.isComplimentary)
+      const qty = Math.max(1, Number(line.quantity) || 1)
+      const rawCompQty = Number(line.complimentaryQuantity ?? oldEntry?.complimentaryQuantity ?? 0)
+      const isCompFlag = Boolean(line.isComplimentary ?? oldEntry?.isComplimentary)
+      const complimentaryQuantity =
+        Number.isFinite(rawCompQty) && rawCompQty > 0
+          ? Math.min(qty, Math.floor(rawCompQty))
+          : isCompFlag
+            ? qty
+            : 0
+      const isComplimentary = complimentaryQuantity > 0
+      const isFullComp = complimentaryQuantity >= qty
       const complimentaryReason = isComplimentary
         ? (line.complimentaryReason ?? oldEntry?.complimentaryReason ?? '')
         : ''
       const rawCatalogUnitPrice = Number(line.originalUnitPrice ?? line.unitPrice) || 0
       const normalizedLine = {
         ...line,
+        quantity: qty,
         isComplimentary,
+        complimentaryQuantity,
         complimentaryReason,
         originalUnitPrice: rawCatalogUnitPrice,
-        unitPrice: isComplimentary ? 0 : rawCatalogUnitPrice,
+        unitPrice: isFullComp ? 0 : rawCatalogUnitPrice,
       }
       const cartKey = buildCartLineKey(
         normalizedLine.menuItemId,
@@ -2020,16 +2054,23 @@ export function PosPage() {
         const withoutOld = current.filter((entry) => entry.cartKey !== replaceCartKey)
         const existing = withoutOld.find((entry) => entry.cartKey === cartKey)
         if (existing) {
-          return withoutOld.map((entry) =>
-            entry.cartKey === cartKey
-              ? {
-                  ...entry,
-                  quantity: entry.quantity + normalizedLine.quantity,
-                  baristaNote: normalizedLine.baristaNote || entry.baristaNote,
-                  complimentaryReason: normalizedLine.complimentaryReason || entry.complimentaryReason,
-                }
-              : entry,
-          )
+          return withoutOld.map((entry) => {
+            if (entry.cartKey !== cartKey) return entry
+            const mergedQty = entry.quantity + normalizedLine.quantity
+            const existingComp = getLinePricingSummary(entry).complimentaryQuantity
+            const mergedComp = Math.min(mergedQty, existingComp + complimentaryQuantity)
+            const basePrice = Number(entry.originalUnitPrice ?? normalizedLine.originalUnitPrice) || 0
+            return {
+              ...entry,
+              quantity: mergedQty,
+              isComplimentary: mergedComp > 0,
+              complimentaryQuantity: mergedComp,
+              originalUnitPrice: basePrice,
+              unitPrice: mergedComp >= mergedQty ? 0 : basePrice,
+              baristaNote: normalizedLine.baristaNote || entry.baristaNote,
+              complimentaryReason: normalizedLine.complimentaryReason || entry.complimentaryReason,
+            }
+          })
         }
         return current.map((entry) =>
           entry.cartKey === replaceCartKey ? { ...entry, ...normalizedLine, cartKey } : entry,
@@ -2038,15 +2079,22 @@ export function PosPage() {
 
       const existing = current.find((entry) => entry.cartKey === cartKey)
       if (existing) {
-        return current.map((entry) =>
-          entry.cartKey === cartKey
-            ? {
-                ...entry,
-                quantity: entry.quantity + normalizedLine.quantity,
-                baristaNote: normalizedLine.baristaNote || entry.baristaNote,
-              }
-            : entry,
-        )
+        return current.map((entry) => {
+          if (entry.cartKey !== cartKey) return entry
+          const mergedQty = entry.quantity + normalizedLine.quantity
+          const existingComp = getLinePricingSummary(entry).complimentaryQuantity
+          const mergedComp = Math.min(mergedQty, existingComp + complimentaryQuantity)
+          const basePrice = Number(entry.originalUnitPrice ?? normalizedLine.originalUnitPrice) || 0
+          return {
+            ...entry,
+            quantity: mergedQty,
+            isComplimentary: mergedComp > 0,
+            complimentaryQuantity: mergedComp,
+            originalUnitPrice: basePrice,
+            unitPrice: mergedComp >= mergedQty ? 0 : basePrice,
+            baristaNote: normalizedLine.baristaNote || entry.baristaNote,
+          }
+        })
       }
 
       return [...current, { ...normalizedLine, cartKey }]
@@ -2058,9 +2106,23 @@ export function PosPage() {
   function updateLineQuantity(cartKey, delta) {
     setCart((current) =>
       current
-        .map((line) =>
-          line.cartKey === cartKey ? { ...line, quantity: line.quantity + delta } : line,
-        )
+        .map((line) => {
+          if (line.cartKey !== cartKey) return line
+          const nextQty = line.quantity + delta
+          if (nextQty <= 0) return { ...line, quantity: 0 }
+          const pricing = getLinePricingSummary(line)
+          if (!pricing.isComplimentary) {
+            return { ...line, quantity: nextQty }
+          }
+          const nextCompQty = Math.min(nextQty, pricing.complimentaryQuantity)
+          return {
+            ...line,
+            quantity: nextQty,
+            isComplimentary: nextCompQty > 0,
+            complimentaryQuantity: nextCompQty,
+            unitPrice: nextCompQty >= nextQty ? 0 : pricing.baseUnitPrice,
+          }
+        })
         .filter((line) => line.quantity > 0),
     )
   }
@@ -2071,12 +2133,17 @@ export function PosPage() {
     )
   }
 
-  function toggleLineComplimentary(cartKey) {
+  function updateLineComplimentaryQuantity(cartKey, nextRawCompQty) {
     setCart((current) => {
       const target = current.find((line) => line.cartKey === cartKey)
       if (!target) return current
-      const nextComp = !target.isComplimentary
-      const restoredPrice = Number(target.originalUnitPrice ?? target.unitPrice) || 0
+      const pricing = getLinePricingSummary(target)
+      const clampedCompQty = Math.max(
+        0,
+        Math.min(target.quantity, Math.floor(Number(nextRawCompQty) || 0)),
+      )
+      const nextComp = clampedCompQty > 0
+      const restoredPrice = pricing.baseUnitPrice
       const nextKey = buildCartLineKey(
         target.menuItemId,
         target.sizeKey,
@@ -2090,18 +2157,24 @@ export function PosPage() {
       if (existingSibling) {
         return current
           .filter((line) => line.cartKey !== cartKey)
-          .map((line) =>
-            line.cartKey === nextKey
-              ? {
-                  ...line,
-                  quantity: line.quantity + target.quantity,
-                  baristaNote: line.baristaNote || target.baristaNote,
-                  complimentaryReason: nextComp
-                    ? line.complimentaryReason || target.complimentaryReason || ''
-                    : '',
-                }
-              : line,
-          )
+          .map((line) => {
+            if (line.cartKey !== nextKey) return line
+            const mergedQty = line.quantity + target.quantity
+            const siblingComp = getLinePricingSummary(line).complimentaryQuantity
+            const mergedComp = nextComp ? Math.min(mergedQty, siblingComp + clampedCompQty) : 0
+            return {
+              ...line,
+              quantity: mergedQty,
+              isComplimentary: mergedComp > 0,
+              complimentaryQuantity: mergedComp,
+              originalUnitPrice: restoredPrice,
+              unitPrice: mergedComp >= mergedQty ? 0 : restoredPrice,
+              baristaNote: line.baristaNote || target.baristaNote,
+              complimentaryReason: nextComp
+                ? line.complimentaryReason || target.complimentaryReason || ''
+                : '',
+            }
+          })
       }
       return current.map((line) =>
         line.cartKey === cartKey
@@ -2109,13 +2182,27 @@ export function PosPage() {
               ...line,
               cartKey: nextKey,
               isComplimentary: nextComp,
+              complimentaryQuantity: clampedCompQty,
               originalUnitPrice: restoredPrice,
-              unitPrice: nextComp ? 0 : restoredPrice,
+              unitPrice: clampedCompQty >= target.quantity ? 0 : restoredPrice,
               complimentaryReason: nextComp ? (line.complimentaryReason ?? '') : '',
             }
           : line,
       )
     })
+  }
+
+  function toggleLineComplimentary(cartKey) {
+    const target = cart.find((line) => line.cartKey === cartKey)
+    if (!target) return
+    const pricing = getLinePricingSummary(target)
+    if (pricing.isComplimentary) {
+      updateLineComplimentaryQuantity(cartKey, 0)
+    } else {
+      // Default to 1 complimentary unit when qty > 1 so partial comps (e.g. 2 of 6) take minimal clicks,
+      // while qty === 1 makes the entire item free immediately.
+      updateLineComplimentaryQuantity(cartKey, 1)
+    }
   }
 
   function updateLineComplimentaryReason(cartKey, complimentaryReason) {
@@ -3919,11 +4006,10 @@ export function PosPage() {
                               menuItem.optionGroups?.length),
                         )
                         const missingRequired = findMissingRequiredOptionGroup(menuItem, line.optionIds)
-                        const isLineComp = Boolean(line.isComplimentary)
-                        const originalLineTotal =
-                          isLineComp && Number(line.originalUnitPrice) > 0
-                            ? Number(line.originalUnitPrice) * line.quantity
-                            : 0
+                        const linePricing = getLinePricingSummary(line)
+                        const isLineComp = linePricing.isComplimentary
+                        const isPartialComp = linePricing.isPartialComplimentary
+                        const originalLineTotal = isLineComp ? linePricing.originalLineTotal : 0
                         return (
                           <div
                             key={line.cartKey}
@@ -3942,7 +4028,11 @@ export function PosPage() {
                                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
                                     <h4>{line.name}</h4>
                                     {isLineComp ? (
-                                      <span className="pos-cart-comp-badge">رایگان</span>
+                                      <span className={`pos-cart-comp-badge ${isPartialComp ? 'pos-cart-comp-badge--partial' : ''}`}>
+                                        {isPartialComp
+                                          ? `🎁 ${toPersianNumber(linePricing.complimentaryQuantity)} از ${toPersianNumber(line.quantity)} رایگان`
+                                          : 'رایگان'}
+                                      </span>
                                     ) : null}
                                     {line.menuItemId ? (
                                       <RecipeQuickBadge
@@ -3966,11 +4056,16 @@ export function PosPage() {
                                             {formatPrice(originalLineTotal)}
                                           </s>
                                         ) : null}
-                                        <span>۰ <small>ت</small></span>
+                                        <span>
+                                          {linePricing.isFullComplimentary
+                                            ? '۰'
+                                            : formatPrice(linePricing.lineTotal)}{' '}
+                                          <small>ت</small>
+                                        </span>
                                       </>
                                     ) : (
                                       <>
-                                        {formatPrice(line.unitPrice * line.quantity)} <small>ت</small>
+                                        {formatPrice(linePricing.lineTotal)} <small>ت</small>
                                       </>
                                     )}
                                   </strong>
@@ -3990,9 +4085,11 @@ export function PosPage() {
                                     </span>
                                   ))}
                                   <small className="pos-cart-unit-price">
-                                    {isLineComp
-                                      ? `رایگان${Number(line.originalUnitPrice) > 0 ? ` (اصلی: ${formatPrice(line.originalUnitPrice)})` : ''}`
-                                      : `واحد: ${formatPrice(line.unitPrice)}`}
+                                    {isPartialComp
+                                      ? `${toPersianNumber(linePricing.billableQuantity)} حساب شده × ${formatPrice(linePricing.baseUnitPrice)} · ${toPersianNumber(linePricing.complimentaryQuantity)} رایگان (−${formatPrice(linePricing.complimentarySavings)})`
+                                      : isLineComp
+                                        ? `رایگان${linePricing.baseUnitPrice > 0 ? ` (اصلی: ${formatPrice(linePricing.baseUnitPrice)})` : ''}`
+                                        : `واحد: ${formatPrice(linePricing.baseUnitPrice)}`}
                                   </small>
                                 </div>
                               </div>
@@ -4025,9 +4122,13 @@ export function PosPage() {
                                     type="button"
                                     className={`pos-note-toggle-btn pos-comp-toggle-btn ${isLineComp ? 'active' : ''}`}
                                     onClick={() => toggleLineComplimentary(line.cartKey)}
-                                    title={isLineComp ? 'بازگرداندن قیمت عادی آیتم' : 'صفر کردن مبلغ این آیتم (رایگان برای مشتری)'}
+                                    title={isLineComp ? 'بازگرداندن قیمت عادی کل آیتم' : 'رایگان کردن یک یا چند عدد از این آیتم برای مشتری'}
                                   >
-                                    {isLineComp ? '✓ رایگان' : '🎁 رایگان'}
+                                    {isPartialComp
+                                      ? `✓ ${toPersianNumber(linePricing.complimentaryQuantity)}/${toPersianNumber(line.quantity)} رایگان`
+                                      : isLineComp
+                                        ? '✓ رایگان'
+                                        : '🎁 رایگان'}
                                   </button>
                                 ) : null}
                                 {canEditOptions ? (
@@ -4066,6 +4167,63 @@ export function PosPage() {
 
                             {isLineComp ? (
                               <div className="pos-line-comp-box">
+                                {line.quantity > 1 ? (
+                                  <div className="pos-line-comp-qty-row">
+                                    <span className="pos-line-comp-qty-label">تعداد رایگان:</span>
+                                    <div className="pos-comp-qty-stepper">
+                                      <button
+                                        type="button"
+                                        className="pos-comp-qty-btn"
+                                        onClick={() =>
+                                          updateLineComplimentaryQuantity(
+                                            line.cartKey,
+                                            linePricing.complimentaryQuantity - 1,
+                                          )
+                                        }
+                                        aria-label="کاهش تعداد رایگان"
+                                      >
+                                        −
+                                      </button>
+                                      <span className="pos-comp-qty-val">
+                                        <strong>{toPersianNumber(linePricing.complimentaryQuantity)}</strong>
+                                        <small> از {toPersianNumber(line.quantity)}</small>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="pos-comp-qty-btn"
+                                        disabled={linePricing.complimentaryQuantity >= line.quantity}
+                                        onClick={() =>
+                                          updateLineComplimentaryQuantity(
+                                            line.cartKey,
+                                            linePricing.complimentaryQuantity + 1,
+                                          )
+                                        }
+                                        aria-label="افزایش تعداد رایگان"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className="pos-line-comp-quick-btn"
+                                      onClick={() =>
+                                        updateLineComplimentaryQuantity(
+                                          line.cartKey,
+                                          linePricing.isFullComplimentary ? 1 : line.quantity,
+                                        )
+                                      }
+                                    >
+                                      {linePricing.isFullComplimentary
+                                        ? 'فقط ۱ عدد'
+                                        : `همه (${toPersianNumber(line.quantity)})`}
+                                    </button>
+                                    {linePricing.complimentarySavings > 0 ? (
+                                      <span className="pos-line-comp-savings">
+                                        −{formatPrice(linePricing.complimentarySavings)} ت
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : null}
                                 <input
                                   type="text"
                                   maxLength={250}

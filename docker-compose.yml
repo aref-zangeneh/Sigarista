@@ -107,6 +107,8 @@ services:
       - ./Sugarista-Theme/index.html:/usr/share/nginx/html/index.html:ro
       - ./Sugarista-Theme/menu.html:/usr/share/nginx/html/menu.html:ro
       - ./Sugarista-Theme/assets:/usr/share/nginx/html/assets:ro
+      - ./Sugarista-Theme/track:/usr/share/nginx/html/track:ro
+      - ./Sugarista-Theme/checkout:/usr/share/nginx/html/checkout:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
       interval: 10s

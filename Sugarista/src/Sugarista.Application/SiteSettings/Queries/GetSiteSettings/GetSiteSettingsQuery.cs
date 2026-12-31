@@ -145,6 +145,16 @@ public record SiteSettingsDto
     public string SeasonalThemeBannerText { get; init; } = string.Empty;
     public bool SeasonalThemeParticlesEnabled { get; init; } = true;
     public bool HideUnavailableItemsInPublicMenu { get; init; }
+    public double? CafeLatitude { get; init; }
+    public double? CafeLongitude { get; init; }
+    public string NeshanWebMapKey { get; init; } = string.Empty;
+    public bool ShowMapRoutingInFooter { get; init; } = true;
+    public string DeliveryDistanceCalculationMode { get; init; } = "NeshanWithFallback";
+    public string DeliveryVehicleType { get; init; } = "motorcycle";
+    public decimal DefaultDeliveryRadiusKm { get; init; } = 4.0m;
+    public string DeliveryRestrictionModel { get; init; } = "Hybrid";
+    public string? NeshanNavigationUrl { get; init; }
+    public string? GoogleMapsNavigationUrl { get; init; }
     /// <summary>Server-evaluated effective theme key ("default" when disabled or outside scheduled window).</summary>
     public string ActiveSeasonalThemeKey { get; init; } = "default";
     public ResolvedReceiptLayout? ReceiptLayout { get; init; }
@@ -295,7 +305,15 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
                 SeasonalThemeEndsAt = settings.SeasonalThemeEndsAt,
                 SeasonalThemeBannerText = settings.SeasonalThemeBannerText,
                 SeasonalThemeParticlesEnabled = settings.SeasonalThemeParticlesEnabled,
-                HideUnavailableItemsInPublicMenu = settings.HideUnavailableItemsInPublicMenu
+                HideUnavailableItemsInPublicMenu = settings.HideUnavailableItemsInPublicMenu,
+                CafeLatitude = settings.CafeLatitude,
+                CafeLongitude = settings.CafeLongitude,
+                NeshanWebMapKey = settings.NeshanWebMapKey,
+                ShowMapRoutingInFooter = settings.ShowMapRoutingInFooter,
+                DeliveryDistanceCalculationMode = settings.DeliveryDistanceCalculationMode,
+                DeliveryVehicleType = settings.DeliveryVehicleType,
+                DefaultDeliveryRadiusKm = settings.DefaultDeliveryRadiusKm,
+                DeliveryRestrictionModel = settings.DeliveryRestrictionModel
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -335,12 +353,21 @@ public class GetSiteSettingsQueryHandler : IRequestHandler<GetSiteSettingsQuery,
             _dbContext,
             cancellationToken);
 
+        var neshanNav = settings.CafeLatitude.HasValue && settings.CafeLongitude.HasValue
+            ? Sugarista.Application.Locations.GeoMath.BuildNeshanNavigationUrl(settings.CafeLatitude.Value, settings.CafeLongitude.Value)
+            : null;
+        var googleNav = settings.CafeLatitude.HasValue && settings.CafeLongitude.HasValue
+            ? Sugarista.Application.Locations.GeoMath.BuildGoogleMapsNavigationUrl(settings.CafeLatitude.Value, settings.CafeLongitude.Value)
+            : null;
+
         return settings with
         {
             ActiveSeasonalThemeKey = activeSeasonalKey,
             IsOnlineOrderingAvailable = isOnlineOrderingAvailable,
             ReceiptLayout = ReceiptLayoutJsonParser.Parse(receiptLayoutJson),
-            MenuTooltips = menuTooltips
+            MenuTooltips = menuTooltips,
+            NeshanNavigationUrl = neshanNav,
+            GoogleMapsNavigationUrl = googleNav
         };
     }
 }

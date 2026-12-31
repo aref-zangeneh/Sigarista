@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Locations;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.DeliveryMethods.Commands.UpsertDeliveryMethod;
@@ -15,7 +16,12 @@ public record UpsertDeliveryMethodCommand(
     string? Description,
     int DisplayOrder,
     bool IsActive,
-    IReadOnlyList<DeliveryMethodPackagingRequest>? Packagings) : IRequest<Guid>;
+    IReadOnlyList<DeliveryMethodPackagingRequest>? Packagings,
+    string? FulfillmentType = null,
+    bool? IsAvailableOnline = null,
+    bool? RequiresAddress = null,
+    bool? RequiresCustomerLogin = null,
+    DeliveryMethodRules? Rules = null) : IRequest<Guid>;
 
 public class UpsertDeliveryMethodCommandValidator : AbstractValidator<UpsertDeliveryMethodCommand>
 {
@@ -79,6 +85,16 @@ public class UpsertDeliveryMethodCommandHandler : IRequestHandler<UpsertDelivery
             }
         }
 
+        var parsedType = Enum.TryParse<DeliveryFulfillmentType>(request.FulfillmentType, ignoreCase: true, out var ft)
+            ? ft
+            : DeliveryFulfillmentType.Courier;
+        var isAvailableOnline = request.IsAvailableOnline ?? true;
+        var requiresAddress = request.RequiresAddress ?? (parsedType is not (DeliveryFulfillmentType.Pickup or DeliveryFulfillmentType.DineIn));
+        var requiresLogin = request.RequiresCustomerLogin ?? (parsedType is not (DeliveryFulfillmentType.Pickup or DeliveryFulfillmentType.DineIn));
+        var normalizedRulesJson = request.Rules is not null
+            ? request.Rules.Normalize(parsedType).Serialize()
+            : null;
+
         DeliveryMethod method;
         if (request.Id.HasValue)
         {
@@ -101,7 +117,12 @@ public class UpsertDeliveryMethodCommandHandler : IRequestHandler<UpsertDelivery
                 request.DeliveryFee,
                 request.Description,
                 request.DisplayOrder,
-                request.IsActive);
+                request.IsActive,
+                request.FulfillmentType is not null ? parsedType : method.FulfillmentType,
+                request.IsAvailableOnline ?? method.IsAvailableOnline,
+                request.RequiresAddress ?? method.RequiresAddress,
+                request.RequiresCustomerLogin ?? method.RequiresCustomerLogin,
+                request.Rules is not null ? normalizedRulesJson : method.RulesJson);
         }
         else
         {
@@ -119,7 +140,12 @@ public class UpsertDeliveryMethodCommandHandler : IRequestHandler<UpsertDelivery
                 request.DeliveryFee,
                 request.Description,
                 request.DisplayOrder,
-                request.IsActive);
+                request.IsActive,
+                parsedType,
+                isAvailableOnline,
+                requiresAddress,
+                requiresLogin,
+                normalizedRulesJson ?? DeliveryMethodRules.CreateDefault(parsedType).Serialize());
             _dbContext.DeliveryMethods.Add(method);
         }
 

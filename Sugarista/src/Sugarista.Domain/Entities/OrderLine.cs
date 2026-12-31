@@ -30,7 +30,8 @@ public class OrderLine : BaseEntity
         string? bundleSnapshotJson = null,
         bool isComplimentary = false,
         string? complimentaryReason = null,
-        decimal? originalUnitPrice = null)
+        decimal? originalUnitPrice = null,
+        int complimentaryQuantity = 0)
     {
         if (orderId == Guid.Empty)
         {
@@ -62,6 +63,11 @@ public class OrderLine : BaseEntity
             throw new DomainException("Order line original unit price must be greater than or equal to zero.");
         }
 
+        if (complimentaryQuantity < 0 || complimentaryQuantity > quantity)
+        {
+            throw new DomainException("تعداد آیتم رایگان نمی‌تواند منفی یا بیشتر از تعداد کل آیتم باشد.");
+        }
+
         OrderId = orderId;
         MenuItemId = menuItemId;
         PersianName = persianName.Trim();
@@ -69,16 +75,33 @@ public class OrderLine : BaseEntity
         SizeKey = string.IsNullOrWhiteSpace(sizeKey) ? null : sizeKey.Trim().ToLowerInvariant();
         SizeLabel = string.IsNullOrWhiteSpace(sizeLabel) ? null : sizeLabel.Trim();
         Quantity = quantity;
-        IsComplimentary = isComplimentary;
-        if (isComplimentary)
+
+        var resolvedCompQty = complimentaryQuantity > 0
+            ? complimentaryQuantity
+            : (isComplimentary ? quantity : 0);
+
+        if (resolvedCompQty > 0)
         {
-            OriginalUnitPrice = originalUnitPrice ?? unitPrice;
+            var baseCatalogPrice = originalUnitPrice ?? unitPrice;
+            IsComplimentary = true;
+            ComplimentaryQuantity = resolvedCompQty;
+            OriginalUnitPrice = baseCatalogPrice;
             ComplimentaryReason = string.IsNullOrWhiteSpace(complimentaryReason) ? null : complimentaryReason.Trim();
-            UnitPrice = 0m;
-            LineTotal = 0m;
+            if (resolvedCompQty >= quantity)
+            {
+                UnitPrice = 0m;
+                LineTotal = 0m;
+            }
+            else
+            {
+                UnitPrice = baseCatalogPrice;
+                LineTotal = baseCatalogPrice * (quantity - resolvedCompQty);
+            }
         }
         else
         {
+            IsComplimentary = false;
+            ComplimentaryQuantity = 0;
             OriginalUnitPrice = null;
             ComplimentaryReason = null;
             UnitPrice = unitPrice;
@@ -164,8 +187,20 @@ public class OrderLine : BaseEntity
 
     public string? BaristaNote { get; private set; }
 
-    /// <summary>True when this specific item line was zero-priced (complimentary/free) for the customer in POS.</summary>
+    /// <summary>True when all or part of this item line was zero-priced (complimentary/free) for the customer in POS.</summary>
     public bool IsComplimentary { get; private set; }
+
+    /// <summary>Number of complimentary (free) units on this line (0..Quantity). Supports partial comps such as 2 free out of 6.</summary>
+    public int ComplimentaryQuantity { get; private set; }
+
+    /// <summary>Effective complimentary unit count, backward-compatible with legacy full-comp rows where ComplimentaryQuantity is 0.</summary>
+    public int EffectiveComplimentaryQuantity =>
+        ComplimentaryQuantity > 0
+            ? Math.Min(ComplimentaryQuantity, Quantity)
+            : (IsComplimentary ? Quantity : 0);
+
+    /// <summary>Billable (paid) units on this line: Quantity - EffectiveComplimentaryQuantity.</summary>
+    public int BillableQuantity => Math.Max(0, Quantity - EffectiveComplimentaryQuantity);
 
     /// <summary>Optional cashier/admin reason explaining why this line was given free of charge.</summary>
     public string? ComplimentaryReason { get; private set; }
@@ -173,18 +208,33 @@ public class OrderLine : BaseEntity
     /// <summary>Snapshot of the original catalog unit price before zeroing out a complimentary line.</summary>
     public decimal? OriginalUnitPrice { get; private set; }
 
-    public void MarkAsComplimentary(decimal originalUnitPrice, string? reason = null)
+    public void MarkAsComplimentary(decimal originalUnitPrice, string? reason = null, int? complimentaryQuantity = null)
     {
         if (originalUnitPrice < 0)
         {
             throw new DomainException("Order line original unit price must be greater than or equal to zero.");
         }
 
+        var compQty = complimentaryQuantity ?? Quantity;
+        if (compQty <= 0 || compQty > Quantity)
+        {
+            throw new DomainException("تعداد آیتم رایگان باید بین ۱ تا تعداد کل آیتم باشد.");
+        }
+
         IsComplimentary = true;
+        ComplimentaryQuantity = compQty;
         OriginalUnitPrice = originalUnitPrice;
         ComplimentaryReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
-        UnitPrice = 0m;
-        LineTotal = 0m;
+        if (compQty >= Quantity)
+        {
+            UnitPrice = 0m;
+            LineTotal = 0m;
+        }
+        else
+        {
+            UnitPrice = originalUnitPrice;
+            LineTotal = originalUnitPrice * (Quantity - compQty);
+        }
     }
 
     public void ClearComplimentary(decimal unitPrice)
@@ -195,6 +245,7 @@ public class OrderLine : BaseEntity
         }
 
         IsComplimentary = false;
+        ComplimentaryQuantity = 0;
         OriginalUnitPrice = null;
         ComplimentaryReason = null;
         UnitPrice = unitPrice;
@@ -221,8 +272,27 @@ public class OrderLine : BaseEntity
             throw new DomainException("Order line quantity must be greater than zero.");
         }
 
+        var prevComp = EffectiveComplimentaryQuantity;
         Quantity = quantity;
-        LineTotal = UnitPrice * quantity;
+        if (prevComp > 0)
+        {
+            ComplimentaryQuantity = Math.Min(prevComp, quantity);
+            var basePrice = OriginalUnitPrice ?? UnitPrice;
+            if (ComplimentaryQuantity >= quantity)
+            {
+                UnitPrice = 0m;
+                LineTotal = 0m;
+            }
+            else
+            {
+                UnitPrice = basePrice;
+                LineTotal = basePrice * (quantity - ComplimentaryQuantity);
+            }
+        }
+        else
+        {
+            LineTotal = UnitPrice * quantity;
+        }
     }
 
     public void UpdateUnitPrice(decimal unitPrice)
@@ -233,7 +303,7 @@ public class OrderLine : BaseEntity
         }
 
         UnitPrice = unitPrice;
-        LineTotal = unitPrice * Quantity;
+        LineTotal = unitPrice * BillableQuantity;
     }
 
     public void MarkInventoryDeducted(int quantity)

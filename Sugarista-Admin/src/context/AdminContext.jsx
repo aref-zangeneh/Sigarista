@@ -689,6 +689,7 @@ export function AdminProvider({ children }) {
           customDrinkSummary: line.customDrinkSummary ?? [],
           customDrink: line.customDrink ?? null,
           isComplimentary: Boolean(line.isComplimentary),
+          complimentaryQuantity: Number(line.complimentaryQuantity) || (line.isComplimentary ? line.quantity : 0),
           complimentaryReason: line.complimentaryReason ?? null,
           originalUnitPrice: line.originalUnitPrice ?? null,
           remove: false,
@@ -709,15 +710,25 @@ export function AdminProvider({ children }) {
   function updateOrderLineQuantity(lineId, quantity) {
     setOrderEditForm((current) => ({
       ...current,
-      lines: current.lines.map((line) =>
-        line.id === lineId
-          ? {
-              ...line,
-              quantity: Math.max(1, Number(quantity) || 1),
-              lineTotal: line.unitPrice * Math.max(1, Number(quantity) || 1),
-            }
-          : line,
-      ),
+      lines: current.lines.map((line) => {
+        if (line.id !== lineId) return line
+        const nextQty = Math.max(1, Number(quantity) || 1)
+        const prevCompQty = line.isComplimentary
+          ? Math.min(nextQty, Number(line.complimentaryQuantity) || nextQty)
+          : 0
+        const billableQty = Math.max(0, nextQty - prevCompQty)
+        const basePrice =
+          line.isComplimentary && Number(line.originalUnitPrice) > 0
+            ? Number(line.originalUnitPrice)
+            : Number(line.unitPrice) || 0
+        return {
+          ...line,
+          quantity: nextQty,
+          complimentaryQuantity: prevCompQty,
+          unitPrice: line.isComplimentary && prevCompQty >= nextQty ? 0 : basePrice,
+          lineTotal: basePrice * billableQty,
+        }
+      }),
     }))
   }
 

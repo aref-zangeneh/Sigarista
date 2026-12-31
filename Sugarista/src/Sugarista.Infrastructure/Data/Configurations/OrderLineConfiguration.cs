@@ -52,6 +52,9 @@ public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
         builder.Property(l => l.IsComplimentary)
             .HasDefaultValue(false);
 
+        builder.Property(l => l.ComplimentaryQuantity)
+            .HasDefaultValue(0);
+
         builder.Property(l => l.ComplimentaryReason)
             .HasMaxLength(250);
 

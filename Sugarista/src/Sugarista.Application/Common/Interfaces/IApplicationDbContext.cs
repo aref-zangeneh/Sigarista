@@ -40,6 +40,8 @@ public interface IApplicationDbContext
 
     DbSet<Sugarista.Domain.Entities.Customer> Customers { get; }
 
+    DbSet<Sugarista.Domain.Entities.CustomerAddress> CustomerAddresses { get; }
+
     DbSet<Sugarista.Domain.Entities.CustomerSession> CustomerSessions { get; }
     DbSet<Sugarista.Domain.Entities.CustomerOtpCode> CustomerOtpCodes { get; }
 

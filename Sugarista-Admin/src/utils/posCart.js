@@ -10,6 +10,47 @@ export function formatPrice(value) {
   return amount.toLocaleString('fa-IR')
 }
 
+export function getLinePricingSummary(line) {
+  const quantity = Math.max(1, Number(line?.quantity) || 1)
+  const rawCompQty = Number(line?.complimentaryQuantity ?? 0)
+  const complimentaryQuantity =
+    Number.isFinite(rawCompQty) && rawCompQty > 0
+      ? Math.min(quantity, Math.floor(rawCompQty))
+      : line?.isComplimentary
+        ? quantity
+        : 0
+  const isComplimentary = complimentaryQuantity > 0
+  const isFullComplimentary = complimentaryQuantity >= quantity
+  const isPartialComplimentary = complimentaryQuantity > 0 && complimentaryQuantity < quantity
+  const billableQuantity = Math.max(0, quantity - complimentaryQuantity)
+  const rawOrig = Number(line?.originalUnitPrice)
+  const rawUnit = Number(line?.unitPrice)
+  const baseUnitPrice =
+    Number.isFinite(rawOrig) && rawOrig > 0
+      ? rawOrig
+      : Number.isFinite(rawUnit) && rawUnit >= 0
+        ? rawUnit
+        : 0
+  const effectiveUnitPrice = isFullComplimentary ? 0 : baseUnitPrice
+  const originalLineTotal = baseUnitPrice * quantity
+  const complimentarySavings = baseUnitPrice * complimentaryQuantity
+  const lineTotal = baseUnitPrice * billableQuantity
+
+  return {
+    quantity,
+    complimentaryQuantity,
+    billableQuantity,
+    isComplimentary,
+    isFullComplimentary,
+    isPartialComplimentary,
+    baseUnitPrice,
+    effectiveUnitPrice,
+    originalLineTotal,
+    complimentarySavings,
+    lineTotal,
+  }
+}
+
 export function buildCartLineKey(
   menuItemId,
   sizeKey,
@@ -333,18 +374,22 @@ export function buildUpsertPayload({
             note: l.note ?? null,
           }))
         : null,
-    items: cart.map((line) => ({
-      menuItemId: line.menuItemId,
-      sizeKey: line.sizeKey,
-      quantity: line.quantity,
-      modifierIds: line.modifierIds ?? [],
-      optionIds: line.optionIds ?? [],
-      baristaNote: line.baristaNote?.trim() || null,
-      payerKey: line.payerKey ?? null,
-      payerLabel: line.payerLabel ?? null,
-      isComplimentary: Boolean(line.isComplimentary),
-      complimentaryReason: line.isComplimentary ? (line.complimentaryReason?.trim() || null) : null,
-    })),
+    items: cart.map((line) => {
+      const pricing = getLinePricingSummary(line)
+      return {
+        menuItemId: line.menuItemId,
+        sizeKey: line.sizeKey,
+        quantity: line.quantity,
+        modifierIds: line.modifierIds ?? [],
+        optionIds: line.optionIds ?? [],
+        baristaNote: line.baristaNote?.trim() || null,
+        payerKey: line.payerKey ?? null,
+        payerLabel: line.payerLabel ?? null,
+        isComplimentary: pricing.isComplimentary,
+        complimentaryQuantity: pricing.complimentaryQuantity,
+        complimentaryReason: pricing.isComplimentary ? (line.complimentaryReason?.trim() || null) : null,
+      }
+    }),
     action,
     isSplitBill: splitBill,
     splitBillMode: splitBill ? splitBillMode : null,
@@ -415,10 +460,10 @@ export function computeManualDiscount(baseAmount, type = 'Amount', rawValue = 0)
 }
 
 export function computeCartTotals(cart, deliveryFee = 0) {
-  const itemsTotal = cart.reduce((total, line) => total + line.unitPrice * line.quantity, 0)
+  const itemsTotal = cart.reduce((total, line) => total + getLinePricingSummary(line).lineTotal, 0)
   // unit prices carry no modifier charge, so tax base matches the backend line total exactly
   const taxTotal = cart.reduce(
-    (total, line) => total + (line.unitPrice * line.quantity * (line.taxPercent ?? 0)) / 100,
+    (total, line) => total + (getLinePricingSummary(line).lineTotal * (line.taxPercent ?? 0)) / 100,
     0,
   )
   return {
@@ -477,7 +522,22 @@ export function orderToCart(order, menuItems) {
       ? resolvedOptions
       : (line.optionLabels?.map((label) => ({ optionName: label })) ?? [])
 
-    const isComplimentary = Boolean(line.isComplimentary)
+    const rawCompQty = Number(line.complimentaryQuantity ?? 0)
+    const complimentaryQuantity =
+      Number.isFinite(rawCompQty) && rawCompQty > 0
+        ? Math.min(line.quantity, Math.floor(rawCompQty))
+        : line.isComplimentary
+          ? line.quantity
+          : 0
+    const isComplimentary = complimentaryQuantity > 0
+    const isFullComp = complimentaryQuantity >= line.quantity
+    const originalUnitPrice =
+      line.originalUnitPrice != null
+        ? Number(line.originalUnitPrice)
+        : isFullComp
+          ? resolveItemPrice(menuItem ?? {}, line.sizeKey)
+          : Number(line.unitPrice) || 0
+
     return {
       cartKey: buildCartLineKey(
         line.menuItemId,
@@ -492,14 +552,10 @@ export function orderToCart(order, menuItems) {
       sizeKey: line.sizeKey,
       sizeLabel: line.sizeLabel,
       quantity: line.quantity,
-      unitPrice: isComplimentary ? 0 : line.unitPrice,
-      originalUnitPrice:
-        line.originalUnitPrice != null
-          ? Number(line.originalUnitPrice)
-          : isComplimentary
-            ? resolveItemPrice(menuItem ?? {}, line.sizeKey)
-            : Number(line.unitPrice) || 0,
+      unitPrice: isFullComp ? 0 : originalUnitPrice,
+      originalUnitPrice,
       isComplimentary,
+      complimentaryQuantity,
       complimentaryReason: line.complimentaryReason ?? '',
       taxPercent: line.taxPercent ?? menuItem?.taxPercent ?? 0,
       modifierIds: line.modifierIds ?? [],

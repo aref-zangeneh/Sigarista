@@ -113,7 +113,8 @@ public static class PosOrderMapper
             BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson),
             line.IsComplimentary,
             line.ComplimentaryReason,
-            line.OriginalUnitPrice);
+            line.OriginalUnitPrice,
+            line.EffectiveComplimentaryQuantity);
     }
 
     public static PosOrderSummaryDto ToSummary(

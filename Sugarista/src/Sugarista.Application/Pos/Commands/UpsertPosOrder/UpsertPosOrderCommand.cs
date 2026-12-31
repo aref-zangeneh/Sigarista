@@ -67,7 +67,8 @@ public record PosOrderLineRequest(
     DrinkBuilderLineRequest? CustomDrink = null,
     IReadOnlyCollection<Guid>? OptionIds = null,
     bool IsComplimentary = false,
-    string? ComplimentaryReason = null);
+    string? ComplimentaryReason = null,
+    int ComplimentaryQuantity = 0);
 
 public record UpsertPosOrderCommand(
     Guid? OrderId,
@@ -152,6 +153,10 @@ public class UpsertPosOrderCommandValidator : AbstractValidator<UpsertPosOrderCo
             item.RuleFor(i => i.Quantity).GreaterThan(0);
             item.RuleFor(i => i.BaristaNote).MaximumLength(500);
             item.RuleFor(i => i.ComplimentaryReason).MaximumLength(250);
+            item.RuleFor(i => i.ComplimentaryQuantity)
+                .GreaterThanOrEqualTo(0)
+                .Must((i, compQty) => compQty <= i.Quantity)
+                .WithMessage("تعداد آیتم رایگان نمی‌تواند از تعداد کل آیتم بیشتر باشد.");
         });
         RuleFor(c => c.ServiceType)
             .Must(value => Enum.TryParse<PosServiceType>(value, true, out _))
@@ -282,9 +287,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         var splitBillMode = ResolveSplitBillMode(request);
         var isSplitBill = splitBillMode != SplitBillMode.Single;
         var resolvedLines = await ResolveLinesAsync(request.Items, cancellationToken);
-        var itemsTotal = resolvedLines.Sum(line => line.resolved.UnitPrice * line.resolved.Quantity);
+        var itemsTotal = resolvedLines.Sum(line => line.resolved.UnitPrice * Math.Max(0, line.resolved.Quantity - line.compQty));
         var taxTotal = resolvedLines.Sum(line =>
-            Math.Round(line.resolved.UnitPrice * line.resolved.Quantity * line.resolved.TaxPercent / 100m, 2));
+            Math.Round(line.resolved.UnitPrice * Math.Max(0, line.resolved.Quantity - line.compQty) * line.resolved.TaxPercent / 100m, 2));
 
         Domain.Entities.DeliveryMethod? deliveryMethod = null;
         if (request.DeliveryMethodId.HasValue)
@@ -380,9 +385,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 splitBillMode,
                 request.GuestCount);
 
-            foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
+            foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty) in resolvedLines)
             {
-                order.AddLine(CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice));
+                order.AddLine(CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty));
             }
 
             if (isSplitBill && request.SplitShares is { Count: > 0 })
@@ -498,12 +503,13 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             }
 
             var discountLines = resolvedLines
+                .Where(entry => entry.resolved.Quantity - entry.compQty > 0)
                 .Select(entry => new DiscountLineInput(
                     entry.resolved.MenuItemId,
                     entry.resolved.CategoryId,
                     entry.resolved.PersianName,
                     entry.resolved.SizeKey,
-                    entry.resolved.Quantity,
+                    entry.resolved.Quantity - entry.compQty,
                     entry.resolved.UnitPrice,
                     entry.request.PayerKey))
                 .ToList();
@@ -717,7 +723,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 var eligibleLines = resolvedLines
                     .Where(line => cupCategories.Count == 0 || cupCategories.Contains(line.resolved.CategoryId))
                     .ToList();
-                var eligibleAmount = eligibleLines.Sum(line => line.resolved.UnitPrice * line.resolved.Quantity);
+                var eligibleAmount = eligibleLines.Sum(line => line.resolved.UnitPrice * Math.Max(0, line.resolved.Quantity - line.compQty));
                 var cupDiscount = Math.Min(siteSettings.PersonalCupDiscountAmount, eligibleAmount);
                 if (cupDiscount > 0)
                 {
@@ -725,7 +731,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                         .GroupBy(line => line.resolved.CategoryId)
                         .Select(group => new DiscountScopeAmount(
                             group.Key,
-                            group.Sum(line => line.resolved.UnitPrice * line.resolved.Quantity)))
+                            group.Sum(line => line.resolved.UnitPrice * Math.Max(0, line.resolved.Quantity - line.compQty))))
                         .ToList();
 
                     discountTracker.Apply(
@@ -748,11 +754,13 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                 {
                     var plan = SubscriptionService.PlanRedemption(
                         subscription,
-                        resolvedLines.Select(line => (
-                            line.resolved.MenuItemId,
-                            line.resolved.Quantity,
-                            line.resolved.UnitPrice,
-                            (IReadOnlyCollection<Guid>)new[] { line.resolved.CategoryId })));
+                        resolvedLines
+                            .Where(line => line.resolved.Quantity - line.compQty > 0)
+                            .Select(line => (
+                                line.resolved.MenuItemId,
+                                line.resolved.Quantity - line.compQty,
+                                line.resolved.UnitPrice,
+                                (IReadOnlyCollection<Guid>)new[] { line.resolved.CategoryId })));
 
                     var unitsToConsume = 0;
                     foreach (var unit in plan.Units)
@@ -1595,7 +1603,7 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
     private async Task ReplaceLinesAsync(
         Order order,
-        IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)> resolvedLines,
+        IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice, int compQty)> resolvedLines,
         CancellationToken cancellationToken)
     {
         foreach (var existingLine in order.Lines.ToList())
@@ -1614,9 +1622,9 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
 
         order.Lines.Clear();
 
-        foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
+        foreach (var (resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty) in resolvedLines)
         {
-            var line = CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice);
+            var line = CreateLine(order.Id, resolved, lineRequest, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty);
             order.AddLine(line);
             _dbContext.OrderLines.Add(line);
         }
@@ -1629,7 +1637,8 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
         DrinkBuilderSnapshot? snapshot,
         MenuItemOptionSnapshot? optionSnapshot,
         string? bundleSnapshotJson,
-        decimal? originalUnitPrice) =>
+        decimal? originalUnitPrice,
+        int compQty) =>
         new(
             orderId,
             resolved.MenuItemId,
@@ -1649,11 +1658,12 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
             resolved.OptionLabels,
             optionSnapshot is { Components.Count: > 0 } ? MenuItemOptionPricing.Serialize(optionSnapshot) : null,
             bundleSnapshotJson,
-            lineRequest.IsComplimentary,
-            lineRequest.IsComplimentary ? lineRequest.ComplimentaryReason : null,
-            lineRequest.IsComplimentary ? originalUnitPrice : null);
+            compQty > 0,
+            compQty > 0 ? lineRequest.ComplimentaryReason : null,
+            compQty > 0 ? originalUnitPrice : null,
+            compQty);
 
-    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)>> ResolveLinesAsync(
+    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, DrinkBuilderSnapshot? snapshot, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice, int compQty)>> ResolveLinesAsync(
         IReadOnlyCollection<PosOrderLineRequest> items,
         CancellationToken cancellationToken)
     {
@@ -1795,14 +1805,21 @@ public class UpsertPosOrderCommandHandler : IRequestHandler<UpsertPosOrderComman
                     bundleSnapshotJson = BundlePricingService.SerializeSnapshot(valuation);
                 }
 
+                var compQty = item.ComplimentaryQuantity > 0
+                    ? Math.Min(item.ComplimentaryQuantity, resolved.Quantity)
+                    : (item.IsComplimentary ? resolved.Quantity : 0);
+
                 decimal? originalUnitPrice = null;
-                if (item.IsComplimentary)
+                if (compQty > 0)
                 {
                     originalUnitPrice = resolved.UnitPrice;
-                    resolved = resolved with { UnitPrice = 0m };
+                    if (compQty >= resolved.Quantity)
+                    {
+                        resolved = resolved with { UnitPrice = 0m };
+                    }
                 }
 
-                return (resolved, item, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice);
+                return (resolved, item, snapshot, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty);
             })
             .ToArray();
     }

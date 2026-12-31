@@ -2726,6 +2726,123 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("Sugarista.Domain.Entities.CustomerAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AddressKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("تهران");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FormattedAddress")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<bool?>("InOddEvenZone")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("InTrafficZone")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDefaultBilling")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefaultShipping")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Neighborhood")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Plaque")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Province")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasDefaultValue("تهران");
+
+                    b.Property<string>("RecipientName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("RecipientPhone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("TehranZone")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId", "IsActive");
+
+                    b.HasIndex("CustomerId", "IsDefaultBilling");
+
+                    b.HasIndex("CustomerId", "IsDefaultShipping");
+
+                    b.ToTable("CustomerAddresses");
+                });
+
             modelBuilder.Entity("Sugarista.Domain.Entities.CustomerBadge", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3216,8 +3333,20 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<string>("FulfillmentType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("Courier");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("IsAvailableOnline")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTimeOffset?>("LastModifiedAt")
                         .HasColumnType("timestamp with time zone");
@@ -3229,6 +3358,19 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
+
+                    b.Property<bool>("RequiresAddress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RequiresCustomerLogin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("RulesJson")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -6447,6 +6589,17 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<decimal>("AmountPaid")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("BillingAddressId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BillingAddressSnapshotJson")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("BillingSameAsShipping")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("CancelReason")
                         .HasColumnType("text");
 
@@ -6484,11 +6637,21 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("DeliveryAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal?>("DeliveryDistanceKm")
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<int?>("DeliveryDurationMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("DeliveryFee")
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<Guid?>("DeliveryMethodId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("DeliveryZoneLabel")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
 
                     b.Property<decimal>("DiscountTotal")
                         .HasColumnType("numeric(18,2)");
@@ -6600,6 +6763,12 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Property<string>("ServiceType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ShippingAddressId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ShippingAddressSnapshotJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("SplitBillMode")
                         .IsRequired()
@@ -6727,6 +6896,11 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<string>("BundleSnapshotJson")
                         .HasColumnType("text");
+
+                    b.Property<int>("ComplimentaryQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ComplimentaryReason")
                         .HasMaxLength(250)
@@ -8413,6 +8587,12 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<double?>("CafeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("CafeLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("CafeName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -8437,6 +8617,32 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<int>("DarkThemeStartHour")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("DefaultDeliveryRadiusKm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(8,2)")
+                        .HasDefaultValue(4.0m);
+
+                    b.Property<string>("DeliveryDistanceCalculationMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("NeshanWithFallback");
+
+                    b.Property<string>("DeliveryRestrictionModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Hybrid");
+
+                    b.Property<string>("DeliveryVehicleType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("motorcycle");
 
                     b.Property<bool>("DiscountAbuseProtectionEnabled")
                         .HasColumnType("boolean");
@@ -8635,6 +8841,20 @@ namespace Sugarista.Infrastructure.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("NeshanServiceApiKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("NeshanWebMapKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("OnlineSalesNotice")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -8764,6 +8984,11 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
                     b.Property<DateTimeOffset?>("SeasonalThemeStartsAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ShowMapRoutingInFooter")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("StampCardEnabled")
                         .HasColumnType("boolean");
@@ -10738,6 +10963,17 @@ namespace Sugarista.Infrastructure.Data.Migrations
                     b.Navigation("MembershipTier");
                 });
 
+            modelBuilder.Entity("Sugarista.Domain.Entities.CustomerAddress", b =>
+                {
+                    b.HasOne("Sugarista.Domain.Entities.Customer", "Customer")
+                        .WithMany("Addresses")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("Sugarista.Domain.Entities.CustomerBadge", b =>
                 {
                     b.HasOne("Sugarista.Domain.Entities.Badge", "Badge")
@@ -12029,6 +12265,8 @@ namespace Sugarista.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Sugarista.Domain.Entities.Customer", b =>
                 {
+                    b.Navigation("Addresses");
+
                     b.Navigation("LoyaltyTransactions");
 
                     b.Navigation("Orders");

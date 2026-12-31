@@ -4369,6 +4369,114 @@
   border: 1px dashed rgba(16, 185, 129, 0.4);
 }
 
+.pos-line-comp-qty-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(16, 185, 129, 0.25);
+}
+
+.pos-line-comp-qty-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #047857;
+  white-space: nowrap;
+}
+
+.pos-comp-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--pos-card, #fff);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 8px;
+  padding: 2px 4px;
+}
+
+.pos-comp-qty-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, transform 0.1s ease;
+}
+
+.pos-comp-qty-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.26);
+}
+
+.pos-comp-qty-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pos-comp-qty-val {
+  min-width: 44px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--pos-text, #111);
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+.pos-comp-qty-val strong {
+  color: #047857;
+  font-size: 0.84rem;
+}
+
+.pos-comp-qty-val small {
+  color: var(--pos-muted);
+  font-size: 0.68rem;
+}
+
+.pos-line-comp-quick-btn {
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  background: var(--pos-card, #fff);
+  color: #047857;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.pos-line-comp-quick-btn:hover {
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.pos-line-comp-savings {
+  margin-right: auto;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .pos-line-comp-qty-label,
+[data-theme='dark'] .pos-comp-qty-btn,
+[data-theme='dark'] .pos-comp-qty-val strong,
+[data-theme='dark'] .pos-line-comp-quick-btn,
+[data-theme='dark'] .pos-line-comp-savings {
+  color: #34d399 !important;
+}
+
 .pos-line-comp-input {
   width: 100%;
   box-sizing: border-box;

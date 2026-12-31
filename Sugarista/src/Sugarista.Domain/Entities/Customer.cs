@@ -63,6 +63,8 @@ public class Customer : BaseAuditableEntity
 
     public ICollection<Order> Orders { get; private set; } = [];
 
+    public ICollection<CustomerAddress> Addresses { get; private set; } = [];
+
     public decimal LoyaltyPoints { get; private set; }
 
     public ICollection<LoyaltyTransaction> LoyaltyTransactions { get; private set; } = [];

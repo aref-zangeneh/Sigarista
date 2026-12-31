@@ -120,15 +120,32 @@ function normalizePrintRequest(body = {}) {
   const lineCount = Math.max(customerLines.length, baristaLines.length);
 
   const items = [];
+  let computedSubtotal = 0;
   for (let i = 0; i < lineCount; i += 1) {
     const cLine = customerLines[i] || {};
     const bLine = baristaLines[i] || {};
-    const qty = Number(cLine.quantity ?? bLine.quantity ?? 1) || 1;
-    const isComplimentary = Boolean(cLine.isComplimentary);
-    const unitPrice = isComplimentary ? 0 : (Number(cLine.unitPrice ?? 0) || 0);
-    const lineTotal = isComplimentary ? 0 : (Number(cLine.lineTotal ?? unitPrice * qty) || 0);
-    const origUnit =
-      isComplimentary && cLine.originalUnitPrice != null ? Number(cLine.originalUnitPrice) : null;
+    const qty = Math.max(1, Number(cLine.quantity ?? bLine.quantity ?? 1) || 1);
+    const rawCompQty = Number(cLine.complimentaryQuantity ?? 0);
+    const compQty =
+      Number.isFinite(rawCompQty) && rawCompQty > 0
+        ? Math.min(qty, Math.floor(rawCompQty))
+        : Boolean(cLine.isComplimentary)
+          ? qty
+          : 0;
+    const isComplimentary = compQty > 0;
+    const isFullComp = compQty >= qty;
+    const billableQty = Math.max(0, qty - compQty);
+    const baseUnitPrice =
+      cLine.originalUnitPrice != null && Number(cLine.originalUnitPrice) > 0
+        ? Number(cLine.originalUnitPrice)
+        : Number(cLine.unitPrice ?? 0) || 0;
+    const unitPrice = isFullComp ? 0 : baseUnitPrice;
+    const lineTotal = isFullComp
+      ? 0
+      : Number(cLine.lineTotal ?? baseUnitPrice * billableQty) || 0;
+    computedSubtotal += lineTotal;
+    const origUnit = isComplimentary && baseUnitPrice > 0 ? baseUnitPrice : null;
+    const compAmount = isComplimentary && baseUnitPrice > 0 ? baseUnitPrice * compQty : null;
 
     items.push({
       name: String(cLine.name || bLine.name || ""),
@@ -140,26 +157,25 @@ function normalizePrintRequest(body = {}) {
         : Array.isArray(bLine.modifierLabels)
           ? bLine.modifierLabels
           : [],
-      unitPriceLabel: isComplimentary ? "۰" : formatMoneyPersian(unitPrice),
-      totalLabel: isComplimentary ? "رایگان (۰)" : formatMoneyPersian(lineTotal),
+      unitPriceLabel: isFullComp ? "۰" : formatMoneyPersian(unitPrice),
+      totalLabel: isFullComp ? "رایگان (۰)" : formatMoneyPersian(lineTotal),
       payerLabel: cLine.payerLabel || null,
       baristaNote: String(cLine.baristaNote ?? bLine.baristaNote ?? "").trim() || null,
       options: Array.isArray(cLine.options) ? cLine.options : [],
       optionTotalLabel: cLine.optionTotalLabel || null,
       customDrinkSummary: Array.isArray(cLine.customDrinkSummary) ? cLine.customDrinkSummary : [],
       isComplimentary,
+      complimentaryQuantity: compQty,
+      billableQuantity: billableQty,
       complimentaryReason: isComplimentary
         ? String(cLine.complimentaryReason || "").trim() || null
         : null,
       originalUnitPriceLabel: origUnit != null && origUnit > 0 ? formatMoneyPersian(origUnit) : null,
       originalTotalLabel: origUnit != null && origUnit > 0 ? formatMoneyPersian(origUnit * qty) : null,
+      complimentaryAmountLabel: compAmount != null && compAmount > 0 ? formatMoneyPersian(compAmount) : null,
     });
   }
 
-  const computedSubtotal = customerLines.reduce(
-    (sum, l) => sum + (Number(l.lineTotal ?? (Number(l.unitPrice || 0) * Number(l.quantity || 1))) || 0),
-    0
-  );
   const subtotalAmount = Number(customer.subtotalAmount ?? computedSubtotal) || 0;
   const deliveryFee = Number(customer.deliveryFee ?? 0) || 0;
   const taxTotal = Number(customer.taxTotal ?? 0) || 0;

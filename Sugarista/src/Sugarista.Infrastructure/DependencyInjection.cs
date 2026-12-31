@@ -72,6 +72,11 @@ public static class DependencyInjection
         {
             client.Timeout = TimeSpan.FromSeconds(25);
         });
+        services.AddMemoryCache();
+        services.AddHttpClient<INeshanMapService, Sugarista.Infrastructure.Locations.NeshanMapService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(6);
+        });
         services.AddScoped<IPaymentGateway, DynamicPaymentGatewayRouter>();
         services.AddScoped<IPrintJobService, ReceiptPrintJobService>();
         services.AddSingleton<IPrintAgentStatusTracker, PrintAgentStatusTracker>();

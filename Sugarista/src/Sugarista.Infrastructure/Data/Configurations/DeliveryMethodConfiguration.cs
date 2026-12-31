@@ -22,6 +22,26 @@ public class DeliveryMethodConfiguration : IEntityTypeConfiguration<DeliveryMeth
         builder.Property(method => method.DeliveryFee)
             .HasColumnType("numeric(18,2)");
 
+        builder.Property(method => method.FulfillmentType)
+            .HasConversion<string>()
+            .HasMaxLength(24)
+            .HasDefaultValue(DeliveryFulfillmentType.Courier)
+            .IsRequired();
+
+        builder.Property(method => method.IsAvailableOnline)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        builder.Property(method => method.RequiresAddress)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        builder.Property(method => method.RequiresCustomerLogin)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        builder.Property(method => method.RulesJson)
+            .HasColumnType("text");
     }
 }
 

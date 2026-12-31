@@ -184,4 +184,38 @@ test("normalizePrintRequest preserves direct render.py payload and custom copies
   assert.strictEqual(payload.order.code, "SG-DIRECT");
 });
 
+test("normalizePrintRequest handles partial complimentary quantity accurately", () => {
+  const { payload } = normalizePrintRequest({
+    customer: {
+      trackingCode: "SG-PARTIAL",
+      lines: [
+        {
+          name: "چایی",
+          quantity: 6,
+          unitPrice: 100000,
+          originalUnitPrice: 100000,
+          isComplimentary: true,
+          complimentaryQuantity: 2,
+          complimentaryReason: "هدیه مشتری",
+        },
+      ],
+    },
+    barista: {
+      trackingCode: "SG-PARTIAL",
+      lines: [{ name: "چایی", quantity: 6 }],
+    },
+  });
+
+  assert.strictEqual(payload.items.length, 1);
+  assert.strictEqual(payload.items[0].quantity, 6);
+  assert.strictEqual(payload.items[0].complimentaryQuantity, 2);
+  assert.strictEqual(payload.items[0].billableQuantity, 4);
+  assert.strictEqual(payload.items[0].isComplimentary, true);
+  assert.strictEqual(payload.items[0].totalLabel, formatMoneyPersian(400000));
+  assert.strictEqual(payload.items[0].originalTotalLabel, formatMoneyPersian(600000));
+  assert.strictEqual(payload.items[0].complimentaryAmountLabel, formatMoneyPersian(200000));
+  assert.strictEqual(payload.totals.subtotalLabel, formatMoneyPersian(400000));
+  assert.strictEqual(payload.totals.totalLabel, formatMoneyPersian(400000));
+});
+
 console.log(`✓ agent-helpers: ${passed}/${passed} tests passed`);

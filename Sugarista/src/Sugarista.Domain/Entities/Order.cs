@@ -112,6 +112,54 @@ public class Order : BaseAuditableEntity
     /// <summary>Scheduled delivery time chosen by the customer (null = as soon as possible).</summary>
     public DateTimeOffset? DeliveryAt { get; private set; }
 
+    /// <summary>Optional FK to the customer's saved shipping address used at checkout.</summary>
+    public Guid? ShippingAddressId { get; private set; }
+
+    /// <summary>Optional FK to the customer's saved billing address used at checkout.</summary>
+    public Guid? BillingAddressId { get; private set; }
+
+    /// <summary>Immutable JSON snapshot of the shipping address at checkout time (safe even if customer later edits/deletes saved address).</summary>
+    public string? ShippingAddressSnapshotJson { get; private set; }
+
+    /// <summary>Immutable JSON snapshot of the billing address when different from shipping.</summary>
+    public string? BillingAddressSnapshotJson { get; private set; }
+
+    /// <summary>True when billing address matches the shipping address (or no separate billing address was requested).</summary>
+    public bool BillingSameAsShipping { get; private set; } = true;
+
+    /// <summary>Authoritative server-computed distance in kilometers between the cafe and the shipping location.</summary>
+    public decimal? DeliveryDistanceKm { get; private set; }
+
+    /// <summary>Estimated road travel duration in minutes (from Neshan Distance Matrix when available).</summary>
+    public int? DeliveryDurationMinutes { get; private set; }
+
+    /// <summary>Human-readable Persian zone/area label matched for this order (e.g. "منطقه ۶ تهران · یوسف‌آباد").</summary>
+    public string? DeliveryZoneLabel { get; private set; }
+
+    public void ApplyAddressSnapshots(
+        Guid? shippingAddressId,
+        string? shippingAddressSnapshotJson,
+        bool billingSameAsShipping,
+        Guid? billingAddressId,
+        string? billingAddressSnapshotJson,
+        decimal? deliveryDistanceKm,
+        int? deliveryDurationMinutes,
+        string? deliveryZoneLabel)
+    {
+        ShippingAddressId = shippingAddressId;
+        ShippingAddressSnapshotJson = string.IsNullOrWhiteSpace(shippingAddressSnapshotJson)
+            ? null
+            : shippingAddressSnapshotJson.Trim();
+        BillingSameAsShipping = billingSameAsShipping;
+        BillingAddressId = billingSameAsShipping ? shippingAddressId : billingAddressId;
+        BillingAddressSnapshotJson = billingSameAsShipping
+            ? null
+            : (string.IsNullOrWhiteSpace(billingAddressSnapshotJson) ? null : billingAddressSnapshotJson.Trim());
+        DeliveryDistanceKm = deliveryDistanceKm;
+        DeliveryDurationMinutes = deliveryDurationMinutes;
+        DeliveryZoneLabel = string.IsNullOrWhiteSpace(deliveryZoneLabel) ? null : deliveryZoneLabel.Trim();
+    }
+
     /// <summary>
     /// Client-generated idempotency key for online checkout. A unique index
     /// guarantees a double-click or retried request never creates two orders.

@@ -3,9 +3,11 @@ import test from 'node:test'
 import {
   buildCartLineKey,
   buildUpsertPayload,
+  computeCartTotals,
   computeCustomerClubPreview,
   computeSplitPaymentSummary,
   findMissingRequiredOptionGroup,
+  getLinePricingSummary,
   orderToCart,
 } from './posCart.js'
 
@@ -301,7 +303,80 @@ test('per-item complimentary cart key, payload serialization, and orderToCart re
   })
 
   assert.equal(payload.items[0].isComplimentary, true)
+  assert.equal(payload.items[0].complimentaryQuantity, 1)
   assert.equal(payload.items[0].complimentaryReason, 'جبران تاخیر')
   assert.equal(payload.items[1].isComplimentary, false)
+  assert.equal(payload.items[1].complimentaryQuantity, 0)
   assert.equal(payload.items[1].complimentaryReason, null)
+})
+
+test('partial complimentary quantity (e.g. 2 free of 6) computes exact line total, tax, payload, and orderToCart', () => {
+  const teaLine = {
+    menuItemId: 'item-tea',
+    sizeKey: null,
+    quantity: 6,
+    unitPrice: 100000,
+    originalUnitPrice: 100000,
+    isComplimentary: true,
+    complimentaryQuantity: 2,
+    complimentaryReason: 'هدیه مشتری',
+    taxPercent: 10,
+    modifierIds: [],
+    optionIds: [],
+  }
+
+  const summary = getLinePricingSummary(teaLine)
+  assert.equal(summary.quantity, 6)
+  assert.equal(summary.complimentaryQuantity, 2)
+  assert.equal(summary.billableQuantity, 4)
+  assert.equal(summary.isComplimentary, true)
+  assert.equal(summary.isPartialComplimentary, true)
+  assert.equal(summary.isFullComplimentary, false)
+  assert.equal(summary.originalLineTotal, 600000)
+  assert.equal(summary.complimentarySavings, 200000)
+  assert.equal(summary.lineTotal, 400000)
+
+  const totals = computeCartTotals([teaLine], 0)
+  assert.equal(totals.itemsTotal, 400000)
+  assert.equal(totals.taxTotal, 40000)
+  assert.equal(totals.grandTotal, 440000)
+
+  const payload = buildUpsertPayload({
+    serviceType: 'DineIn',
+    cart: [teaLine],
+    action: 'PayCard',
+  })
+  assert.equal(payload.items[0].isComplimentary, true)
+  assert.equal(payload.items[0].complimentaryQuantity, 2)
+  assert.equal(payload.items[0].complimentaryReason, 'هدیه مشتری')
+
+  const restored = orderToCart(
+    {
+      lines: [
+        {
+          menuItemId: 'item-tea',
+          persianName: 'چایی',
+          sizeKey: null,
+          sizeLabel: null,
+          quantity: 6,
+          unitPrice: 100000,
+          originalUnitPrice: 100000,
+          isComplimentary: true,
+          complimentaryQuantity: 2,
+          complimentaryReason: 'هدیه مشتری',
+          taxPercent: 10,
+          modifierIds: [],
+          modifierLabels: [],
+          optionIds: [],
+          optionLabels: [],
+          baristaNote: '',
+        },
+      ],
+    },
+    [],
+  )
+  assert.equal(restored[0].complimentaryQuantity, 2)
+  assert.equal(restored[0].isComplimentary, true)
+  assert.equal(restored[0].unitPrice, 100000)
+  assert.equal(restored[0].originalUnitPrice, 100000)
 })

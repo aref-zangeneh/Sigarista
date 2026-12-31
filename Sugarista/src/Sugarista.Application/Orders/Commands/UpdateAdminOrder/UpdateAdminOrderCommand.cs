@@ -3,6 +3,7 @@ using Sugarista.Application.Affiliates.Services;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
 using Sugarista.Application.DrinkBuilder;
+using Sugarista.Application.Locations;
 using Sugarista.Application.MenuItems.Bundles;
 using Sugarista.Application.Orders;
 using Sugarista.Application.Orders.Services;
@@ -68,7 +69,16 @@ public record AdminOrderDetailDto(
     IReadOnlyCollection<AdminOrderDiscountDto>? Discounts = null,
     string? ManagerNote = null,
     Guid? CustomerId = null,
-    string Channel = "Online");
+    string Channel = "Online",
+    string? DeliveryMethodName = null,
+    decimal? DeliveryDistanceKm = null,
+    int? DeliveryDurationMinutes = null,
+    string? DeliveryZoneLabel = null,
+    bool BillingSameAsShipping = true,
+    OrderAddressSnapshot? ShippingAddress = null,
+    OrderAddressSnapshot? BillingAddress = null,
+    string? ShippingNeshanNavUrl = null,
+    string? ShippingGoogleMapsNavUrl = null);
 
 public record AdminOrderDiscountDto(
     Guid Id,
@@ -99,7 +109,8 @@ public record AdminOrderLineDto(
     OrderLineBundleSnapshot? Bundle = null,
     bool IsComplimentary = false,
     string? ComplimentaryReason = null,
-    decimal? OriginalUnitPrice = null);
+    decimal? OriginalUnitPrice = null,
+    int ComplimentaryQuantity = 0);
 
 public record AdminOrderPaymentDto(
     Guid Id,
@@ -309,8 +320,8 @@ public class UpdateAdminOrderCommandHandler : IRequestHandler<UpdateAdminOrderCo
                                         !string.IsNullOrWhiteSpace(existingLine.CustomizationJson);
                 if (existingLine.IsComplimentary)
                 {
-                    // Keep complimentary zero-priced line at 0 even if quantity changes.
-                    existingLine.UpdateUnitPrice(0m);
+                    // UpdateQuantity already clamped ComplimentaryQuantity and kept full comps at 0
+                    // and partial comps at OriginalUnitPrice * BillableQuantity.
                 }
                 else if (sameItemAndSize && lineRequest.ModifierIds.Count == 0 && hasExistingAddons)
                 {
@@ -378,6 +389,9 @@ public static class AdminOrderMapper
 {
     public static AdminOrderDetailDto ToDetail(Order order, bool includeManagerNote = false)
     {
+        var shippingSnap = OrderAddressSnapshot.FromJson(order.ShippingAddressSnapshotJson);
+        var billingSnap = OrderAddressSnapshot.FromJson(order.BillingAddressSnapshotJson);
+
         return new AdminOrderDetailDto(
             order.Id,
             order.TrackingCode,
@@ -421,7 +435,8 @@ public static class AdminOrderMapper
                     BundlePricingService.DeserializeSnapshot(line.BundleSnapshotJson),
                     line.IsComplimentary,
                     line.ComplimentaryReason,
-                    line.OriginalUnitPrice))
+                    line.OriginalUnitPrice,
+                    line.EffectiveComplimentaryQuantity))
                 .ToArray(),
             order.Payments
                 .Select(payment => new AdminOrderPaymentDto(
@@ -458,6 +473,19 @@ public static class AdminOrderMapper
                 .ToArray(),
             includeManagerNote ? order.ManagerNote : null,
             order.CustomerId,
-            order.Channel.ToString());
+            order.Channel.ToString(),
+            order.DeliveryMethod?.PersianName,
+            order.DeliveryDistanceKm,
+            order.DeliveryDurationMinutes,
+            order.DeliveryZoneLabel,
+            order.BillingSameAsShipping,
+            shippingSnap,
+            billingSnap,
+            shippingSnap is { Latitude: double slat, Longitude: double slng }
+                ? GeoMath.BuildNeshanNavigationUrl(slat, slng)
+                : null,
+            shippingSnap is { Latitude: double glat, Longitude: double glng }
+                ? GeoMath.BuildGoogleMapsNavigationUrl(glat, glng)
+                : null);
     }
 }

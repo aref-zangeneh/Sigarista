@@ -159,6 +159,12 @@ public sealed class ExportDataBuilder(IApplicationDbContext dbContext, ISender s
 
             foreach (var line in order.Lines)
             {
+                var compQty = line.EffectiveComplimentaryQuantity;
+                var compStatusText = compQty <= 0
+                    ? "خیر"
+                    : compQty >= line.Quantity
+                        ? "بله (رایگان)"
+                        : $"{compQty} از {line.Quantity} رایگان";
                 lines.Add(new List<object?>
                 {
                     order.TrackingCode,
@@ -172,7 +178,7 @@ public sealed class ExportDataBuilder(IApplicationDbContext dbContext, ISender s
                     line.PayerLabel ?? string.Empty,
                     line.BaristaNote ?? string.Empty,
                     line.InventoryDeductedQuantity,
-                    line.IsComplimentary ? "بله (رایگان)" : "خیر",
+                    compStatusText,
                     line.OriginalUnitPrice,
                     line.ComplimentaryReason ?? string.Empty,
                 });

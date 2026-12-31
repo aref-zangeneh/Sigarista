@@ -476,4 +476,34 @@ public class SiteSettings : BaseAuditableEntity
     /// are completely hidden from the customer-facing digital menu, while remaining visible in POS and Admin.
     /// </summary>
     public bool HideUnavailableItemsInPublicMenu { get; set; }
+
+    /// <summary>Exact geographic latitude of the cafe (pinned on Neshan map in admin settings).</summary>
+    public double? CafeLatitude { get; set; }
+
+    /// <summary>Exact geographic longitude of the cafe (pinned on Neshan map in admin settings).</summary>
+    public double? CafeLongitude { get; set; }
+
+    /// <summary>Public Neshan Web Map SDK key (web.xxxx) restricted by domain referer in platform.neshan.org.</summary>
+    public string NeshanWebMapKey { get; set; } = string.Empty;
+
+    /// <summary>Server-side Neshan Web Services API key (service.xxxx) — NEVER exposed to public clients.</summary>
+    public string NeshanServiceApiKey { get; set; } = string.Empty;
+
+    /// <summary>When true and cafe coordinates are set, shows Neshan &amp; Google Maps navigation buttons in the menu &amp; landing footers.</summary>
+    public bool ShowMapRoutingInFooter { get; set; } = true;
+
+    /// <summary>
+    /// How delivery distance is computed: "NeshanWithFallback" (real road distance with automatic Haversine fallback),
+    /// "Haversine" (straight-line km, zero quota), or "NeshanStrict".
+    /// </summary>
+    public string DeliveryDistanceCalculationMode { get; set; } = "NeshanWithFallback";
+
+    /// <summary>Default vehicle profile for Neshan Distance Matrix ("motorcycle" or "car").</summary>
+    public string DeliveryVehicleType { get; set; } = "motorcycle";
+
+    /// <summary>Global default delivery radius in kilometers (e.g. 4 km) when a courier method doesn't specify one.</summary>
+    public decimal DefaultDeliveryRadiusKm { get; set; } = 4.0m;
+
+    /// <summary>Default restriction model hint ("Radius", "TehranZones", "Hybrid").</summary>
+    public string DeliveryRestrictionModel { get; set; } = "Hybrid";
 }

@@ -857,10 +857,28 @@ def draw_items_table(r: Receipt, payload: dict, items: list[dict], layout_data: 
         r.y += size + 12
 
     for index, item in enumerate(items):
-        qty = item.get("quantityLabel") or str(item.get("quantity", 1))
+        qty_num = max(1, int(item.get("quantity", 1) or 1))
+        qty = item.get("quantityLabel") or to_persian_digits_safe(str(qty_num))
         name = item.get("name", "")
-        is_comp = bool(item.get("isComplimentary"))
-        comp_suffix = " (رایگان)" if (is_comp and not is_barista) else ""
+        is_comp_flag = bool(item.get("isComplimentary"))
+        raw_comp_qty = item.get("complimentaryQuantity")
+        if raw_comp_qty is not None:
+            comp_qty = min(qty_num, max(0, int(raw_comp_qty or 0)))
+            if comp_qty == 0 and is_comp_flag:
+                comp_qty = qty_num
+        else:
+            comp_qty = qty_num if is_comp_flag else 0
+        is_comp = comp_qty > 0
+        is_partial_comp = 0 < comp_qty < qty_num
+        billable_qty = max(0, qty_num - comp_qty)
+
+        if is_comp and not is_barista:
+            if is_partial_comp:
+                comp_suffix = f" ({to_persian_digits_safe(str(comp_qty))} عدد رایگان)"
+            else:
+                comp_suffix = " (رایگان)"
+        else:
+            comp_suffix = ""
         name_text = f"{qty} × {name}{comp_suffix}" if qty_visible else f"{name}{comp_suffix}"
 
         lines = wrap(name_text, size, True, name_width)
@@ -892,7 +910,20 @@ def draw_items_table(r: Receipt, payload: dict, items: list[dict], layout_data: 
         if not is_barista and is_comp:
             comp_reason = str(item.get("complimentaryReason") or "").strip()
             orig_total = str(item.get("originalTotalLabel") or "").strip()
-            if orig_total:
+            comp_amount = str(item.get("complimentaryAmountLabel") or "").strip()
+            orig_unit = str(item.get("originalUnitPriceLabel") or item.get("unitPriceLabel") or "").strip()
+            if is_partial_comp:
+                billable_fa = to_persian_digits_safe(str(billable_qty))
+                comp_fa = to_persian_digits_safe(str(comp_qty))
+                if orig_unit:
+                    r.paragraph(f"محاسبه شده: {billable_fa} عدد × {orig_unit} تومان", size=20, indent=16, gap=4)
+                if comp_amount and orig_total:
+                    r.paragraph(f"رایگان: {comp_fa} عدد (−{comp_amount} تومان از {orig_total})", size=20, indent=16, gap=4)
+                elif comp_amount:
+                    r.paragraph(f"رایگان: {comp_fa} عدد (−{comp_amount} تومان)", size=20, indent=16, gap=4)
+                else:
+                    r.paragraph(f"رایگان: {comp_fa} عدد از {qty}", size=20, indent=16, gap=4)
+            elif orig_total:
                 r.paragraph(f"قیمت اصلی: {orig_total} تومان (رایگان شده)", size=20, indent=16, gap=4)
             if comp_reason:
                 r.paragraph(f"دلیل: {comp_reason}", size=20, indent=16, gap=4)

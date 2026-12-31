@@ -73,7 +73,8 @@ public class CopyPosOrderCommandHandler : IRequestHandler<CopyPosOrderCommand, P
                 line.BundleSnapshotJson,
                 line.IsComplimentary,
                 line.ComplimentaryReason,
-                line.OriginalUnitPrice));
+                line.OriginalUnitPrice,
+                line.EffectiveComplimentaryQuantity));
         }
 
         foreach (var share in source.SplitShares.OrderBy(entry => entry.SortOrder))

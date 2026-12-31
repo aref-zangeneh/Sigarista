@@ -144,6 +144,63 @@ test('buildPosReceiptBundle renders per-item complimentary tag, zero price, orig
   assert.equal(bundle.renderPayload.items[2].complimentaryReason, null)
 })
 
+test('buildPosReceiptBundle renders partial complimentary quantity clearly on customer receipt while barista gets full count', () => {
+  const bundle = buildPosReceiptBundle({
+    result: {
+      trackingCode: 'POS-6200',
+      totalAmount: 400000,
+      paymentMethod: 'Card',
+    },
+    cart: [
+      {
+        name: 'چایی',
+        quantity: 6,
+        unitPrice: 100000,
+        originalUnitPrice: 100000,
+        isComplimentary: true,
+        complimentaryQuantity: 2,
+        complimentaryReason: 'مهمان مجموعه',
+        modifierLabels: [],
+      },
+    ],
+    customerName: 'مریم',
+    serviceType: 'DineIn',
+  })
+
+  const line = bundle.customer.lines[0]
+  assert.equal(line.quantity, 6)
+  assert.equal(line.complimentaryQuantity, 2)
+  assert.equal(line.billableQuantity, 4)
+  assert.equal(line.isPartialComplimentary, true)
+  assert.equal(line.isFullComplimentary, false)
+  assert.equal(line.originalLineTotal, 600000)
+  assert.equal(line.complimentarySavings, 200000)
+  assert.equal(line.lineTotal, 400000)
+  assert.equal(bundle.customer.subtotalAmount, 400000)
+
+  const customerText = formatCustomerReceiptText(bundle.customer)
+  assert.match(customerText, /چایی \(۲ عدد رایگان\)/)
+  assert.match(customerText, /دلیل رایگان شدن: مهمان مجموعه/)
+  assert.match(customerText, /۴۰۰٬۰۰۰ تومان/)
+
+  const customerHtml = buildCustomerReceiptHtml(bundle.customer)
+  assert.match(customerHtml, /۲ عدد رایگان/)
+  assert.match(customerHtml, /محاسبه شده: ۴ عدد/)
+  assert.match(customerHtml, /رایگان: ۲ عدد/)
+  assert.match(customerHtml, /۴۰۰٬۰۰۰ تومان/)
+  assert.match(customerHtml, /۶۰۰٬۰۰۰/)
+
+  const baristaText = formatBaristaReceiptText(bundle.barista)
+  assert.match(baristaText, /6 × چایی/)
+  assert.doesNotMatch(baristaText, /رایگان/)
+
+  assert.equal(bundle.renderPayload.items[0].complimentaryQuantity, 2)
+  assert.equal(bundle.renderPayload.items[0].billableQuantity, 4)
+  assert.equal(bundle.renderPayload.items[0].totalLabel, '۴۰۰٬۰۰۰')
+  assert.equal(bundle.renderPayload.items[0].originalTotalLabel, '۶۰۰٬۰۰۰')
+  assert.equal(bundle.renderPayload.items[0].complimentaryAmountLabel, '۲۰۰٬۰۰۰')
+})
+
 test('printPosReceiptsDirect dispatches directly to server thermal queue without browser dialogs', async () => {
   assert.equal(formatCopiesLabel(['customer', 'barista']), 'مشتری و آشپزخانه')
   assert.equal(formatCopiesLabel(['customer']), 'مشتری')

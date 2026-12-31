@@ -365,6 +365,81 @@ export function OrderEditorModal() {
               </div>
             ) : null}
 
+            {/* اطلاعات روش ارسال، آدرس مشتری و مسیریابی نشان / گوگل‌مپ */}
+            {selectedOrder.shippingAddress || selectedOrder.deliveryMethodName ? (
+              <div
+                style={{
+                  border: '1px solid var(--border-subtle, rgba(148,163,184,0.28))',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  marginBottom: 10,
+                  background: 'var(--surface-subtle, rgba(14,165,233,0.05))',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  fontSize: '0.82rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <strong>
+                    🚚 {selectedOrder.deliveryMethodName || 'ارسال با پیک'}
+                    {selectedOrder.deliveryZoneLabel ? ` · ${selectedOrder.deliveryZoneLabel}` : ''}
+                    {selectedOrder.deliveryDistanceKm != null ? ` (${selectedOrder.deliveryDistanceKm} کیلومتر)` : ''}
+                  </strong>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {selectedOrder.shippingNeshanNavUrl ? (
+                      <a
+                        href={selectedOrder.shippingNeshanNavUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="oem-btn-sm"
+                        style={{ textDecoration: 'none', background: 'rgba(14,165,233,0.14)', color: '#0284c7' }}
+                      >
+                        🧭 مسیریابی نشان
+                      </a>
+                    ) : null}
+                    {selectedOrder.shippingGoogleMapsNavUrl ? (
+                      <a
+                        href={selectedOrder.shippingGoogleMapsNavUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="oem-btn-sm"
+                        style={{ textDecoration: 'none', background: 'rgba(16,185,129,0.14)', color: '#059669' }}
+                      >
+                        🗺 گوگل‌مپ
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+                {selectedOrder.shippingAddress ? (
+                  <div style={{ lineHeight: 1.65 }}>
+                    <div>
+                      <strong>گیرنده:</strong> {selectedOrder.shippingAddress.recipientName} ({selectedOrder.shippingAddress.recipientPhone})
+                      {selectedOrder.shippingAddress.tehranZone ? ` · منطقه ${selectedOrder.shippingAddress.tehranZone} تهران` : ''}
+                    </div>
+                    <div>
+                      <strong>آدرس ارسال:</strong> {selectedOrder.shippingAddress.formattedAddress}
+                      {selectedOrder.shippingAddress.plaque ? `، پلاک ${selectedOrder.shippingAddress.plaque}` : ''}
+                      {selectedOrder.shippingAddress.unit ? `، واحد ${selectedOrder.shippingAddress.unit}` : ''}
+                      {selectedOrder.shippingAddress.postalCode ? ` · کدپستی: ${selectedOrder.shippingAddress.postalCode}` : ''}
+                    </div>
+                    {selectedOrder.shippingAddress.notes ? (
+                      <div style={{ color: 'var(--muted)' }}>
+                        <strong>توضیحات پیک:</strong> {selectedOrder.shippingAddress.notes}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+                {selectedOrder.billingAddress && !selectedOrder.billingSameAsShipping ? (
+                  <div style={{ borderTop: '1px dashed rgba(148,163,184,0.35)', paddingTop: 6, lineHeight: 1.6 }}>
+                    <strong>آدرس صورتحساب (Billing):</strong> {selectedOrder.billingAddress.recipientName} —{' '}
+                    {selectedOrder.billingAddress.formattedAddress}
+                    {selectedOrder.billingAddress.postalCode ? ` (کدپستی: ${selectedOrder.billingAddress.postalCode})` : ''}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* خلاصه اعداد مالی در یک نوار تمیز */}
             <div className="oem-metrics">
               <div className="oem-metric">
@@ -442,10 +517,17 @@ export function OrderEditorModal() {
                     ...(line.customDrinkSummary ?? []),
                   ].filter(Boolean)
 
-                  const origLineTotal =
-                    line.isComplimentary && Number(line.originalUnitPrice) > 0
-                      ? Number(line.originalUnitPrice) * line.quantity
-                      : 0
+                  const compQty = line.isComplimentary
+                    ? Math.min(line.quantity, Number(line.complimentaryQuantity) || line.quantity)
+                    : 0
+                  const isPartialComp = compQty > 0 && compQty < line.quantity
+                  const billableQty = Math.max(0, line.quantity - compQty)
+                  const baseUnitPrice =
+                    Number(line.originalUnitPrice) > 0
+                      ? Number(line.originalUnitPrice)
+                      : Number(line.unitPrice) || 0
+                  const origLineTotal = compQty > 0 && baseUnitPrice > 0 ? baseUnitPrice * line.quantity : 0
+                  const compSavings = compQty > 0 && baseUnitPrice > 0 ? baseUnitPrice * compQty : 0
 
                   return (
                     <div
@@ -456,7 +538,11 @@ export function OrderEditorModal() {
                         <div className="oem-line-name-row">
                           <span className="oem-line-name">{line.persianName}</span>
                           {line.isComplimentary ? (
-                            <span className="oem-line-tag oem-line-tag--complimentary">رایگان</span>
+                            <span className="oem-line-tag oem-line-tag--complimentary">
+                              {isPartialComp
+                                ? `${toPersianNumber(compQty)} از ${toPersianNumber(line.quantity)} رایگان`
+                                : 'رایگان'}
+                            </span>
                           ) : null}
                           {line.menuItemId ? (
                             <RecipeQuickBadge
@@ -476,6 +562,12 @@ export function OrderEditorModal() {
                         </div>
                         {subParts.length > 0 ? (
                           <div className="oem-line-sub">{subParts.join(' · ')}</div>
+                        ) : null}
+                        {isPartialComp ? (
+                          <div className="oem-line-comp-reason">
+                            محاسبه شده: {toPersianNumber(billableQty)} عدد · رایگان: {toPersianNumber(compQty)} عدد
+                            {compSavings > 0 ? ` (−${formatMoney(compSavings)} ت)` : ''}
+                          </div>
                         ) : null}
                         {line.isComplimentary && line.complimentaryReason ? (
                           <div className="oem-line-comp-reason">
@@ -506,7 +598,14 @@ export function OrderEditorModal() {
                         </div>
 
                         <span className={`oem-line-price ${line.isComplimentary ? 'oem-line-price--free' : ''}`}>
-                          {line.isComplimentary ? (
+                          {isPartialComp ? (
+                            <>
+                              {origLineTotal > 0 ? (
+                                <s className="oem-line-orig-price">{formatMoney(origLineTotal)}</s>
+                              ) : null}
+                              <span>{formatMoney(line.lineTotal)} ت</span>
+                            </>
+                          ) : line.isComplimentary ? (
                             <>
                               {origLineTotal > 0 ? (
                                 <s className="oem-line-orig-price">{formatMoney(origLineTotal)}</s>

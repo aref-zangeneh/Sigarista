@@ -73,6 +73,10 @@ public sealed class AmendPaidPosOrderCommandValidator : AbstractValidator<AmendP
             item.RuleFor(i => i.Quantity).GreaterThan(0);
             item.RuleFor(i => i.BaristaNote).MaximumLength(500);
             item.RuleFor(i => i.ComplimentaryReason).MaximumLength(250);
+            item.RuleFor(i => i.ComplimentaryQuantity)
+                .GreaterThanOrEqualTo(0)
+                .LessThanOrEqualTo(i => i.Quantity)
+                .WithMessage("تعداد رایگان نمی‌تواند منفی یا بیشتر از تعداد آیتم باشد.");
         });
         RuleFor(c => c.ServiceType)
             .Must(value => Enum.TryParse<PosServiceType>(value, true, out _))
@@ -178,9 +182,9 @@ public sealed class AmendPaidPosOrderCommandHandler
 
         // Resolve new lines (MenuItems, Sizes, Modifiers, Options, Bundles)
         var resolvedLines = await ResolveLinesAsync(request.Items, cancellationToken);
-        var itemsTotal = resolvedLines.Sum(entry => entry.resolved.UnitPrice * entry.resolved.Quantity);
+        var itemsTotal = resolvedLines.Sum(entry => entry.resolved.UnitPrice * Math.Max(0, entry.resolved.Quantity - entry.compQty));
         var taxTotal = resolvedLines.Sum(entry =>
-            Math.Round(entry.resolved.UnitPrice * entry.resolved.Quantity * entry.resolved.TaxPercent / 100m, 2));
+            Math.Round(entry.resolved.UnitPrice * Math.Max(0, entry.resolved.Quantity - entry.compQty) * entry.resolved.TaxPercent / 100m, 2));
 
         DeliveryMethod? deliveryMethod = null;
         if (request.DeliveryMethodId.HasValue)
@@ -204,7 +208,7 @@ public sealed class AmendPaidPosOrderCommandHandler
             order.Lines.Clear();
         }
 
-        foreach (var (resolved, lineReq, optionSnapshot, bundleSnapshotJson, originalUnitPrice) in resolvedLines)
+        foreach (var (resolved, lineReq, optionSnapshot, bundleSnapshotJson, originalUnitPrice, compQty) in resolvedLines)
         {
             var newLine = new OrderLine(
                 order.Id,
@@ -225,9 +229,10 @@ public sealed class AmendPaidPosOrderCommandHandler
                 resolved.OptionLabels,
                 optionSnapshot is { Components.Count: > 0 } ? MenuItemOptionPricing.Serialize(optionSnapshot) : null,
                 bundleSnapshotJson,
-                lineReq.IsComplimentary,
-                lineReq.IsComplimentary ? lineReq.ComplimentaryReason : null,
-                lineReq.IsComplimentary ? originalUnitPrice : null);
+                compQty > 0,
+                compQty > 0 ? lineReq.ComplimentaryReason : null,
+                compQty > 0 ? originalUnitPrice : null,
+                compQty);
             order.AddLine(newLine);
             _dbContext.OrderLines.Add(newLine);
         }
@@ -303,14 +308,15 @@ public sealed class AmendPaidPosOrderCommandHandler
             discountTracker.Apply(preserved.Kind, preserved.Name, preserved.Amount, preserved.DiscountId, preserved.Code);
         }
 
-        // 2. Automatic DiscountEngine campaigns (respecting ExcludedAutoDiscounts)
+        // 2. Automatic DiscountEngine campaigns (respecting ExcludedAutoDiscounts, billable units only)
         var discountLines = resolvedLines
+            .Where(entry => entry.resolved.Quantity - entry.compQty > 0)
             .Select(entry => new DiscountLineInput(
                 entry.resolved.MenuItemId,
                 entry.resolved.CategoryId,
                 entry.resolved.PersianName,
                 entry.resolved.SizeKey,
-                entry.resolved.Quantity,
+                entry.resolved.Quantity - entry.compQty,
                 entry.resolved.UnitPrice,
                 entry.request.PayerKey))
             .ToList();
@@ -575,7 +581,7 @@ public sealed class AmendPaidPosOrderCommandHandler
         return null;
     }
 
-    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice)>> ResolveLinesAsync(
+    private async Task<IReadOnlyCollection<(OrderPricing.ResolvedLine resolved, PosOrderLineRequest request, MenuItemOptionSnapshot? optionSnapshot, string? bundleSnapshotJson, decimal? originalUnitPrice, int compQty)>> ResolveLinesAsync(
         IReadOnlyCollection<PosOrderLineRequest> items,
         CancellationToken cancellationToken)
     {
@@ -613,7 +619,7 @@ public sealed class AmendPaidPosOrderCommandHandler
             .ToDictionary(g => g.Key, g => (IReadOnlyList<MenuItemOptionGroup>)g.ToList());
 
         var menuById = menuItems.ToDictionary(m => m.Id);
-        var results = new List<(OrderPricing.ResolvedLine, PosOrderLineRequest, MenuItemOptionSnapshot?, string?, decimal?)>(items.Count);
+        var results = new List<(OrderPricing.ResolvedLine, PosOrderLineRequest, MenuItemOptionSnapshot?, string?, decimal?, int)>(items.Count);
 
         foreach (var itemReq in items)
         {
@@ -660,14 +666,20 @@ public sealed class AmendPaidPosOrderCommandHandler
                 bundleJson = BundlePricingService.SerializeSnapshot(valuation);
             }
 
+            var compQty = itemReq.ComplimentaryQuantity > 0
+                ? Math.Min(itemReq.ComplimentaryQuantity, resolved.Quantity)
+                : (itemReq.IsComplimentary ? resolved.Quantity : 0);
             decimal? originalUnitPrice = null;
-            if (itemReq.IsComplimentary)
+            if (compQty > 0)
             {
                 originalUnitPrice = resolved.UnitPrice;
-                resolved = resolved with { UnitPrice = 0m };
+                if (compQty >= resolved.Quantity)
+                {
+                    resolved = resolved with { UnitPrice = 0m };
+                }
             }
 
-            results.Add((resolved, itemReq, optionSnapshot, bundleJson, originalUnitPrice));
+            results.Add((resolved, itemReq, optionSnapshot, bundleJson, originalUnitPrice, compQty));
         }
 
         return results;

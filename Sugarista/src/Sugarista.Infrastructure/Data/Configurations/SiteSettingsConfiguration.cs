@@ -78,5 +78,12 @@ public class SiteSettingsConfiguration : IEntityTypeConfiguration<SiteSettings>
         builder.Property(settings => settings.SeasonalThemeBannerText).HasMaxLength(240).HasDefaultValue(string.Empty).IsRequired();
         builder.Property(settings => settings.SeasonalThemeParticlesEnabled).HasDefaultValue(true).IsRequired();
         builder.Property(settings => settings.HideUnavailableItemsInPublicMenu).HasDefaultValue(false).IsRequired();
+        builder.Property(settings => settings.NeshanWebMapKey).HasMaxLength(256).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(settings => settings.NeshanServiceApiKey).HasMaxLength(256).HasDefaultValue(string.Empty).IsRequired();
+        builder.Property(settings => settings.ShowMapRoutingInFooter).HasDefaultValue(true).IsRequired();
+        builder.Property(settings => settings.DeliveryDistanceCalculationMode).HasMaxLength(32).HasDefaultValue("NeshanWithFallback").IsRequired();
+        builder.Property(settings => settings.DeliveryVehicleType).HasMaxLength(24).HasDefaultValue("motorcycle").IsRequired();
+        builder.Property(settings => settings.DefaultDeliveryRadiusKm).HasColumnType("numeric(8,2)").HasDefaultValue(4.0m).IsRequired();
+        builder.Property(settings => settings.DeliveryRestrictionModel).HasMaxLength(32).HasDefaultValue("Hybrid").IsRequired();
     }
 }

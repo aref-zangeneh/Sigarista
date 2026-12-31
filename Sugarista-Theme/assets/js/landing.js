@@ -472,6 +472,30 @@ async function loadLanding() {
   }
 
   applyLandingSettings(normalizeLandingPayload(payload).settings)
+
+  // Hydrate optional Neshan & Google Maps routing pills in footer
+  try {
+    const locRes = await fetch(`${API_BASE_URL}/locations/public-config`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    })
+    if (locRes.ok) {
+      const loc = await locRes.json()
+      const show = loc && loc.showMapRoutingInFooter !== false
+      const neshanEl = byId("lp-footer-neshan")
+      const gmapsEl = byId("lp-footer-gmaps")
+      if (neshanEl && show && loc.neshanNavigationUrl) {
+        neshanEl.href = loc.neshanNavigationUrl
+        neshanEl.classList.remove("lp-hidden")
+      }
+      if (gmapsEl && show && loc.googleMapsNavigationUrl) {
+        gmapsEl.href = loc.googleMapsNavigationUrl
+        gmapsEl.classList.remove("lp-hidden")
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
 }
 
 if (typeof document !== "undefined") {

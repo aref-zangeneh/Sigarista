@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FEFDF1" />
+  <title>تکمیل سفارش و تسویه حساب | کافه شوگریستا</title>
+  <meta name="description" content="انتخاب آدرس روی نقشه نشان، بررسی پوشش ارسال تهران، مدیریت آدرس‌های ارسال و صورتحساب و پرداخت امن سفارش در کافه شوگریستا" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preload" href="/assets/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    (function () {
+      try {
+        var pref = JSON.parse(localStorage.getItem('sugarista_theme_pref') || 'null');
+        var theme = 'light';
+        if (pref && pref.mode === 'manual' && (pref.value === 'light' || pref.value === 'dark')) {
+          theme = pref.value;
+        } else {
+          var h = parseInt(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', hour: 'numeric', hourCycle: 'h23' }).format(new Date()), 10);
+          theme = (!isNaN(h) && (h >= 20 || h < 6)) ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', theme === 'dark' ? '#081D2C' : '#FEFDF1');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="/assets/js/config.js"></script>
+  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="/checkout/checkout.css" />
+  <script src="/assets/vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+  <div class="co-shell">
+    <!-- Topbar -->
+    <header class="co-topbar">
+      <a href="/menu" class="co-brand" aria-label="بازگشت به منوی کافه شوگریستا">
+        <img src="/assets/sugarista-logo.svg" alt="شوگریستا" width="32" height="40" />
+        <div class="co-brand-text">
+          <strong id="co-cafe-name">کافه شوگریستا</strong>
+          <span>تکمیل سفارش و تسویه حساب</span>
+        </div>
+      </a>
+      <div class="co-topbar-actions">
+        <button type="button" id="co-theme-btn" class="co-icon-btn" aria-label="تغییر تم">
+          <svg id="co-theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </button>
+        <a href="/track" class="co-nav-link">پیگیری سفارش</a>
+        <a href="/menu" class="co-nav-pill">منوی کافه ←</a>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="co-main">
+      <!-- Global Alerts -->
+      <div id="co-global-error" class="co-alert co-alert--error" role="alert" hidden></div>
+      <div id="co-global-success" class="co-alert co-alert--success" role="status" hidden></div>
+
+      <!-- Empty Cart Banner (still lets signed-in user manage addresses!) -->
+      <section id="co-empty-cart" class="co-card co-empty" hidden>
+        <div class="co-empty-icon" aria-hidden="true">🛍</div>
+        <h2>سبد خرید شما فعلاً خالی است</h2>
+        <p>می‌توانید برای ثبت سفارش به منوی کافه بروید، یا همین‌جا پروفایل و آدرس‌های خود را برای سفارش‌های بعدی مدیریت کنید.</p>
+        <a href="/menu" class="co-btn co-btn--primary">مشاهده منوی کافه ←</a>
+      </section>
+
+      <div class="co-grid">
+        <!-- RIGHT COLUMN: Checkout Steps -->
+        <div class="co-flow">
+          <!-- STEP 1: Customer Auth & Profile -->
+          <section id="co-step-account" class="co-card">
+            <div class="co-step-head">
+              <span class="co-step-num">۱</span>
+              <div>
+                <h2>اطلاعات مشتری و حساب کاربری</h2>
+                <p>با ورود یک‌باره از طریق پیامک، آدرس‌ها و سوابق شما برای سفارش‌های بعدی ذخیره می‌شوند.</p>
+              </div>
+            </div>
+
+            <!-- Signed-in Profile View -->
+            <div id="co-auth-logged-in" hidden>
+              <div class="co-profile-chip">
+                <div class="co-profile-meta">
+                  <strong id="co-profile-name">—</strong>
+                  <span id="co-profile-phone" dir="ltr">—</span>
+                  <span id="co-profile-extra" class="co-muted"></span>
+                </div>
+                <div class="co-profile-actions">
+                  <button type="button" id="co-edit-profile-btn" class="co-btn co-btn--ghost co-btn--sm">ویرایش اطلاعات من</button>
+                  <button type="button" id="co-logout-btn" class="co-btn co-btn--ghost co-btn--sm">خروج</button>
+                </div>
+              </div>
+
+              <!-- Inline Profile Editor -->
+              <form id="co-profile-form" class="co-inline-form" hidden>
+                <div class="co-form-row-2">
+                  <label class="co-field">
+                    <span>نام و نام خانوادگی *</span>
+                    <input type="text" id="co-prof-name-input" required maxlength="200" />
+                  </label>
+                  <label class="co-field">
+                    <span>ایمیل (اختیاری)</span>
+                    <input type="email" id="co-prof-email-input" dir="ltr" maxlength="200" placeholder="name@example.com" />
+                  </label>
+                </div>
+                <div class="co-form-actions">
+                  <button type="submit" class="co-btn co-btn--primary co-btn--sm" id="co-save-profile-btn">ذخیره پروفایل</button>
+                  <button type="button" class="co-btn co-btn--ghost co-btn--sm" id="co-cancel-profile-btn">انصراف</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Guest / OTP Login View -->
+            <div id="co-auth-guest">
+              <div class="co-otp-box">
+                <div class="co-otp-head">
+                  <strong>ورود سریع با شماره موبایل (کد پیامکی)</strong>
+                  <span>برای ارسال با پیک و ذخیره آدرس‌ها الزامی است</span>
+                </div>
+                <div id="co-otp-step-phone" class="co-otp-row">
+                  <input type="tel" id="co-otp-phone" dir="ltr" inputmode="tel" placeholder="09123456789" autocomplete="tel" />
+                  <button type="button" id="co-otp-send-btn" class="co-btn co-btn--primary">ارسال کد تایید</button>
+                </div>
+                <div id="co-otp-step-code" class="co-otp-verify" hidden>
+                  <p id="co-otp-sent-msg" class="co-muted"></p>
+                  <div class="co-form-row-2">
+                    <input type="text" id="co-otp-code" dir="ltr" inputmode="numeric" maxlength="6" placeholder="کد ۶ رقمی" autocomplete="one-time-code" />
+                    <input type="text" id="co-otp-name" placeholder="نام و نام خانوادگی (اختیاری)" />
+                  </div>
+                  <div class="co-form-actions">
+                    <button type="button" id="co-otp-verify-btn" class="co-btn co-btn--primary">تأیید و ورود</button>
+                    <button type="button" id="co-otp-back-btn" class="co-btn co-btn--ghost co-btn--sm">تغییر شماره</button>
+                  </div>
+                </div>
+                <div id="co-otp-error" class="co-inline-error" hidden></div>
+              </div>
+
+              <!-- Guest fields shown when customer chooses Pickup without signing in -->
+              <div id="co-guest-pickup-fields" class="co-guest-box">
+                <div class="co-guest-divider"><span>یا ادامه به‌عنوان مهمان (فقط برای تحویل حضوری در کافه)</span></div>
+                <div class="co-form-row-2">
+                  <label class="co-field">
+                    <span>نام و نام خانوادگی *</span>
+                    <input type="text" id="co-guest-name" autocomplete="name" placeholder="نام شما" />
+                  </label>
+                  <label class="co-field">
+                    <span>شماره موبایل *</span>
+                    <input type="tel" id="co-guest-phone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="09123456789" />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 2: Addresses (Shipping & Billing) + Neshan Map -->
+          <section id="addresses" class="co-card">
+            <div class="co-step-head co-step-head--between">
+              <div class="co-step-head-left">
+                <span class="co-step-num">۲</span>
+                <div>
+                  <h2>آدرس‌های ارسال (Shipping) و صورتحساب (Billing)</h2>
+                  <p>می‌توانید چند آدرس روی نقشه نشان ثبت کنید و برای هر سفارش آدرس دلخواه را انتخاب نمایید.</p>
+                </div>
+              </div>
+              <button type="button" id="co-add-addr-btn" class="co-btn co-btn--primary co-btn--sm" hidden>
+                + افزودن آدرس جدید روی نقشه
+              </button>
+            </div>
+
+            <div id="co-addr-login-hint" class="co-info-banner">
+              برای ثبت آدرس روی نقشه نشان، مدیریت چند آدرس و ارسال با پیک، لطفاً در مرحله ۱ با شماره موبایل خود وارد شوید.
+            </div>
+
+            <!-- Saved Shipping Addresses List -->
+            <div id="co-addresses-wrap" hidden>
+              <div class="co-subsection-title">آدرس ارسال سفارش (Shipping)</div>
+              <div id="co-addresses-list" class="co-addr-grid"></div>
+              <p id="co-addresses-empty" class="co-muted" hidden>
+                هنوز آدرسی ثبت نکرده‌اید. روی دکمه «+ افزودن آدرس جدید روی نقشه» کلیک کنید.
+              </p>
+
+              <!-- Billing Address Toggle & Picker -->
+              <div class="co-billing-section">
+                <label class="co-checkbox-row">
+                  <input type="checkbox" id="co-billing-same" checked />
+                  <span><strong>آدرس صورتحساب (Billing)</strong> با آدرس ارسال یکسان است</span>
+                </label>
+
+                <div id="co-billing-panel" class="co-billing-panel" hidden>
+                  <div class="co-subsection-title">انتخاب یا ورود آدرس صورتحساب (Billing)</div>
+                  <div id="co-billing-saved-list" class="co-billing-saved"></div>
+                  <div id="co-billing-inline-box" class="co-inline-form">
+                    <div class="co-form-row-2">
+                      <label class="co-field">
+                        <span>نام شخص / شرکت روی فاکتور</span>
+                        <input type="text" id="co-bill-name" placeholder="نام یا عنوان شرکت" />
+                      </label>
+                      <label class="co-field">
+                        <span>شماره تماس صورتحساب</span>
+                        <input type="tel" id="co-bill-phone" dir="ltr" placeholder="0912..." />
+                      </label>
+                    </div>
+                    <label class="co-field">
+                      <span>آدرس کامل صورتحساب</span>
+                      <input type="text" id="co-bill-address" placeholder="تهران، ..." />
+                    </label>
+                    <div class="co-form-row-3">
+                      <label class="co-field">
+                        <span>پلاک</span>
+                        <input type="text" id="co-bill-plaque" />
+                      </label>
+                      <label class="co-field">
+                        <span>واحد</span>
+                        <input type="text" id="co-bill-unit" />
+                      </label>
+                      <label class="co-field">
+                        <span>کد پستی ۱۰ رقمی</span>
+                        <input type="text" id="co-bill-postal" dir="ltr" maxlength="12" />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 3: Smart Delivery Methods & Hybrid Restrictions -->
+          <section id="co-step-delivery" class="co-card" hidden>
+            <div class="co-step-head">
+              <span class="co-step-num">۳</span>
+              <div>
+                <h2>روش دریافت سفارش و بررسی محدوده ارسال</h2>
+                <p id="co-delivery-subtitle">وضعیت پوشش آدرس و سازگاری اقلام سبد خرید به‌صورت زنده بررسی می‌شود.</p>
+              </div>
+            </div>
+
+            <div id="co-delivery-loading" class="co-loading-row" hidden>
+              <span class="co-spinner"></span>
+              <span>در حال محاسبه مسافت، منطقه تهران و روش‌های ارسال مجاز…</span>
+            </div>
+
+            <div id="co-delivery-methods-list" class="co-methods-list"></div>
+
+            <!-- Pickup Schedule & Cafe Map Routing (shown when Pickup method is selected) -->
+            <div id="co-pickup-box" class="co-pickup-box" hidden>
+              <div id="co-cafe-loc-card" class="co-cafe-loc-card" hidden>
+                <div>
+                  <strong>📍 آدرس تحویل حضوری کافه</strong>
+                  <p id="co-cafe-loc-address" class="co-muted"></p>
+                </div>
+                <div class="co-map-links">
+                  <a id="co-cafe-neshan-link" href="#" target="_blank" rel="noreferrer" class="co-map-pill is-neshan" hidden>🧭 مسیریابی با نشان</a>
+                  <a id="co-cafe-gmaps-link" href="#" target="_blank" rel="noreferrer" class="co-map-pill is-gmaps" hidden>🗺 گوگل‌مپ</a>
+                </div>
+              </div>
+
+              <div id="co-pickup-slots-wrap" hidden>
+                <div class="co-subsection-title">زمان تحویل حضوری</div>
+                <div class="co-mode-tabs">
+                  <button type="button" id="co-pickup-asap-btn" class="co-tab-btn is-active">در اسرع وقت</button>
+                  <button type="button" id="co-pickup-schedule-btn" class="co-tab-btn">انتخاب زمان دلخواه</button>
+                </div>
+                <div id="co-pickup-picker" hidden>
+                  <div id="co-pickup-days" class="co-chip-row"></div>
+                  <div id="co-pickup-times" class="co-chip-row"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 4: Discount, Wallet, Loyalty & Notes -->
+          <section id="co-step-extras" class="co-card" hidden>
+            <div class="co-step-head">
+              <span class="co-step-num">۴</span>
+              <div>
+                <h2>تخفیف، کیف پول و توضیحات سفارش</h2>
+                <p>در صورت داشتن کد تخفیف، موجودی کیف پول یا امتیاز باشگاه مشتریان می‌توانید اعمال کنید.</p>
+              </div>
+            </div>
+
+            <div class="co-form-row-2">
+              <label class="co-field">
+                <span>کد تخفیف (اختیاری)</span>
+                <input type="text" id="co-discount-code" dir="ltr" placeholder="مثلاً WELCOME10" autocomplete="off" />
+              </label>
+              <label class="co-field" id="co-loyalty-wrap" hidden>
+                <span id="co-loyalty-label">مصرف امتیاز وفاداری</span>
+                <input type="number" id="co-redeem-points" dir="ltr" min="0" placeholder="۰" />
+              </label>
+            </div>
+
+            <div class="co-extras-checks">
+              <label class="co-checkbox-row" id="co-wallet-wrap" hidden>
+                <input type="checkbox" id="co-use-wallet" />
+                <span id="co-wallet-label">استفاده از موجودی کیف پول</span>
+              </label>
+              <label class="co-checkbox-row" id="co-cup-wrap" hidden>
+                <input type="checkbox" id="co-personal-cup" />
+                <span>لیوان شخصی دارم (تخفیف ویژه تحویل حضوری)</span>
+              </label>
+            </div>
+
+            <label class="co-field">
+              <span>توضیحات سفارش برای کافه / پیک (اختیاری)</span>
+              <textarea id="co-order-note" rows="2" maxlength="500" placeholder="مثلاً بدون شکر، زنگ طبقه دوم را بزنید…"></textarea>
+            </label>
+          </section>
+        </div>
+
+        <!-- LEFT COLUMN: Sticky Order Summary -->
+        <aside id="co-summary-col" class="co-summary-col" hidden>
+          <div class="co-card co-summary-card">
+            <div class="co-summary-head">
+              <h3>خلاصه سبد خرید</h3>
+              <span id="co-summary-count" class="co-badge">۰ قلم</span>
+            </div>
+
+            <div id="co-summary-items" class="co-summary-items"></div>
+
+            <!-- Structured Conflict Recovery Box -->
+            <div id="co-conflict-box" class="co-conflict-box" role="alert" hidden></div>
+
+            <div class="co-totals">
+              <div class="co-total-row">
+                <span>جمع اقلام</span>
+                <strong id="co-subtotal-val">۰ تومان</strong>
+              </div>
+              <div class="co-total-row">
+                <span id="co-delivery-fee-label">هزینه ارسال</span>
+                <strong id="co-delivery-fee-val">—</strong>
+              </div>
+              <div id="co-free-progress" class="co-free-progress" hidden></div>
+              <div class="co-total-row co-total-row--grand">
+                <span>مبلغ قابل پرداخت</span>
+                <strong id="co-grand-total-val">۰ تومان</strong>
+              </div>
+            </div>
+
+            <button type="button" id="co-submit-btn" class="co-btn co-btn--primary co-btn--lg">
+              تأیید و انتقال به درگاه پرداخت
+            </button>
+            <p class="co-secure-note">🔒 پرداخت امن آنلاین · قیمت‌ها و محدوده ارسال پیش از پرداخت به‌صورت دقیق کنترل می‌شوند.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Interactive Neshan Map Address Modal -->
+  <div id="co-addr-modal" class="co-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="co-addr-modal-title" hidden>
+    <div class="co-modal">
+      <div class="co-modal-head">
+        <div>
+          <h3 id="co-addr-modal-title">ثبت آدرس جدید روی نقشه نشان</h3>
+          <p>ابتدا محل دقیق را روی نقشه انتخاب کنید تا آدرس و منطقه تهران خودکار تکمیل شود.</p>
+        </div>
+        <button type="button" id="co-addr-modal-close" class="co-icon-btn" aria-label="بستن">✕</button>
+      </div>
+
+      <div class="co-modal-body">
+        <!-- Map Search + GPS -->
+        <div class="co-map-toolbar">
+          <div class="co-map-search-wrap">
+            <input type="text" id="co-map-search-input" placeholder="جستجوی محله، خیابان یا میدان در تهران…" />
+            <button type="button" id="co-map-search-btn" class="co-btn co-btn--ghost co-btn--sm">جستجو</button>
+          </div>
+          <button type="button" id="co-map-gps-btn" class="co-btn co-btn--ghost co-btn--sm">📍 موقعیت فعلی من</button>
+        </div>
+        <ul id="co-map-search-results" class="co-search-results" hidden></ul>
+
+        <div class="co-map-shell">
+          <div id="co-map-canvas" class="co-map-canvas"></div>
+          <div id="co-map-status-badge" class="co-map-badge">روی نقشه کلیک کنید یا پین را بکشید</div>
+        </div>
+
+        <div id="co-addr-zone-pills" class="co-zone-pills" hidden></div>
+
+        <form id="co-addr-form" class="co-addr-form">
+          <input type="hidden" id="co-addr-id" />
+          <div class="co-form-row-2">
+            <label class="co-field">
+              <span>عنوان آدرس *</span>
+              <input type="text" id="co-addr-title" required maxlength="80" placeholder="مثلاً منزل، محل کار، دفتر" />
+            </label>
+            <label class="co-field">
+              <span>کاربرد آدرس</span>
+              <select id="co-addr-kind">
+                <option value="Both">ارسال و صورتحساب (هر دو)</option>
+                <option value="Shipping">فقط آدرس ارسال (Shipping)</option>
+                <option value="Billing">فقط آدرس صورتحساب (Billing)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="co-form-row-2">
+            <label class="co-field">
+              <span>نام گیرنده *</span>
+              <input type="text" id="co-addr-recipient" required maxlength="200" />
+            </label>
+            <label class="co-field">
+              <span>شماره تماس گیرنده *</span>
+              <input type="tel" id="co-addr-phone" dir="ltr" required maxlength="30" />
+            </label>
+          </div>
+
+          <div class="co-form-row-2">
+            <label class="co-field">
+              <span>منطقه شهرداری تهران (۱ تا ۲۲)</span>
+              <select id="co-addr-zone">
+                <option value="">تشخیص خودکار از نقشه / انتخاب منطقه…</option>
+              </select>
+            </label>
+            <label class="co-field">
+              <span>محله</span>
+              <input type="text" id="co-addr-neighborhood" maxlength="120" placeholder="مثلاً یوسف‌آباد" />
+            </label>
+          </div>
+
+          <label class="co-field">
+            <span>نشانی کامل پستی *</span>
+            <textarea id="co-addr-formatted" rows="2" required maxlength="600" placeholder="خیابان، کوچه، جزئیات مسیر…"></textarea>
+          </label>
+
+          <div class="co-form-row-3">
+            <label class="co-field">
+              <span>پلاک</span>
+              <input type="text" id="co-addr-plaque" maxlength="40" placeholder="۱۲" />
+            </label>
+            <label class="co-field">
+              <span>واحد / طبقه</span>
+              <input type="text" id="co-addr-unit" maxlength="40" placeholder="واحد ۴" />
+            </label>
+            <label class="co-field">
+              <span>کد پستی (اختیاری)</span>
+              <input type="text" id="co-addr-postal" dir="ltr" maxlength="20" placeholder="1431612345" />
+            </label>
+          </div>
+
+          <label class="co-field">
+            <span>توضیحات برای پیک (اختیاری)</span>
+            <input type="text" id="co-addr-notes" maxlength="300" placeholder="مثلاً تماس بگیرید قبل از رسیدن / تحویل به نگهبانی" />
+          </label>
+
+          <div class="co-extras-checks">
+            <label class="co-checkbox-row">
+              <input type="checkbox" id="co-addr-def-ship" checked />
+              <span>آدرس پیش‌فرض ارسال (Shipping)</span>
+            </label>
+            <label class="co-checkbox-row">
+              <input type="checkbox" id="co-addr-def-bill" />
+              <span>آدرس پیش‌فرض صورتحساب (Billing)</span>
+            </label>
+          </div>
+
+          <div id="co-addr-form-error" class="co-inline-error" hidden></div>
+
+          <div class="co-modal-foot">
+            <button type="button" id="co-addr-cancel-btn" class="co-btn co-btn--ghost">انصراف</button>
+            <button type="submit" id="co-addr-save-btn" class="co-btn co-btn--primary">ذخیره آدرس و بررسی پوشش ارسال</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/checkout/checkout.js"></script>
+</body>
+</html>

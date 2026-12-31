@@ -218,23 +218,36 @@ public class ReceiptPrintJobService : IPrintJobService
         var showOptionPrices = layout.Customer.Items.ShowOptionPrices;
         var items = order.Lines
             .OrderBy(line => line.PersianName)
-            .Select(line => new ReceiptItemPayload(
-                line.PersianName,
-                line.SizeLabel,
-                line.Quantity,
-                ToPersianNumber(line.Quantity),
-                line.ModifierLabels?.ToList(),
-                line.IsComplimentary ? "۰" : Money(line.UnitPrice),
-                line.IsComplimentary ? "رایگان (۰)" : Money(line.LineTotal),
-                string.IsNullOrWhiteSpace(line.PayerLabel) ? null : line.PayerLabel,
-                line.BaristaNote,
-                BuildOptionLines(line, showOptionPrices),
-                BuildOptionTotalLabel(line),
-                line.CustomDrinkSummary?.ToList(),
-                line.IsComplimentary,
-                line.ComplimentaryReason,
-                line.IsComplimentary && line.OriginalUnitPrice.HasValue ? Money(line.OriginalUnitPrice.Value) : null,
-                line.IsComplimentary && line.OriginalUnitPrice.HasValue ? Money(line.OriginalUnitPrice.Value * line.Quantity) : null))
+            .Select(line =>
+            {
+                var compQty = line.EffectiveComplimentaryQuantity;
+                var billableQty = line.BillableQuantity;
+                var isComp = compQty > 0;
+                var isFullComp = isComp && compQty >= line.Quantity;
+                var baseUnitPrice = line.OriginalUnitPrice ?? line.UnitPrice;
+                var compAmount = isComp ? baseUnitPrice * compQty : 0m;
+
+                return new ReceiptItemPayload(
+                    line.PersianName,
+                    line.SizeLabel,
+                    line.Quantity,
+                    ToPersianNumber(line.Quantity),
+                    line.ModifierLabels?.ToList(),
+                    isFullComp ? "۰" : Money(baseUnitPrice),
+                    isFullComp ? "رایگان (۰)" : Money(line.LineTotal),
+                    string.IsNullOrWhiteSpace(line.PayerLabel) ? null : line.PayerLabel,
+                    line.BaristaNote,
+                    BuildOptionLines(line, showOptionPrices),
+                    BuildOptionTotalLabel(line),
+                    line.CustomDrinkSummary?.ToList(),
+                    isComp,
+                    isComp ? line.ComplimentaryReason : null,
+                    isComp ? Money(baseUnitPrice) : null,
+                    isComp ? Money(baseUnitPrice * line.Quantity) : null,
+                    compQty,
+                    billableQty,
+                    isComp ? Money(compAmount) : null);
+            })
             .ToList();
 
         var channelLabel = order.Channel == OrderChannel.Pos
@@ -260,6 +273,19 @@ public class ReceiptPrintJobService : IPrintJobService
                 ? $"بابت: {order.ComplimentaryReason}"
                 : $"{order.Note} — بابت: {order.ComplimentaryReason}"
             : order.Note;
+
+        var shippingSnap = Sugarista.Application.Locations.OrderAddressSnapshot.FromJson(order.ShippingAddressSnapshotJson);
+        if (shippingSnap is not null)
+        {
+            var addressLine = $"آدرس ارسال: {shippingSnap.ToShortDisplayString()}";
+            if (!string.IsNullOrWhiteSpace(shippingSnap.Notes))
+            {
+                addressLine += $" ({shippingSnap.Notes})";
+            }
+            effectiveNote = string.IsNullOrWhiteSpace(effectiveNote)
+                ? addressLine
+                : $"{addressLine} | {effectiveNote}";
+        }
 
         var reference = order.Payments
             .Where(payment => payment.ReferenceId is not null)
@@ -516,7 +542,10 @@ public record ReceiptItemPayload(
     bool IsComplimentary = false,
     string? ComplimentaryReason = null,
     string? OriginalUnitPriceLabel = null,
-    string? OriginalTotalLabel = null);
+    string? OriginalTotalLabel = null,
+    int ComplimentaryQuantity = 0,
+    int BillableQuantity = 0,
+    string? ComplimentaryAmountLabel = null);
 
 public record ReceiptOptionPayload(
     string? GroupName,

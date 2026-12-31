@@ -1,0 +1,156 @@
+.sg-map-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sg-map-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.sg-map-search-box {
+  flex: 1 1 240px;
+  display: flex;
+  gap: 6px;
+}
+
+.sg-map-search-box input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sg-map-gps-btn {
+  white-space: nowrap;
+}
+
+.sg-map-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sg-map-search-results button {
+  width: 100%;
+  text-align: right;
+  background: transparent;
+  border: none;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+}
+
+.sg-map-search-results button:hover {
+  background: rgba(14, 165, 233, 0.1);
+}
+
+.sg-map-search-results strong {
+  font-size: 0.83rem;
+}
+
+.sg-map-search-results span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.sg-map-canvas-shell {
+  position: relative;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  background: #e5e7eb;
+}
+
+.sg-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.sg-map-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 400;
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.sg-map-pin-wrap {
+  background: transparent !important;
+  border: none !important;
+}
+
+.sg-map-pin {
+  position: relative;
+  width: 28px;
+  height: 36px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.sg-map-pin span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--pin-color, #0ea5e9);
+  transform: rotate(-45deg);
+  border: 3px solid #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  display: block;
+}
+
+.sg-map-pin em {
+  position: absolute;
+  top: -22px;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  background: #0f172a;
+  color: #fff;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.sg-map-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.sg-map-poly-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.sg-map-poly-actions {
+  display: flex;
+  gap: 6px;
+}

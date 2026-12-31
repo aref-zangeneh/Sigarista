@@ -1,4 +1,4 @@
-import { formatPrice } from './posCart.js'
+import { formatPrice, getLinePricingSummary } from './posCart.js'
 import { formatBundleSummaryLabels } from './bundlePricing.js'
 import { buildQrSvg } from './qrSvg.js'
 
@@ -235,7 +235,7 @@ export function buildPosReceiptBundle(input) {
   const trackingCode = result?.trackingCode ?? input?.trackingCode ?? '—'
 
   const computedSubtotal = cart.reduce(
-    (sum, line) => sum + Number(line.unitPrice || 0) * Number(line.quantity || 1),
+    (sum, line) => sum + getLinePricingSummary(line).lineTotal,
     0,
   )
   const resolvedSubtotal = Number(subtotalAmount ?? computedSubtotal) || 0
@@ -315,17 +315,43 @@ export function buildPosReceiptBundle(input) {
       : baseNote
 
   const normalizedLines = cart.map((line) => {
-    const qty = Number(line.quantity || 1)
-    const isComplimentary = Boolean(line.isComplimentary)
-    const unitPrice = isComplimentary ? 0 : Number(line.unitPrice || 0)
-    const lineTotal = isComplimentary ? 0 : Number(line.lineTotal ?? unitPrice * qty)
+    const qty = Math.max(1, Number(line.quantity || 1))
+    const rawCompQty = Number(line.complimentaryQuantity ?? 0)
+    const complimentaryQuantity =
+      Number.isFinite(rawCompQty) && rawCompQty > 0
+        ? Math.min(qty, Math.floor(rawCompQty))
+        : line.isComplimentary
+          ? qty
+          : 0
+    const isComplimentary = complimentaryQuantity > 0
+    const isFullComplimentary = complimentaryQuantity >= qty
+    const isPartialComplimentary = complimentaryQuantity > 0 && complimentaryQuantity < qty
+    const billableQuantity = Math.max(0, qty - complimentaryQuantity)
+
     const rawOriginalUnitPrice =
       line.originalUnitPrice != null ? Number(line.originalUnitPrice) : null
-    const originalUnitPrice =
-      isComplimentary && Number.isFinite(rawOriginalUnitPrice) && rawOriginalUnitPrice >= 0
+    const rawUnitPrice = Number(line.unitPrice || 0)
+    const baseUnitPrice =
+      Number.isFinite(rawOriginalUnitPrice) && rawOriginalUnitPrice > 0
         ? rawOriginalUnitPrice
+        : Number.isFinite(rawUnitPrice) && rawUnitPrice >= 0
+          ? rawUnitPrice
+          : 0
+
+    const unitPrice = isFullComplimentary ? 0 : baseUnitPrice
+    const lineTotal = isFullComplimentary
+      ? 0
+      : line.lineTotal != null && !isPartialComplimentary
+        ? Number(line.lineTotal)
+        : baseUnitPrice * billableQuantity
+
+    const originalUnitPrice =
+      isComplimentary && Number.isFinite(baseUnitPrice) && baseUnitPrice >= 0
+        ? baseUnitPrice
         : null
     const originalLineTotal = originalUnitPrice != null ? originalUnitPrice * qty : null
+    const complimentarySavings =
+      isComplimentary && originalUnitPrice != null ? originalUnitPrice * complimentaryQuantity : 0
     const complimentaryReason = isComplimentary ? normalizeText(line.complimentaryReason) : ''
     const modifierLabels = Array.isArray(line.modifierLabels) ? line.modifierLabels : []
     const options = Array.isArray(line.options)
@@ -360,10 +386,19 @@ export function buildPosReceiptBundle(input) {
       quantity: qty,
       quantityLabel: toPersianDigits(qty),
       unitPrice,
-      unitPriceLabel: isComplimentary ? '۰' : formatReceiptMoney(unitPrice),
+      unitPriceLabel: isFullComplimentary ? '۰' : formatReceiptMoney(unitPrice),
       lineTotal,
-      totalLabel: isComplimentary ? 'رایگان (۰)' : formatReceiptMoney(lineTotal),
+      totalLabel: isFullComplimentary ? 'رایگان (۰)' : formatReceiptMoney(lineTotal),
       isComplimentary,
+      isFullComplimentary,
+      isPartialComplimentary,
+      complimentaryQuantity,
+      complimentaryQuantityLabel: complimentaryQuantity > 0 ? toPersianDigits(complimentaryQuantity) : null,
+      billableQuantity,
+      billableQuantityLabel: toPersianDigits(billableQuantity),
+      complimentarySavings,
+      complimentaryAmountLabel:
+        complimentarySavings > 0 ? formatReceiptMoney(complimentarySavings) : null,
       complimentaryReason,
       originalUnitPrice,
       originalLineTotal,
@@ -521,6 +556,9 @@ export function buildPosReceiptBundle(input) {
       optionTotalLabel: null,
       customDrinkSummary: line.customDrinkSummary,
       isComplimentary: line.isComplimentary,
+      complimentaryQuantity: line.complimentaryQuantity,
+      billableQuantity: line.billableQuantity,
+      complimentaryAmountLabel: line.complimentaryAmountLabel,
       complimentaryReason: line.complimentaryReason || null,
       originalUnitPriceLabel: line.originalUnitPriceLabel,
       originalTotalLabel: line.originalTotalLabel,
@@ -580,11 +618,28 @@ export function formatCustomerReceiptText(receipt) {
   lines.push(divider(width))
 
   receipt.lines.forEach((line) => {
-    lines.push(`${line.quantity} × ${line.name}${line.isComplimentary ? ' (رایگان)' : ''}`)
+    const compTag = line.isPartialComplimentary
+      ? ` (${toPersianDigits(line.complimentaryQuantity)} عدد رایگان)`
+      : line.isComplimentary
+        ? ' (رایگان)'
+        : ''
+    lines.push(`${line.quantity} × ${line.name}${compTag}`)
     if (line.descriptor && line.descriptor !== line.name) {
       lines.push(`  ${line.descriptor}`)
     }
-    if (line.isComplimentary) {
+    if (line.isPartialComplimentary) {
+      lines.push(
+        `  محاسبه: ${toPersianDigits(line.billableQuantity)} × ${formatPrice(line.unitPrice)} | رایگان: ${toPersianDigits(line.complimentaryQuantity)} (−${formatPrice(line.complimentarySavings)})`,
+      )
+      if (line.complimentaryReason) {
+        lines.push(`  دلیل رایگان شدن: ${line.complimentaryReason}`)
+      }
+      const leftLabel =
+        line.originalLineTotal && line.originalLineTotal > 0
+          ? `اصلی ${formatPrice(line.originalLineTotal)}`
+          : formatPrice(line.unitPrice)
+      lines.push(padLine(leftLabel, `${formatPrice(line.lineTotal)} تومان`, width))
+    } else if (line.isComplimentary) {
       if (line.complimentaryReason) {
         lines.push(`  دلیل رایگان شدن: ${line.complimentaryReason}`)
       }
@@ -748,14 +803,27 @@ function buildCustomerBodyHtml(receipt) {
     ${receipt.lines
       .map(
         (line) => `
-          <div class="line-title">${escapeHtml(toPersianDigits(line.quantity))} × ${escapeHtml(toPersianDigits(line.name))}${line.isComplimentary ? ' <span style="display:inline-block;border:1px solid #111;border-radius:4px;padding:0 4px;font-size:10px;font-weight:800;margin-right:4px;">رایگان</span>' : ''}</div>
+          <div class="line-title">${escapeHtml(toPersianDigits(line.quantity))} × ${escapeHtml(toPersianDigits(line.name))}${
+            line.isPartialComplimentary
+              ? ` <span style="display:inline-block;border:1px solid #111;border-radius:4px;padding:0 4px;font-size:10px;font-weight:800;margin-right:4px;">${escapeHtml(toPersianDigits(line.complimentaryQuantity))} عدد رایگان</span>`
+              : line.isComplimentary
+                ? ' <span style="display:inline-block;border:1px solid #111;border-radius:4px;padding:0 4px;font-size:10px;font-weight:800;margin-right:4px;">رایگان</span>'
+                : ''
+          }</div>
           ${line.descriptor ? `<div class="line-meta" style="padding-right:8px;">${escapeHtml(line.descriptor)}</div>` : ''}
+          ${
+            line.isPartialComplimentary
+              ? `<div class="line-meta" style="padding-right:8px;font-size:10.5px;color:#333;">محاسبه شده: ${escapeHtml(toPersianDigits(line.billableQuantity))} عدد × ${escapeHtml(formatPrice(line.unitPrice))} تومان · رایگان: ${escapeHtml(toPersianDigits(line.complimentaryQuantity))} عدد (−${escapeHtml(formatPrice(line.complimentarySavings))} تومان)</div>`
+              : ''
+          }
           ${line.isComplimentary && line.complimentaryReason ? `<div class="line-meta" style="padding-right:8px;font-weight:600;">دلیل: ${escapeHtml(toPersianDigits(line.complimentaryReason))}</div>` : ''}
           ${!line.isComplimentary && line.quantity > 1 ? `<div class="line-meta" style="padding-right:8px;font-size:10px;color:#555;">(نرخ واحد: ${escapeHtml(formatPrice(line.unitPrice))} تومان)</div>` : ''}
           <div class="row" style="margin-top:2px;"><span>جمع:</span>${
-            line.isComplimentary
-              ? `<strong>${line.originalLineTotal && line.originalLineTotal > 0 ? `<s style="color:#666;font-weight:500;margin-left:5px;">${escapeHtml(formatPrice(line.originalLineTotal))}</s> ` : ''}۰ تومان (رایگان)</strong>`
-              : `<strong>${escapeHtml(formatPrice(line.lineTotal))} تومان</strong>`
+            line.isPartialComplimentary
+              ? `<strong>${line.originalLineTotal && line.originalLineTotal > 0 ? `<s style="color:#666;font-weight:500;margin-left:5px;">${escapeHtml(formatPrice(line.originalLineTotal))}</s> ` : ''}${escapeHtml(formatPrice(line.lineTotal))} تومان</strong>`
+              : line.isComplimentary
+                ? `<strong>${line.originalLineTotal && line.originalLineTotal > 0 ? `<s style="color:#666;font-weight:500;margin-left:5px;">${escapeHtml(formatPrice(line.originalLineTotal))}</s> ` : ''}۰ تومان (رایگان)</strong>`
+                : `<strong>${escapeHtml(formatPrice(line.lineTotal))} تومان</strong>`
           }</div>
         `,
       )

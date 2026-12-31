@@ -10,6 +10,7 @@ using Sugarista.Application.MenuItems.Bundles;
 using Sugarista.Application.MenuItems.OptionGroups;
 using Sugarista.Application.Discounts.Security;
 using Sugarista.Application.DrinkBuilder;
+using Sugarista.Application.Locations;
 using Sugarista.Application.Orders;
 using Sugarista.Application.Orders.Commands.ConfirmMockPayment;
 using Sugarista.Application.Pickup;
@@ -41,6 +42,22 @@ public record CheckoutSplitShareRequest(
     decimal? SharePercentage = null,
     decimal? ShareAmount = null);
 
+public record CheckoutInlineAddressRequest(
+    string? Title,
+    string? RecipientName,
+    string? RecipientPhone,
+    string? Province,
+    string? City,
+    int? TehranZone,
+    string? Neighborhood,
+    string FormattedAddress,
+    string? Plaque,
+    string? Unit,
+    string? PostalCode,
+    string? Notes,
+    double? Latitude,
+    double? Longitude);
+
 public record CreateOrderCheckoutCommand(
     string CustomerName,
     string CustomerPhone,
@@ -61,7 +78,14 @@ public record CreateOrderCheckoutCommand(
     IReadOnlyCollection<CheckoutPriceSnapshot>? ExpectedLinePrices = null,
     bool AcceptPriceChanges = false,
     string? IdempotencyKey = null,
-    Guid? AffiliateTrackingToken = null) : IRequest<CreateOrderCheckoutResultDto>;
+    Guid? AffiliateTrackingToken = null,
+    Guid? DeliveryMethodId = null,
+    Guid? ShippingAddressId = null,
+    CheckoutInlineAddressRequest? InlineShippingAddress = null,
+    bool BillingSameAsShipping = true,
+    Guid? BillingAddressId = null,
+    CheckoutInlineAddressRequest? InlineBillingAddress = null,
+    Guid? AuthenticatedCustomerId = null) : IRequest<CreateOrderCheckoutResultDto>;
 
 public record CreateOrderCheckoutResultDto(
     Guid OrderId,
@@ -155,6 +179,7 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
     private readonly PickupSlotService _pickupSlotService;
     private readonly IPickupSlotReservationService _pickupSlotReservationService;
     private readonly IAffiliateTrackingService? _affiliateTrackingService;
+    private readonly INeshanMapService? _neshanMapService;
 
     public CreateOrderCheckoutCommandHandler(
         IApplicationDbContext dbContext,
@@ -164,7 +189,8 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
         IOrderPaymentFinalizer orderPaymentFinalizer,
         PickupSlotService pickupSlotService,
         IPickupSlotReservationService pickupSlotReservationService,
-        IAffiliateTrackingService? affiliateTrackingService = null)
+        IAffiliateTrackingService? affiliateTrackingService = null,
+        INeshanMapService? neshanMapService = null)
     {
         _dbContext = dbContext;
         _paymentGateway = paymentGateway;
@@ -174,6 +200,7 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
         _pickupSlotService = pickupSlotService;
         _pickupSlotReservationService = pickupSlotReservationService;
         _affiliateTrackingService = affiliateTrackingService;
+        _neshanMapService = neshanMapService;
     }
 
     public async Task<CreateOrderCheckoutResultDto> Handle(CreateOrderCheckoutCommand request, CancellationToken cancellationToken)
@@ -475,10 +502,216 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
                 payerKey));
         }
 
+        // Authoritative server-side delivery method, radius, Tehran district, hybrid category/item,
+        // and shipping/billing address enforcement (never trusts client-computed fees or eligibility).
+        DeliveryMethod? selectedDeliveryMethod = null;
+        decimal resolvedDeliveryFee = 0m;
+        OrderAddressSnapshot? shippingSnapshot = null;
+        OrderAddressSnapshot? billingSnapshot = null;
+        bool billingSameAsShipping = request.BillingSameAsShipping;
+        Guid? resolvedShippingAddressId = null;
+        Guid? resolvedBillingAddressId = null;
+        decimal? resolvedDistanceKm = null;
+        int? resolvedDurationMinutes = null;
+        string? resolvedZoneLabel = null;
+
+        if (request.DeliveryMethodId.HasValue)
+        {
+            selectedDeliveryMethod = await _dbContext.DeliveryMethods
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == request.DeliveryMethodId.Value, cancellationToken);
+
+            if (selectedDeliveryMethod is null || !selectedDeliveryMethod.IsActive || !selectedDeliveryMethod.IsAvailableOnline)
+            {
+                throw new CheckoutConflictException(
+                    "delivery_unavailable",
+                    "روش ارسال انتخاب‌شده در حال حاضر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.");
+            }
+
+            var categoryIdsForDelivery = resolvedLines.Select(l => l.resolved.CategoryId).Distinct().ToList();
+            var categoryNamesMap = await _dbContext.Categories
+                .AsNoTracking()
+                .Where(c => categoryIdsForDelivery.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
+
+            var deliveryCartItems = resolvedLines
+                .Select(l => new DeliveryCartItemInput(
+                    l.resolved.MenuItemId,
+                    l.resolved.CategoryId,
+                    l.resolved.PersianName,
+                    categoryNamesMap.GetValueOrDefault(l.resolved.CategoryId, "دسته‌بندی"),
+                    l.resolved.Quantity,
+                    l.resolved.UnitPrice * l.resolved.Quantity))
+                .ToList();
+
+            var cartItemsSubtotal = deliveryCartItems.Sum(i => i.LineTotal);
+            DeliveryDestinationInput? destinationInput = null;
+            DistanceMeasurement? distanceMeasurement = null;
+
+            if (selectedDeliveryMethod.RequiresAddress)
+            {
+                if (request.ShippingAddressId.HasValue)
+                {
+                    if (!request.AuthenticatedCustomerId.HasValue)
+                    {
+                        throw new CheckoutConflictException(
+                            "delivery_restricted",
+                            "برای استفاده از آدرس ذخیره‌شده، ابتدا با شماره موبایل خود وارد شوید.",
+                            new Dictionary<string, object?> { ["reasonCode"] = "LOGIN_REQUIRED" });
+                    }
+
+                    var savedShipping = await _dbContext.CustomerAddresses
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(
+                            a => a.Id == request.ShippingAddressId.Value &&
+                                 a.CustomerId == request.AuthenticatedCustomerId.Value &&
+                                 a.IsActive,
+                            cancellationToken);
+
+                    if (savedShipping is null)
+                    {
+                        throw new CheckoutConflictException(
+                            "delivery_restricted",
+                            "آدرس ارسال انتخاب‌شده یافت نشد؛ لطفاً آدرس دیگری انتخاب کنید.",
+                            new Dictionary<string, object?> { ["reasonCode"] = "ADDRESS_REQUIRED" });
+                    }
+
+                    resolvedShippingAddressId = savedShipping.Id;
+                    shippingSnapshot = OrderAddressSnapshot.FromEntity(savedShipping);
+                }
+                else if (request.InlineShippingAddress is { } inlineShip)
+                {
+                    shippingSnapshot = new OrderAddressSnapshot(
+                        AddressId: null,
+                        Title: string.IsNullOrWhiteSpace(inlineShip.Title) ? "آدرس ارسال" : inlineShip.Title.Trim(),
+                        RecipientName: string.IsNullOrWhiteSpace(inlineShip.RecipientName) ? request.CustomerName.Trim() : inlineShip.RecipientName.Trim(),
+                        RecipientPhone: string.IsNullOrWhiteSpace(inlineShip.RecipientPhone) ? request.CustomerPhone.Trim() : inlineShip.RecipientPhone.Trim(),
+                        Province: string.IsNullOrWhiteSpace(inlineShip.Province) ? "تهران" : inlineShip.Province.Trim(),
+                        City: string.IsNullOrWhiteSpace(inlineShip.City) ? "تهران" : inlineShip.City.Trim(),
+                        TehranZone: inlineShip.TehranZone,
+                        Neighborhood: string.IsNullOrWhiteSpace(inlineShip.Neighborhood) ? null : inlineShip.Neighborhood.Trim(),
+                        FormattedAddress: (inlineShip.FormattedAddress ?? string.Empty).Trim(),
+                        Plaque: string.IsNullOrWhiteSpace(inlineShip.Plaque) ? null : inlineShip.Plaque.Trim(),
+                        Unit: string.IsNullOrWhiteSpace(inlineShip.Unit) ? null : inlineShip.Unit.Trim(),
+                        PostalCode: string.IsNullOrWhiteSpace(inlineShip.PostalCode) ? null : inlineShip.PostalCode.Trim(),
+                        Notes: string.IsNullOrWhiteSpace(inlineShip.Notes) ? null : inlineShip.Notes.Trim(),
+                        Latitude: inlineShip.Latitude,
+                        Longitude: inlineShip.Longitude);
+                }
+
+                if (shippingSnapshot is not null)
+                {
+                    destinationInput = new DeliveryDestinationInput(
+                        shippingSnapshot.Latitude,
+                        shippingSnapshot.Longitude,
+                        shippingSnapshot.TehranZone,
+                        shippingSnapshot.Neighborhood,
+                        shippingSnapshot.FormattedAddress);
+
+                    if (siteSettings?.CafeLatitude is double cafeLat &&
+                        siteSettings.CafeLongitude is double cafeLng &&
+                        shippingSnapshot.Latitude is double destLat &&
+                        shippingSnapshot.Longitude is double destLng)
+                    {
+                        var rules = DeliveryMethodRules.Parse(selectedDeliveryMethod.RulesJson, selectedDeliveryMethod.FulfillmentType);
+                        if (_neshanMapService is not null)
+                        {
+                            distanceMeasurement = await _neshanMapService.CalculateDistanceAsync(
+                                cafeLat, cafeLng, destLat, destLng,
+                                vehicleTypeOverride: rules.VehicleType,
+                                cancellationToken: cancellationToken);
+                        }
+                        else
+                        {
+                            var hKm = Math.Round((decimal)GeoMath.HaversineKm(cafeLat, cafeLng, destLat, destLng), 2, MidpointRounding.AwayFromZero);
+                            distanceMeasurement = new DistanceMeasurement(hKm, null, "Haversine");
+                        }
+                    }
+                }
+            }
+
+            var isAuthenticated = request.AuthenticatedCustomerId.HasValue;
+            var hasCafeCoords = siteSettings?.CafeLatitude is not null && siteSettings.CafeLongitude is not null;
+            var globalRadius = siteSettings?.DefaultDeliveryRadiusKm ?? 4.0m;
+
+            var evaluated = DeliveryEligibilityEngine.Evaluate(
+                selectedDeliveryMethod,
+                deliveryCartItems,
+                cartItemsSubtotal,
+                destinationInput,
+                distanceMeasurement,
+                hasCafeCoords,
+                globalRadius,
+                isAuthenticated);
+
+            if (!evaluated.IsEligible)
+            {
+                throw new CheckoutConflictException(
+                    "delivery_restricted",
+                    evaluated.IneligibleMessage ?? "ارسال این سفارش با روش انتخاب‌شده امکان‌پذیر نیست.",
+                    new Dictionary<string, object?>
+                    {
+                        ["reasonCode"] = evaluated.IneligibleReasonCode,
+                        ["deliveryMethodId"] = selectedDeliveryMethod.Id,
+                        ["distanceKm"] = evaluated.DistanceKm,
+                        ["maxRadiusKm"] = evaluated.MaxRadiusKm,
+                        ["restrictedItems"] = evaluated.RestrictedItems,
+                        ["deliverableItemsCount"] = evaluated.DeliverableItemsCount,
+                        ["canRemoveRestrictedItemsToUnlock"] = evaluated.CanRemoveRestrictedItemsToUnlock,
+                    });
+            }
+
+            resolvedDeliveryFee = evaluated.ComputedFee;
+            resolvedDistanceKm = evaluated.DistanceKm;
+            resolvedDurationMinutes = distanceMeasurement?.DurationMinutes;
+            resolvedZoneLabel = evaluated.MatchedZoneLabel;
+
+            // Resolve optional separate Billing address snapshot
+            if (!billingSameAsShipping)
+            {
+                if (request.BillingAddressId.HasValue && request.AuthenticatedCustomerId.HasValue)
+                {
+                    var savedBilling = await _dbContext.CustomerAddresses
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(
+                            a => a.Id == request.BillingAddressId.Value &&
+                                 a.CustomerId == request.AuthenticatedCustomerId.Value &&
+                                 a.IsActive,
+                            cancellationToken);
+
+                    if (savedBilling is not null)
+                    {
+                        resolvedBillingAddressId = savedBilling.Id;
+                        billingSnapshot = OrderAddressSnapshot.FromEntity(savedBilling);
+                    }
+                }
+                else if (request.InlineBillingAddress is { } inlineBill &&
+                         !string.IsNullOrWhiteSpace(inlineBill.FormattedAddress))
+                {
+                    billingSnapshot = new OrderAddressSnapshot(
+                        AddressId: null,
+                        Title: string.IsNullOrWhiteSpace(inlineBill.Title) ? "آدرس صورتحساب" : inlineBill.Title.Trim(),
+                        RecipientName: string.IsNullOrWhiteSpace(inlineBill.RecipientName) ? request.CustomerName.Trim() : inlineBill.RecipientName.Trim(),
+                        RecipientPhone: string.IsNullOrWhiteSpace(inlineBill.RecipientPhone) ? request.CustomerPhone.Trim() : inlineBill.RecipientPhone.Trim(),
+                        Province: string.IsNullOrWhiteSpace(inlineBill.Province) ? "تهران" : inlineBill.Province.Trim(),
+                        City: string.IsNullOrWhiteSpace(inlineBill.City) ? "تهران" : inlineBill.City.Trim(),
+                        TehranZone: inlineBill.TehranZone,
+                        Neighborhood: string.IsNullOrWhiteSpace(inlineBill.Neighborhood) ? null : inlineBill.Neighborhood.Trim(),
+                        FormattedAddress: inlineBill.FormattedAddress.Trim(),
+                        Plaque: string.IsNullOrWhiteSpace(inlineBill.Plaque) ? null : inlineBill.Plaque.Trim(),
+                        Unit: string.IsNullOrWhiteSpace(inlineBill.Unit) ? null : inlineBill.Unit.Trim(),
+                        PostalCode: string.IsNullOrWhiteSpace(inlineBill.PostalCode) ? null : inlineBill.PostalCode.Trim(),
+                        Notes: string.IsNullOrWhiteSpace(inlineBill.Notes) ? null : inlineBill.Notes.Trim(),
+                        Latitude: inlineBill.Latitude,
+                        Longitude: inlineBill.Longitude);
+                }
+            }
+        }
+
         var discountEvaluation = await _discountEngine.EvaluateAsync(
             new DiscountEvaluationContext(
                 discountLines,
-                DeliveryFee: 0m,
+                DeliveryFee: resolvedDeliveryFee,
                 Code: requestedDiscountCode,
                 CustomerId: customer?.Id,
                 CustomerGroups: customerGroups,
@@ -572,6 +805,20 @@ public class CreateOrderCheckoutCommandHandler : IRequestHandler<CreateOrderChec
         }
 
         order.RecalculateTotal();
+
+        if (selectedDeliveryMethod is not null)
+        {
+            order.ApplyDeliveryMethod(selectedDeliveryMethod.Id, resolvedDeliveryFee);
+            order.ApplyAddressSnapshots(
+                resolvedShippingAddressId,
+                shippingSnapshot?.ToJson(),
+                billingSameAsShipping,
+                resolvedBillingAddressId,
+                billingSnapshot?.ToJson(),
+                resolvedDistanceKm,
+                resolvedDurationMinutes,
+                resolvedZoneLabel);
+        }
 
         // Every benefit below flows through the tracker: it clamps the amount to
         // the remaining daily allowance, applies it to the order and records the

@@ -27,6 +27,7 @@ public class GetAdminOrderByIdQueryHandler : IRequestHandler<GetAdminOrderByIdQu
             .Include(o => o.Lines)
             .Include(o => o.Payments)
             .Include(o => o.Discounts)
+            .Include(o => o.DeliveryMethod)
             .FirstOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
 
         var includeManagerNote = _currentUserService.HasPermission(AdminPermissions.Pos.ManagerNote);

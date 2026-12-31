@@ -44,6 +44,22 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.DeliveryFee)
             .HasColumnType("numeric(18,2)");
 
+        builder.Property(o => o.ShippingAddressSnapshotJson)
+            .HasColumnType("text");
+
+        builder.Property(o => o.BillingAddressSnapshotJson)
+            .HasColumnType("text");
+
+        builder.Property(o => o.BillingSameAsShipping)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        builder.Property(o => o.DeliveryDistanceKm)
+            .HasColumnType("numeric(8,2)");
+
+        builder.Property(o => o.DeliveryZoneLabel)
+            .HasMaxLength(160);
+
         builder.Property(o => o.TaxTotal)
             .HasColumnType("numeric(18,2)");
 

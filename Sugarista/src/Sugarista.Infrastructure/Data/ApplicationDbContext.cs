@@ -53,6 +53,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<Customer> Customers => Set<Customer>();
 
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
+
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<CustomerOtpCode> CustomerOtpCodes => Set<CustomerOtpCode>();
 

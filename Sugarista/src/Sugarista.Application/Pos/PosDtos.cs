@@ -175,7 +175,8 @@ public record PosOrderLineDto(
     OrderLineBundleSnapshot? Bundle = null,
     bool IsComplimentary = false,
     string? ComplimentaryReason = null,
-    decimal? OriginalUnitPrice = null);
+    decimal? OriginalUnitPrice = null,
+    int ComplimentaryQuantity = 0);
 
 public record PosSplitShareDto(
     string PayerKey,

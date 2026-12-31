@@ -26,10 +26,14 @@ public class AdminSiteSettingsController : ApiControllerBase
     };
 
     private readonly IApplicationDbContext _dbContext;
+    private readonly INeshanMapService? _neshanMapService;
 
-    public AdminSiteSettingsController(IApplicationDbContext dbContext)
+    public AdminSiteSettingsController(
+        IApplicationDbContext dbContext,
+        INeshanMapService? neshanMapService = null)
     {
         _dbContext = dbContext;
+        _neshanMapService = neshanMapService;
     }
 
     [HttpGet]
@@ -452,7 +456,165 @@ public class AdminSiteSettingsController : ApiControllerBase
             ActiveSeasonalThemeKey: active ? row.SeasonalThemeKey : "default",
             ScheduleState: scheduleState);
     }
+
+    [HttpGet("location")]
+    [RequirePermission(AdminPermissions.SiteSettings.View)]
+    public async Task<ActionResult<CafeLocationNeshanSettingsDto>> GetLocationSettings(CancellationToken cancellationToken)
+    {
+        var row = await _dbContext.SiteSettings
+            .AsNoTracking()
+            .OrderBy(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return Ok(BuildLocationDto(row ?? new Domain.Entities.SiteSettings()));
+    }
+
+    [HttpPut("location")]
+    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    public async Task<ActionResult<CafeLocationNeshanSettingsDto>> UpdateLocationSettings(
+        [FromBody] UpdateCafeLocationNeshanRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.CafeLatitude.HasValue && (request.CafeLatitude.Value < -90 || request.CafeLatitude.Value > 90))
+        {
+            return BadRequest(new { message = "عرض جغرافیایی کافه معتبر نیست." });
+        }
+
+        if (request.CafeLongitude.HasValue && (request.CafeLongitude.Value < -180 || request.CafeLongitude.Value > 180))
+        {
+            return BadRequest(new { message = "طول جغرافیایی کافه معتبر نیست." });
+        }
+
+        if (request.DefaultDeliveryRadiusKm < 0.5m || request.DefaultDeliveryRadiusKm > 100m)
+        {
+            return BadRequest(new { message = "شعاع پیش‌فرض ارسال باید بین ۰.۵ تا ۱۰۰ کیلومتر باشد." });
+        }
+
+        var row = await _dbContext.SiteSettings
+            .OrderBy(s => s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            row = new Domain.Entities.SiteSettings();
+            _dbContext.SiteSettings.Add(row);
+        }
+
+        row.CafeLatitude = request.CafeLatitude;
+        row.CafeLongitude = request.CafeLongitude;
+        if (request.Address is not null)
+        {
+            var addr = request.Address.Trim();
+            row.Address = addr.Length > 500 ? addr[..500] : addr;
+        }
+
+        if (request.NeshanWebMapKey is not null)
+        {
+            var webKey = request.NeshanWebMapKey.Trim();
+            row.NeshanWebMapKey = webKey.Length > 256 ? webKey[..256] : webKey;
+        }
+
+        if (request.ClearServiceApiKey)
+        {
+            row.NeshanServiceApiKey = string.Empty;
+        }
+        else if (!string.IsNullOrWhiteSpace(request.NeshanServiceApiKey))
+        {
+            var svcKey = request.NeshanServiceApiKey.Trim();
+            row.NeshanServiceApiKey = svcKey.Length > 256 ? svcKey[..256] : svcKey;
+        }
+
+        row.ShowMapRoutingInFooter = request.ShowMapRoutingInFooter;
+        row.DeliveryDistanceCalculationMode = request.DeliveryDistanceCalculationMode?.Trim() switch
+        {
+            "Haversine" or "NeshanWithFallback" or "NeshanStrict" => request.DeliveryDistanceCalculationMode.Trim(),
+            _ => "NeshanWithFallback",
+        };
+        row.DeliveryVehicleType = string.Equals(request.DeliveryVehicleType?.Trim(), "car", StringComparison.OrdinalIgnoreCase)
+            ? "car"
+            : "motorcycle";
+        row.DefaultDeliveryRadiusKm = Math.Round(request.DefaultDeliveryRadiusKm, 2, MidpointRounding.AwayFromZero);
+        row.DeliveryRestrictionModel = request.DeliveryRestrictionModel?.Trim() switch
+        {
+            "Radius" or "TehranZones" or "Hybrid" => request.DeliveryRestrictionModel.Trim(),
+            _ => "Hybrid",
+        };
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return Ok(BuildLocationDto(row));
+    }
+
+    [HttpPost("location/test-neshan")]
+    [RequirePermission(AdminPermissions.SiteSettings.Update)]
+    public async Task<ActionResult<NeshanTestResultDto>> TestNeshanConnection(CancellationToken cancellationToken)
+    {
+        if (_neshanMapService is null)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "سرویس نشان در سرور فعال نیست." });
+        }
+
+        var result = await _neshanMapService.TestConnectionAsync(cancellationToken);
+        return Ok(result);
+    }
+
+    private static CafeLocationNeshanSettingsDto BuildLocationDto(Domain.Entities.SiteSettings row)
+    {
+        var hasCoords = row.CafeLatitude.HasValue && row.CafeLongitude.HasValue;
+        var hasServiceKey = !string.IsNullOrWhiteSpace(row.NeshanServiceApiKey);
+        var maskedServiceKey = hasServiceKey
+            ? (row.NeshanServiceApiKey.Length > 10
+                ? $"{row.NeshanServiceApiKey[..6]}••••{row.NeshanServiceApiKey[^4..]}"
+                : "••••••••")
+            : string.Empty;
+
+        return new CafeLocationNeshanSettingsDto(
+            CafeLatitude: row.CafeLatitude,
+            CafeLongitude: row.CafeLongitude,
+            Address: row.Address,
+            NeshanWebMapKey: row.NeshanWebMapKey,
+            HasNeshanServiceApiKey: hasServiceKey,
+            NeshanServiceApiKeyMasked: maskedServiceKey,
+            ShowMapRoutingInFooter: row.ShowMapRoutingInFooter,
+            DeliveryDistanceCalculationMode: row.DeliveryDistanceCalculationMode,
+            DeliveryVehicleType: row.DeliveryVehicleType,
+            DefaultDeliveryRadiusKm: row.DefaultDeliveryRadiusKm,
+            DeliveryRestrictionModel: row.DeliveryRestrictionModel,
+            NeshanNavigationUrl: hasCoords
+                ? Sugarista.Application.Locations.GeoMath.BuildNeshanNavigationUrl(row.CafeLatitude!.Value, row.CafeLongitude!.Value)
+                : null,
+            GoogleMapsNavigationUrl: hasCoords
+                ? Sugarista.Application.Locations.GeoMath.BuildGoogleMapsNavigationUrl(row.CafeLatitude!.Value, row.CafeLongitude!.Value)
+                : null);
+    }
 }
+
+public record CafeLocationNeshanSettingsDto(
+    double? CafeLatitude,
+    double? CafeLongitude,
+    string Address,
+    string NeshanWebMapKey,
+    bool HasNeshanServiceApiKey,
+    string NeshanServiceApiKeyMasked,
+    bool ShowMapRoutingInFooter,
+    string DeliveryDistanceCalculationMode,
+    string DeliveryVehicleType,
+    decimal DefaultDeliveryRadiusKm,
+    string DeliveryRestrictionModel,
+    string? NeshanNavigationUrl,
+    string? GoogleMapsNavigationUrl);
+
+public record UpdateCafeLocationNeshanRequest(
+    double? CafeLatitude,
+    double? CafeLongitude,
+    string? Address,
+    string? NeshanWebMapKey,
+    string? NeshanServiceApiKey,
+    bool ClearServiceApiKey = false,
+    bool ShowMapRoutingInFooter = true,
+    string? DeliveryDistanceCalculationMode = "NeshanWithFallback",
+    string? DeliveryVehicleType = "motorcycle",
+    decimal DefaultDeliveryRadiusKm = 4.0m,
+    string? DeliveryRestrictionModel = "Hybrid");
 
 public record SeasonalThemeSettingsDto(
     string SeasonalThemeKey,

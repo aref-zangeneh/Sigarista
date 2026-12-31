@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Sugarista.Application.Customers.Auth.Queries.GetCustomerAuthState;
 using Sugarista.Application.Orders.Commands.ConfirmMockPayment;
 using Sugarista.Application.Orders.Commands.ConfirmSplitMockPayment;
 using Sugarista.Application.Orders.Commands.CreateOrderCheckout;
@@ -31,10 +32,20 @@ public class OrdersController : ApiControllerBase
             affiliateTrackingToken = parsedToken;
         }
 
+        Guid? authenticatedCustomerId = null;
+        if (Request.Cookies.TryGetValue(CustomerAuthController.SessionCookieName, out var sessionToken) &&
+            !string.IsNullOrWhiteSpace(sessionToken))
+        {
+            var authState = await Mediator.Send(new GetCustomerAuthStateQuery(sessionToken), cancellationToken);
+            authenticatedCustomerId = authState?.CustomerId;
+        }
+
         var enriched = command with
         {
             IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
             AffiliateTrackingToken = command.AffiliateTrackingToken ?? affiliateTrackingToken,
+            // Never trust client-supplied AuthenticatedCustomerId — always bind from verified HttpOnly cookie.
+            AuthenticatedCustomerId = authenticatedCustomerId,
         };
 
         return Ok(await Mediator.Send(enriched, cancellationToken));

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Sugarista.Application.Locations;
 
 namespace Sugarista.Application.DeliveryMethods.Queries.GetDeliveryMethods;
 
@@ -12,7 +13,12 @@ public record DeliveryMethodDto(
     decimal DeliveryFee,
     int DisplayOrder,
     bool IsActive,
-    IReadOnlyCollection<DeliveryMethodPackagingLineDto> Packagings);
+    IReadOnlyCollection<DeliveryMethodPackagingLineDto> Packagings,
+    string FulfillmentType = "Courier",
+    bool IsAvailableOnline = true,
+    bool RequiresAddress = true,
+    bool RequiresCustomerLogin = true,
+    DeliveryMethodRules? Rules = null);
 
 public record DeliveryMethodPackagingLineDto(
     Guid Id,
@@ -68,7 +74,12 @@ public class GetDeliveryMethodsQueryHandler : IRequestHandler<GetDeliveryMethods
                     line.Ingredient.EnglishName,
                     line.Ingredient.Unit,
                     line.QuantityPerOrder))
-                .ToList()))
+                .ToList(),
+            method.FulfillmentType.ToString(),
+            method.IsAvailableOnline,
+            method.RequiresAddress,
+            method.RequiresCustomerLogin,
+            DeliveryMethodRules.Parse(method.RulesJson, method.FulfillmentType)))
             .ToList();
     }
 }

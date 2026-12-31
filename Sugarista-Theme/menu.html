@@ -912,6 +912,28 @@
                     <i class="bi bi-instagram me-1"></i>
                     اینستاگرام
                   </a>
+                  <a
+                    x-show="settings.showMapRoutingInFooter !== false && settings.neshanNavigationUrl"
+                    :href="settings.neshanNavigationUrl"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="btn btn-outline-dark rounded-pill px-4"
+                    x-cloak
+                  >
+                    <i class="bi bi-sign-turn-right me-1"></i>
+                    مسیریابی با نشان
+                  </a>
+                  <a
+                    x-show="settings.showMapRoutingInFooter !== false && settings.googleMapsNavigationUrl"
+                    :href="settings.googleMapsNavigationUrl"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="btn btn-outline-dark rounded-pill px-4"
+                    x-cloak
+                  >
+                    <i class="bi bi-geo-alt me-1"></i>
+                    گوگل‌مپ
+                  </a>
                 </div>
               </div>
 
@@ -946,6 +968,21 @@
             <a href="/mag">مجله قهوه</a>
           </template>
           <a x-show="settings.contactPhone" :href="callHref()" x-text="settings.footerCallLabel"></a>
+          <a
+            x-show="settings.showMapRoutingInFooter !== false && settings.neshanNavigationUrl"
+            :href="settings.neshanNavigationUrl"
+            target="_blank"
+            rel="noreferrer"
+            x-cloak
+          >مسیریابی با نشان</a>
+          <a
+            x-show="settings.showMapRoutingInFooter !== false && settings.googleMapsNavigationUrl"
+            :href="settings.googleMapsNavigationUrl"
+            target="_blank"
+            rel="noreferrer"
+            x-cloak
+          >گوگل‌مپ</a>
+          <a href="/checkout#addresses" x-show="customerSession" x-cloak>آدرس‌های من</a>
           <a href="/supplier-apply/" style="opacity: 0.78; font-size: 0.85em;">همکاری تأمین‌کنندگان</a>
         </div>
         <div class="footer-enamad">
@@ -1581,9 +1618,9 @@
                 <small>جمع کل</small>
                 <strong x-text="formatPrice(finalAmount)"></strong>
               </div>
-              <button type="button" class="btn btn-dark rounded-pill px-4" @click="cartView = 'checkout'">
-                ادامه و پرداخت
-              </button>
+              <a href="/checkout" class="btn btn-dark rounded-pill px-4">
+                تکمیل سفارش و پرداخت ←
+              </a>
             </div>
           </template>
           <template x-if="cartView === 'checkout'">
@@ -3044,6 +3081,16 @@
                     </template>
                   </div>
                 </div>
+
+                <a
+                  href="/checkout#addresses"
+                  class="btn btn-outline-dark rounded-pill w-100 mt-3 mb-2"
+                  x-show="customerSession"
+                  x-cloak
+                >
+                  <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>
+                  مدیریت آدرس‌های من و ویرایش پروفایل
+                </a>
 
                 <button type="button" class="btn btn-link profile-forget" @click="customerSession ? logoutCustomer() : forgetProfile()">
                   <i class="bi bi-box-arrow-right"></i>

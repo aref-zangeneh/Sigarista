@@ -62,7 +62,11 @@ public record AdminOrderListItemDto(
     string? ManualDiscountAppliedBy = null,
     string? ManagerNote = null,
     string Channel = "Online",
-    int ComplimentaryLineCount = 0);
+    int ComplimentaryLineCount = 0,
+    string? DeliveryMethodName = null,
+    string? DeliveryZoneLabel = null,
+    decimal? DeliveryDistanceKm = null,
+    bool HasShippingAddress = false);
 
 public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, PaginatedList<AdminOrderListItemDto>>
 {
@@ -282,7 +286,11 @@ public class GetAdminOrdersQueryHandler : IRequestHandler<GetAdminOrdersQuery, P
                 order.ManualDiscountAppliedBy,
                 includeManagerNote ? order.ManagerNote : null,
                 order.Channel.ToString(),
-                order.Lines.Count(line => line.IsComplimentary)))
+                order.Lines.Count(line => line.IsComplimentary),
+                order.DeliveryMethod != null ? order.DeliveryMethod.PersianName : null,
+                order.DeliveryZoneLabel,
+                order.DeliveryDistanceKm,
+                order.ShippingAddressSnapshotJson != null))
             .ToPaginatedListAsync(pagination, cancellationToken);
     }
 

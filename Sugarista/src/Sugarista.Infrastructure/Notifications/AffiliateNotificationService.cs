@@ -14,17 +14,20 @@ namespace Sugarista.Infrastructure.Notifications;
 public sealed class AffiliateNotificationService : IAffiliateNotificationService
 {
     private readonly ISmsGateway _smsGateway;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AffiliateNotificationService> _logger;
 
     public AffiliateNotificationService(
         ISmsGateway smsGateway,
+        ISmsAutomationGuard automationGuard,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         ILogger<AffiliateNotificationService> logger)
     {
         _smsGateway = smsGateway;
+        _automationGuard = automationGuard;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _logger = logger;
@@ -38,7 +41,8 @@ public sealed class AffiliateNotificationService : IAffiliateNotificationService
         => DispatchAsync(
             phoneNumber,
             AffiliateNotificationMessages.AccountApproved(affiliateName, couponCode),
-            "affiliate.account_approved",
+            SmsAutomationKey.AffiliateAccountApproved,
+            SmsAutomationSources.AffiliateAccountApproved,
             cancellationToken);
 
     public Task NotifyNewOrderPendingCommissionAsync(
@@ -50,7 +54,8 @@ public sealed class AffiliateNotificationService : IAffiliateNotificationService
         => DispatchAsync(
             phoneNumber,
             AffiliateNotificationMessages.NewOrderPendingCommission(affiliateName, orderTrackingCode, pendingCommissionAmount),
-            "affiliate.order_pending",
+            SmsAutomationKey.AffiliateOrderPending,
+            SmsAutomationSources.AffiliateOrderPending,
             cancellationToken);
 
     public Task NotifyCommissionApprovedAsync(
@@ -63,7 +68,8 @@ public sealed class AffiliateNotificationService : IAffiliateNotificationService
         => DispatchAsync(
             phoneNumber,
             AffiliateNotificationMessages.CommissionApproved(affiliateName, orderTrackingCode, approvedCommissionAmount, newCashBalance),
-            "affiliate.commission_approved",
+            SmsAutomationKey.AffiliateCommissionApproved,
+            SmsAutomationSources.AffiliateCommissionApproved,
             cancellationToken);
 
     public Task NotifyPayoutCompletedAsync(
@@ -75,16 +81,18 @@ public sealed class AffiliateNotificationService : IAffiliateNotificationService
         => DispatchAsync(
             phoneNumber,
             AffiliateNotificationMessages.PayoutCompleted(affiliateName, amount, trackingCode),
-            "affiliate.payout_completed",
+            SmsAutomationKey.AffiliatePayoutCompleted,
+            SmsAutomationSources.AffiliatePayoutCompleted,
             cancellationToken);
 
     private async Task DispatchAsync(
         string? phoneNumber,
         string message,
+        SmsAutomationKey automationKey,
         string action,
         CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(phoneNumber))
+        if (!string.IsNullOrWhiteSpace(phoneNumber) && _automationGuard.IsAllowed(automationKey))
         {
             try
             {

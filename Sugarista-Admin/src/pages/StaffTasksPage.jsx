@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
+import { ShamsiDatePicker, ShamsiTimePicker } from '../components/ShamsiDatePicker.jsx'
 import { useAdmin } from '../context/AdminContext'
 import { apiRequest, getReadableError } from '../utils/adminApi.js'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions.js'
@@ -772,11 +772,11 @@ export function StaffTasksPage() {
 
                 <label className="st-field">
                   <span>ساعت شروع اعلان (به وقت تهران) *</span>
-                  <input
-                    type="time"
+                  <ShamsiTimePicker
                     required
                     value={form.raiseTime}
-                    onChange={(e) => setForm((p) => ({ ...p, raiseTime: e.target.value }))}
+                    placeholder="ساعت شروع"
+                    onChange={(val) => setForm((p) => ({ ...p, raiseTime: val }))}
                   />
                   <div className="st-presets">
                     {TIME_PRESETS.map((t) => (

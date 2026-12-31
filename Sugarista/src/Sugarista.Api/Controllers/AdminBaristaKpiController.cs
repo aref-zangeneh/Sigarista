@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Hr.Services;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 
@@ -24,13 +25,16 @@ public sealed class AdminBaristaKpiController : ControllerBase
 
     private readonly IApplicationDbContext _dbContext;
     private readonly BaristaKpiCalculationService _kpiService;
+    private readonly ISmsAutomationGuard _automationGuard;
 
     public AdminBaristaKpiController(
         IApplicationDbContext dbContext,
-        BaristaKpiCalculationService kpiService)
+        BaristaKpiCalculationService kpiService,
+        ISmsAutomationGuard automationGuard)
     {
         _dbContext = dbContext;
         _kpiService = kpiService;
+        _automationGuard = automationGuard;
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -428,8 +432,9 @@ public sealed class AdminBaristaKpiController : ControllerBase
             notifTitle,
             $"{impactText}\nدلیل: {entry.Reason}",
             isReward ? StaffNotificationKind.KpiReward : StaffNotificationKind.KpiPenalty,
-            trySms: settings.NotifyBaristaBySms,
-            ct);
+            trySms: _automationGuard.IsAllowed(SmsAutomationKey.BaristaKpiManualLog),
+            ct,
+            SmsAutomationSources.BaristaKpiManualLog);
 
         await _dbContext.SaveChangesAsync(ct);
         return Ok(MapLogDto(entry));
@@ -580,8 +585,9 @@ public sealed class AdminBaristaKpiController : ControllerBase
                 entry.Title,
                 entry.Reason,
                 exceeded ? StaffNotificationKind.KpiPenalty : StaffNotificationKind.KpiReward,
-                trySms: settings.NotifyBaristaBySms,
-                ct);
+                trySms: _automationGuard.IsAllowed(SmsAutomationKey.BaristaKpiWasteEvaluation),
+                ct,
+                SmsAutomationSources.BaristaKpiWasteEvaluation);
             createdCount++;
         }
 
@@ -598,8 +604,8 @@ public sealed class AdminBaristaKpiController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "ارسال خلاصه هفتگی فقط توسط ادمین کل مجاز است." });
         }
 
-        var settings = await _kpiService.GetOrCreateSettingsAsync(ct);
         var employees = await _dbContext.Employees.AsNoTracking().Where(e => e.IsActive).ToListAsync(ct);
+        var smsAllowed = _automationGuard.IsAllowed(SmsAutomationKey.BaristaKpiWeeklySummary);
 
         var sentCount = 0;
         foreach (var emp in employees)
@@ -611,8 +617,9 @@ public sealed class AdminBaristaKpiController : ControllerBase
                 $"خلاصه هفتگی عملکرد ({summary.ShamsiMonthLabel})",
                 msg,
                 StaffNotificationKind.WeeklySummary,
-                trySms: settings.NotifyBaristaBySms,
-                ct);
+                trySms: smsAllowed,
+                ct,
+                SmsAutomationSources.BaristaKpiWeeklySummary);
             sentCount++;
         }
 

@@ -61,6 +61,7 @@ export function PaginatedAdminTable({
   status,
   onStatusChange,
   extraParams,
+  compact = false,
 }) {
   const extraParamsKey = JSON.stringify(extraParams ?? {})
 
@@ -121,6 +122,7 @@ export function PaginatedAdminTable({
       ) : null}
       <DataTable
       manualPagination
+      compact={compact}
       data={data}
       columns={columns}
       totalCount={totalCount}

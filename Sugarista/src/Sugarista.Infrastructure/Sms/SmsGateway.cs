@@ -208,6 +208,14 @@ public sealed class SmsGateway(
                 return false;
             }
 
+            var policy = appSetupStore.GetSmsSettings().EffectiveAutomations;
+            if (policy.RespectOptOuts &&
+                await dbContext.SmsOptOuts.AsNoTracking().AnyAsync(entry => entry.Mobile == normalized, cancellationToken))
+            {
+                logger.LogInformation("System SMS ({Action}) skipped: recipient {Mobile} is opted out.", action, normalized);
+                return false;
+            }
+
             var provider = await resolver.ResolveDefaultAsync(cancellationToken);
             if (provider is null)
             {
@@ -215,9 +223,15 @@ public sealed class SmsGateway(
                 return false;
             }
 
+            var requestedBy = string.IsNullOrWhiteSpace(action)
+                ? "system"
+                : action.Trim().Length > 64
+                    ? action.Trim()[..64]
+                    : action.Trim();
+
             var dbMessage = new SmsMessage(
                 provider.Id, normalized, message, SmsMessageKind.Service, SmsSendType.System,
-                templateId: null, campaignId: null, batchNumber: 0, requestedBy: "system");
+                templateId: null, campaignId: null, batchNumber: 0, requestedBy: requestedBy);
             dbContext.SmsMessages.Add(dbMessage);
 
             var gateway = gatewayFactory.Create(resolver.Decrypt(provider));

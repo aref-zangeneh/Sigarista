@@ -1,0 +1,118 @@
+.ram-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ram-trigger {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--panel, #fff) !important;
+  color: var(--muted) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ram-trigger:hover,
+.ram-trigger.is-open {
+  background: var(--tint-strong) !important;
+  color: var(--heading) !important;
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border)) !important;
+}
+
+.ram-popover {
+  position: fixed;
+  z-index: 4500;
+  min-width: 176px;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--panel, #ffffff);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: ramFadeIn 0.11s ease-out;
+}
+
+@keyframes ramFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ram-item {
+  width: 100%;
+  min-height: 34px;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: right;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.ram-item:hover:not(:disabled) {
+  background: var(--tint-strong);
+  color: var(--heading);
+}
+
+.ram-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ram-item.is-danger {
+  color: var(--bad, #dc2626);
+}
+
+.ram-item.is-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--bad, #dc2626);
+}
+
+.ram-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+
+.ram-item-label {
+  flex: 1;
+}
+
+.ram-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+
+[data-theme='dark'] .ram-popover {
+  background: var(--panel, #18181b);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+}

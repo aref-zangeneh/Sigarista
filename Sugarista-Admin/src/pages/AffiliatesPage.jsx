@@ -3,6 +3,7 @@ import { useAdmin } from '../context/AdminContext'
 import { API_BASE_URL, apiRequest, buildAuthHeaders, DEFAULT_CREDENTIALS } from '../utils/adminApi'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { ShamsiDateTimePicker } from '../components/ShamsiDatePicker.jsx'
 import './AffiliatesPage.css'
 
 const STATUS_META = {
@@ -930,12 +931,20 @@ export function AffiliatesPage() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
               <div className="aff-admin-field">
-                <label>تاریخ و ساعت شروع اعتبار (اختیاری)</label>
-                <input type="datetime-local" dir="ltr" data-latin-digits="true" value={couponForm.startsAt} onChange={(e) => setCouponForm((p) => ({ ...p, startsAt: e.target.value }))} />
+                <label>تاریخ و ساعت شروع اعتبار (شمسی — اختیاری)</label>
+                <ShamsiDateTimePicker
+                  value={couponForm.startsAt}
+                  onChange={(val) => setCouponForm((p) => ({ ...p, startsAt: val }))}
+                  placeholder="انتخاب تاریخ و ساعت شروع"
+                />
               </div>
               <div className="aff-admin-field">
-                <label>تاریخ و ساعت پایان / انقضا (اختیاری)</label>
-                <input type="datetime-local" dir="ltr" data-latin-digits="true" value={couponForm.expiresAt} onChange={(e) => setCouponForm((p) => ({ ...p, expiresAt: e.target.value }))} />
+                <label>تاریخ و ساعت پایان / انقضا (شمسی — اختیاری)</label>
+                <ShamsiDateTimePicker
+                  value={couponForm.expiresAt}
+                  onChange={(val) => setCouponForm((p) => ({ ...p, expiresAt: val }))}
+                  placeholder="انتخاب تاریخ و ساعت پایان"
+                />
               </div>
             </div>
             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>

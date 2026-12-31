@@ -4,6 +4,7 @@ import { BlogHighlightsPanel } from '../components/BlogHighlightsPanel.jsx'
 import { DataTable } from '../components/DataTable'
 import { ImageUploader } from '../components/ImageUploader'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
+import { ShamsiDateTimePicker } from '../components/ShamsiDatePicker.jsx'
 import { useAdmin } from '../context/AdminContext'
 import { GeminiDraftButton } from '../components/GeminiDraftButton.jsx'
 import { apiRequest, getReadableError } from '../utils/adminApi'
@@ -1211,17 +1212,16 @@ export function BlogPage() {
 
                   <label>
                     <span>
-                      تاریخ و ساعت انتشار
+                      تاریخ و ساعت انتشار (شمسی)
                       {postForm.status === 'Scheduled' ? ' (الزامی برای زمان‌بندی)' : ' (اختیاری)'}
                     </span>
-                    <input
-                      className="ltr-input"
-                      type="datetime-local"
+                    <ShamsiDateTimePicker
                       required={postForm.status === 'Scheduled'}
                       value={postForm.publishedAt}
-                      onChange={(e) =>
-                        setPostForm((prev) => ({ ...prev, publishedAt: e.target.value }))
+                      onChange={(val) =>
+                        setPostForm((prev) => ({ ...prev, publishedAt: val }))
                       }
+                      placeholder="انتخاب تاریخ و ساعت انتشار"
                     />
                   </label>
 

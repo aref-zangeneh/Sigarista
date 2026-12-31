@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -21,13 +22,16 @@ public class AdminIncidentsController : ApiControllerBase
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender? _smsSender;
+    private readonly ISmsAutomationGuard? _automationGuard;
 
     public AdminIncidentsController(
         IApplicationDbContext dbContext,
-        IMaintenanceSmsSender? smsSender = null)
+        IMaintenanceSmsSender? smsSender = null,
+        ISmsAutomationGuard? automationGuard = null)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
+        _automationGuard = automationGuard;
     }
 
     [HttpGet]
@@ -148,8 +152,9 @@ public class AdminIncidentsController : ApiControllerBase
             _dbContext.CafeIncidents.Add(entity);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            // Alert manager immediately via SMS for critical/high open incidents.
+            // Alert manager immediately via SMS for critical/high open incidents (only when enabled in SMS Automations).
             if (_smsSender is not null &&
+                _automationGuard?.IsAllowed(SmsAutomationKey.IncidentCriticalAlert) == true &&
                 entity.Status is IncidentStatus.Open or IncidentStatus.Investigating &&
                 entity.Severity is IncidentSeverity.Critical or IncidentSeverity.High)
             {
@@ -165,6 +170,7 @@ public class AdminIncidentsController : ApiControllerBase
                         await _smsSender.SendAsync(
                             managerPhone,
                             $"⚠️ هشدار حادثه {sevLabel} ({entity.IncidentCode}): {entity.Title}",
+                            SmsAutomationSources.IncidentCriticalAlert,
                             cancellationToken);
                     }
                     catch

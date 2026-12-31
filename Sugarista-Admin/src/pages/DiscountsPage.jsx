@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { PaginatedAdminTable } from '../components/PaginatedAdminTable'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { ShamsiDatePicker, ShamsiTimePicker } from '../components/ShamsiDatePicker.jsx'
 import './MenuSectionMinimal.css'
 
 const CUSTOMER_GROUP_OPTIONS = [
@@ -370,20 +371,18 @@ export function DiscountsPage() {
           <div className="field-grid">
             <label>
               <span>ساعت شروع تخفیف (پایان روز)</span>
-              <input
-                className="ltr-input"
-                type="time"
+              <ShamsiTimePicker
                 value={discountForm.startTime || ''}
-                onChange={(event) => updateDiscountField('startTime', event.target.value)}
+                onChange={(val) => updateDiscountField('startTime', val)}
+                placeholder="ساعت شروع"
               />
             </label>
             <label>
               <span>ساعت پایان</span>
-              <input
-                className="ltr-input"
-                type="time"
+              <ShamsiTimePicker
                 value={discountForm.endTime || ''}
-                onChange={(event) => updateDiscountField('endTime', event.target.value)}
+                onChange={(val) => updateDiscountField('endTime', val)}
+                placeholder="ساعت پایان"
               />
             </label>
             <label>
@@ -429,19 +428,19 @@ export function DiscountsPage() {
 
           <div className="field-grid">
             <label>
-              <span>تاریخ شروع</span>
-              <input
-                type="date"
+              <span>تاریخ شروع (شمسی)</span>
+              <ShamsiDatePicker
                 value={discountForm.startsAt}
-                onChange={(event) => updateDiscountField('startsAt', event.target.value)}
+                onChange={(val) => updateDiscountField('startsAt', val)}
+                placeholder="انتخاب تاریخ شروع"
               />
             </label>
             <label>
-              <span>تاریخ پایان</span>
-              <input
-                type="date"
+              <span>تاریخ پایان (شمسی)</span>
+              <ShamsiDatePicker
                 value={discountForm.endsAt}
-                onChange={(event) => updateDiscountField('endsAt', event.target.value)}
+                onChange={(val) => updateDiscountField('endsAt', val)}
+                placeholder="انتخاب تاریخ پایان"
               />
             </label>
           </div>

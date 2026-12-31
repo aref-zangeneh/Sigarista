@@ -9,6 +9,9 @@ export function ensureJalaliDatePickerStarted() {
   }
 
   window.jalaliDatepicker.startWatch({
+    date: true,
+    time: true,
+    hasSecond: false,
     targetValueInput: 'attr',
     targetValueType: 'attr',
     minDate: 'attr',
@@ -18,13 +21,16 @@ export function ensureJalaliDatePickerStarted() {
     autoReadOnlyInput: true,
     showTodayBtn: true,
     showEmptyBtn: true,
+    showCloseBtn: true,
+    showSelectTimeBtnAlways: true,
     hideAfterChange: true,
+    hideAfterChangeWithTime: false,
     separatorChars: {
       date: '/',
       between: ' ',
       time: ':',
       targetDate: '-',
-      targetBetween: ' ',
+      targetBetween: 'T',
       targetTime: ':',
     },
   })

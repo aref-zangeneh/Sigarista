@@ -1977,9 +1977,65 @@ a {
 .profile-birthday-edit input {
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
   background: var(--surface);
+  color: var(--ink, inherit);
+  cursor: pointer;
+  min-width: 148px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+jdp-overlay {
+  z-index: 4499 !important;
+}
+
+jdp-container {
+  --jdp-color-0: var(--surface, #ffffff);
+  --jdp-color-1: var(--bg-soft, #f4f1ea);
+  --jdp-color-2: var(--line, #e2dcd0);
+  --jdp-color-3: var(--line, #cbd5e1);
+  --jdp-color-4: var(--muted, #64748b);
+  --jdp-color-5: var(--ink, #1e293b);
+  --jdp-primary: var(--accent, #aa3171);
+  --jdp-red: #dc2626;
+  direction: rtl;
+  font-family: inherit !important;
+  z-index: 4500 !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--line, #e2dcd0);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.32) !important;
+}
+
+jdp-container .jdp-day.selected,
+jdp-container .jdp-btn-today {
+  background: var(--accent, #aa3171) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+}
+
+jdp-container .jdp-btn-empty,
+jdp-container .jdp-btn-close {
+  background: var(--bg-soft, #f4f1ea) !important;
+  color: var(--ink, #1e293b) !important;
+  border-radius: 8px !important;
+}
+
+[data-theme="dark"] jdp-container {
+  --jdp-color-0: #102a3f;
+  --jdp-color-1: #163751;
+  --jdp-color-2: rgba(255, 255, 255, 0.14);
+  --jdp-color-3: rgba(255, 255, 255, 0.24);
+  --jdp-color-4: #9eb4c7;
+  --jdp-color-5: #f4f7fa;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] jdp-container .jdp-btn-empty,
+[data-theme="dark"] jdp-container .jdp-btn-close {
+  background: #163751 !important;
+  color: #f4f7fa !important;
 }
 
 .profile-birthday-save {

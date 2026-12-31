@@ -411,6 +411,20 @@ export function canViewRoute(session, routeId) {
     ])
   }
 
+  if (routeId === 'sms-center') {
+    return hasAnyPermission(session, [
+      PERMISSIONS['sms-dashboard'].view,
+      PERMISSIONS['sms-send'].view,
+      PERMISSIONS['sms-bulk'].view,
+      PERMISSIONS['sms-contacts'].view,
+      PERMISSIONS['sms-groups'].view,
+      PERMISSIONS['sms-templates'].view,
+      PERMISSIONS['sms-history'].view,
+      PERMISSIONS['sms-providers'].view,
+      PERMISSIONS['sms-settings'].view,
+    ])
+  }
+
   return hasPermission(session, viewPermissionForRoute(routeId))
 }
 

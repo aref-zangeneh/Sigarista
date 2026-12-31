@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAdmin } from '../context/AdminContext'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import { ImageUploader } from '../components/ImageUploader'
-import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
+import { ShamsiDatePicker, ShamsiTimePicker } from '../components/ShamsiDatePicker'
 import { formatMoney } from '../components/DataTable'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { normalizeImageUrl } from '../utils/imageUrl.js'
@@ -640,14 +640,11 @@ export function IncidentsPage() {
                     placeholder="تاریخ وقوع"
                     onChange={(nextIso) => setForm((f) => ({ ...f, occurredDate: nextIso || '' }))}
                   />
-                  <input
+                  <ShamsiTimePicker
                     required
-                    type="time"
-                    className="ltr-input"
-                    dir="ltr"
-                    data-latin-digits="true"
                     value={form.occurredTime}
-                    onChange={(e) => setForm((f) => ({ ...f, occurredTime: e.target.value }))}
+                    placeholder="ساعت"
+                    onChange={(val) => setForm((f) => ({ ...f, occurredTime: val }))}
                   />
                 </div>
               </div>
@@ -662,13 +659,10 @@ export function IncidentsPage() {
                     placeholder="تاریخ رفع"
                     onChange={(nextIso) => setForm((f) => ({ ...f, resolvedDate: nextIso || '' }))}
                   />
-                  <input
-                    type="time"
-                    className="ltr-input"
-                    dir="ltr"
-                    data-latin-digits="true"
+                  <ShamsiTimePicker
                     value={form.resolvedTime}
-                    onChange={(e) => setForm((f) => ({ ...f, resolvedTime: e.target.value }))}
+                    placeholder="ساعت"
+                    onChange={(val) => setForm((f) => ({ ...f, resolvedTime: val }))}
                   />
                 </div>
               </div>
@@ -798,14 +792,11 @@ export function IncidentsPage() {
                   placeholder="تاریخ رفع"
                   onChange={(nextIso) => setResolveDate(nextIso || '')}
                 />
-                <input
+                <ShamsiTimePicker
                   required
-                  type="time"
-                  className="ltr-input"
-                  dir="ltr"
-                  data-latin-digits="true"
                   value={resolveTime}
-                  onChange={(e) => setResolveTime(e.target.value)}
+                  placeholder="ساعت"
+                  onChange={setResolveTime}
                 />
               </div>
             </div>

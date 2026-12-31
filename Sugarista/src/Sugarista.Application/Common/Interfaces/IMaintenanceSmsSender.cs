@@ -1,7 +1,7 @@
 namespace Sugarista.Application.Common.Interfaces;
 
 /// <summary>
-/// SMS channel for maintenance service reminders (dynamic recipients).
+/// SMS channel for internal/system notifications (reminders, alerts, marketing automations).
 /// </summary>
 public interface IMaintenanceSmsSender
 {
@@ -9,4 +9,11 @@ public interface IMaintenanceSmsSender
         string phoneNumber,
         string message,
         CancellationToken cancellationToken = default);
+
+    Task SendAsync(
+        string phoneNumber,
+        string message,
+        string sourceAction,
+        CancellationToken cancellationToken = default) =>
+        SendAsync(phoneNumber, message, cancellationToken);
 }

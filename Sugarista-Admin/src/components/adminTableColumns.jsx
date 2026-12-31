@@ -1,6 +1,7 @@
 import { formatMoney } from './DataTable'
 import { formatPhoneNumber, toPersianNumber as formatFaNumber } from '../utils/adminFormatters'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { RowActionsMenu } from './RowActionsMenu.jsx'
 
 function stockStatusBadge(item) {
   if (item.currentQuantity < 0) {
@@ -101,56 +102,89 @@ export function buildMenuItemColumns({
   const canCreate = hasPermission(session, PERMISSIONS['menu-items'].create)
   const canUpdate = hasPermission(session, PERMISSIONS['menu-items'].update)
   const canDelete = hasPermission(session, PERMISSIONS['menu-items'].delete)
+  const fmtNum = toPersianNumber ?? formatFaNumber
   return [
     {
       id: 'name',
-      header: 'نام',
+      header: 'آیتم',
       accessorFn: (row) => `${row.persianName ?? row.name} ${row.englishName}`,
-      cell: ({ row }) => (
-        <>
-          <strong>{row.original.persianName ?? row.original.name}</strong>
-          {row.original.isBundle ? (
-            <span className="menu-item-bundle-badge">
-              باندل ({(toPersianNumber ?? formatFaNumber)(row.original.bundleItemCount ?? 0)} قلم)
-            </span>
-          ) : null}
-          <div className="table-subtext ltr-text">{row.original.englishName}</div>
-          <div className="table-subtext">{joinTags(row.original.tags)}</div>
-        </>
-      ),
+      cell: ({ row }) => {
+        const item = row.original
+        const name = item.persianName ?? item.name
+        const tagText = joinTags ? joinTags(item.tags) : ''
+        return (
+          <div className="mi-cell-item">
+            {item.imageUrl ? (
+              <img src={item.imageUrl} alt="" className="mi-cell-thumb" loading="lazy" />
+            ) : (
+              <span className="mi-cell-thumb mi-cell-thumb--empty" aria-hidden="true">
+                {(name || '•').trim().slice(0, 1)}
+              </span>
+            )}
+            <div className="mi-cell-item-body">
+              <div className="mi-cell-title-row">
+                <strong className="mi-cell-name">{name}</strong>
+                {item.featured ? <span className="mi-pill mi-pill--featured" title="آیتم ویژه">★</span> : null}
+                {item.isBundle ? (
+                  <span className="mi-pill mi-pill--bundle">
+                    باندل ({fmtNum(item.bundleItemCount ?? 0)})
+                  </span>
+                ) : null}
+              </div>
+              {item.englishName || tagText ? (
+                <div className="mi-cell-sub-row">
+                  {item.englishName ? <span className="ltr-text">{item.englishName}</span> : null}
+                  {item.englishName && tagText ? <span className="mi-dot-sep">·</span> : null}
+                  {tagText ? <span>{tagText}</span> : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )
+      },
     },
-    { accessorKey: 'categoryName', header: 'دسته‌بندی' },
     {
-      accessorKey: 'displayOrder',
-      header: 'ترتیب نمایش',
-      cell: ({ getValue }) => (toPersianNumber ?? formatFaNumber)(getValue() ?? 0),
+      accessorKey: 'categoryName',
+      header: 'دسته‌بندی',
+      cell: ({ getValue }) => <span className="mi-cat-chip">{getValue() || '—'}</span>,
     },
     {
       id: 'price',
-      header: 'قیمت پایه',
+      header: 'قیمت',
       accessorFn: (row) => row.price,
       cell: ({ row }) => {
-        const purchase = row.original.purchasePrice
-        const sale = Number(row.original.price) || 0
+        const item = row.original
+        const purchase = item.purchasePrice
+        const sale = Number(item.price) || 0
         const profit = purchase != null ? sale - Number(purchase) : null
+        const hasSub =
+          purchase != null ||
+          Boolean(item.specialOfferPrice) ||
+          (item.isBundle && Number(item.bundleRegularTotal) > 0)
         return (
-          <>
-            <strong>{formatMoney(row.original.price)}</strong>
-            {purchase != null ? (
-              <div className="table-subtext">
-                خرید: {formatMoney(purchase)}
-                {profit != null ? ` | سود: ${formatMoney(profit)}` : ''}
+          <div className="mi-cell-price">
+            <div className="mi-cell-price-main">
+              <strong>{formatMoney(item.price)}</strong>
+              {item.specialOfferPrice ? (
+                <span className="mi-pill mi-pill--offer" title="قیمت پیشنهادی">
+                  ویژه {formatMoney(item.specialOfferPrice)}
+                </span>
+              ) : null}
+            </div>
+            {hasSub ? (
+              <div className="mi-cell-sub-row">
+                {purchase != null ? (
+                  <span>
+                    خرید {formatMoney(purchase)}
+                    {profit != null ? ` · سود ${formatMoney(profit)}` : ''}
+                  </span>
+                ) : null}
+                {item.isBundle && Number(item.bundleRegularTotal) > 0 ? (
+                  <span>ارزش {formatMoney(item.bundleRegularTotal)}</span>
+                ) : null}
               </div>
             ) : null}
-            {row.original.isBundle && Number(row.original.bundleRegularTotal) > 0 ? (
-              <div className="table-subtext">
-                ارزش جداگانه: {formatMoney(row.original.bundleRegularTotal)}
-              </div>
-            ) : null}
-            {row.original.specialOfferPrice ? (
-              <div className="table-subtext">پیشنهاد: {formatMoney(row.original.specialOfferPrice)}</div>
-            ) : null}
-          </>
+          </div>
         )
       },
     },
@@ -159,79 +193,115 @@ export function buildMenuItemColumns({
       header: 'وضعیت',
       accessorFn: (row) => `${row.isActive} ${row.isOrderable} ${row.trackInventory ? row.stockQuantity : ''}`,
       cell: ({ row }) => {
-        const qty = Number(row.original.stockQuantity ?? 0)
-        const minAlert = Number(row.original.minStockAlert ?? 0)
+        const item = row.original
+        const qty = Number(item.stockQuantity ?? 0)
+        const minAlert = Number(item.minStockAlert ?? 0)
         const stockState = qty <= 0 ? 'is-out' : qty <= minAlert ? 'is-low' : 'is-ok'
+        const isPosOnly =
+          item.isActive && (item.showInPublicMenu === false || item.categoryShowInPublicMenu === false)
+        const visibilityCls = !item.isActive
+          ? 'mi-pill--muted'
+          : isPosOnly
+            ? 'mi-pill--pos'
+            : 'mi-pill--live'
+        const visibilityLabel = !item.isActive ? 'مخفی' : isPosOnly ? 'فقط POS' : 'فعال'
+        const visibilityTitle = !item.isActive
+          ? 'مخفی (کلاً غیرفعال)'
+          : item.showInPublicMenu === false
+            ? 'مخفی از منوی مشتری — فعال در POS'
+            : item.categoryShowInPublicMenu === false
+              ? 'مخفی از منوی مشتری (از طریق دسته‌بندی) — فعال در POS'
+              : 'نمایش در منوی مشتری و POS'
+
         return (
-          <>
-            {!row.original.isActive
-              ? 'مخفی (کلاً غیرفعال)'
-              : row.original.showInPublicMenu === false || row.original.categoryShowInPublicMenu === false
-                ? 'فقط در POS'
-                : 'نمایش در منو و POS'}
-            {row.original.isActive && row.original.showInPublicMenu === false ? (
-              <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
-                مخفی از منوی مشتری
-              </div>
-            ) : row.original.isActive && row.original.categoryShowInPublicMenu === false ? (
-              <div className="table-subtext" style={{ color: 'var(--accent)', fontWeight: 700 }}>
-                مخفی از منوی مشتری (از طریق دسته‌بندی)
-              </div>
-            ) : null}
-            <div className="table-subtext">
-              {row.original.isOrderable ? 'قابل سفارش' : 'فعلا غیرقابل سفارش'}
-            </div>
-            {row.original.trackInventory ? (
-              <span className={`stock-pill ${stockState}`}>
-                {qty <= 0 ? 'ناموجود (۰)' : `موجودی: ${toPersianNumber(qty)}`}
+          <div className="mi-cell-status-row">
+            <span className={`mi-pill ${visibilityCls}`} title={visibilityTitle}>
+              <span className="mi-pill-dot" aria-hidden="true" />
+              {visibilityLabel}
+            </span>
+            {!item.isOrderable ? (
+              <span className="mi-pill mi-pill--warn" title="فعلاً غیرقابل سفارش">
+                غیرقابل سفارش
               </span>
             ) : null}
-          </>
+            {item.trackInventory ? (
+              <span className={`mi-pill mi-pill--stock ${stockState}`}>
+                {qty <= 0 ? 'ناموجود' : `موجودی ${fmtNum(qty)}`}
+              </span>
+            ) : null}
+          </div>
         )
       },
     },
     {
+      accessorKey: 'displayOrder',
+      header: 'ترتیب',
+      cell: ({ getValue }) => <span className="mi-order-num">{fmtNum(getValue() ?? 0)}</span>,
+    },
+    {
       id: 'actions',
-      header: 'عملیات',
+      header: '',
       enableSorting: false,
-      cell: ({ row }) => (
-        <div className="table-actions">
-          {canUpdate ? (
-            <button type="button" className="link-button" onClick={() => editMenuItem(row.original)}>
-              ویرایش
-            </button>
-          ) : null}
-          {openMenuItemPriceHistory ? (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => openMenuItemPriceHistory(row.original)}
-              title="مشاهده تاریخچه و نمودار روند قیمت خرید و فروش"
-            >
-              روند قیمت
-            </button>
-          ) : null}
-          {handleDuplicateMenuItem && canCreate ? (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => handleDuplicateMenuItem(row.original)}
-              title="ساخت کپی کامل از این آیتم (به همراه قیمت‌ها، دستور پخت و گروه‌های آپشن)"
-            >
-              کپی
-            </button>
-          ) : null}
-          {canDelete ? (
-            <button
-              type="button"
-              className="link-button link-danger"
-              onClick={() => handleDeleteMenuItem(row.original.id)}
-            >
-              حذف
-            </button>
-          ) : null}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const item = row.original
+        return (
+          <RowActionsMenu
+            label={`عملیات ${item.persianName ?? item.name ?? ''}`}
+            items={[
+              {
+                key: 'edit',
+                show: canUpdate,
+                label: 'ویرایش آیتم',
+                icon: (
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11.5 2.5a1.8 1.8 0 0 1 2.5 2.5L5.8 13.2 2.5 14l.8-3.3 8.2-8.2z" />
+                  </svg>
+                ),
+                onClick: () => editMenuItem(item),
+              },
+              {
+                key: 'price-history',
+                show: Boolean(openMenuItemPriceHistory),
+                label: 'روند قیمت',
+                title: 'مشاهده تاریخچه و نمودار روند قیمت خرید و فروش',
+                icon: (
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2 12l3.8-4 3 2.5L14 4.5" />
+                    <path d="M10.5 4.5H14V8" />
+                  </svg>
+                ),
+                onClick: () => openMenuItemPriceHistory(item),
+              },
+              {
+                key: 'duplicate',
+                show: Boolean(handleDuplicateMenuItem) && canCreate,
+                label: 'کپی کامل آیتم',
+                title: 'ساخت کپی کامل از این آیتم (به همراه قیمت‌ها، دستور پخت و گروه‌های آپشن)',
+                icon: (
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="5" y="5" width="8.5" height="8.5" rx="1.5" />
+                    <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" />
+                  </svg>
+                ),
+                onClick: () => handleDuplicateMenuItem(item),
+              },
+              {
+                key: 'delete',
+                show: canDelete,
+                label: 'حذف آیتم',
+                danger: true,
+                dividerBefore: true,
+                icon: (
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 8.5a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.5" />
+                  </svg>
+                ),
+                onClick: () => handleDeleteMenuItem(item.id),
+              },
+            ]}
+          />
+        )
+      },
     },
   ]
 }

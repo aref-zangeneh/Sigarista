@@ -41,6 +41,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.rtl.min.css">
   <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/vendor/jalalidatepicker/jalalidatepicker.min.css">
   <link rel="preload" href="assets/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/seasonal-themes.css">
@@ -2987,7 +2988,7 @@
                   <div class="profile-birthday-head">
                     <h3><i class="bi bi-cake2"></i> تولد</h3>
                     <span class="profile-birthday-date" x-show="profile.birthday?.dateOfBirth"
-                      x-text="profile.birthday?.dateOfBirth"></span>
+                      x-text="formatShamsiDate(profile.birthday?.dateOfBirth)"></span>
                   </div>
                   <p class="profile-birthday-active" x-show="profile.birthday?.eligible">
                     <i class="bi bi-balloon-heart"></i>
@@ -3000,13 +3001,23 @@
                     <em>یک‌مصرف — هنگام سفارش وارد کنید</em>
                   </p>
                   <div class="profile-birthday-edit" x-show="profile.birthday?.editableByCustomer">
-                    <label for="profile-birthday-date">تاریخ تولد (میلادی):</label>
+                    <label for="profile-birthday-date">تاریخ تولد (شمسی):</label>
                     <input
                       id="profile-birthday-date"
-                      type="date"
+                      type="text"
                       dir="ltr"
-                      x-model="birthdayDraft"
+                      autocomplete="off"
+                      placeholder="انتخاب تاریخ تولد (شمسی)"
+                      data-jdp
+                      data-jdp-only-date
+                      data-jdp-max-date="today"
+                      data-jdp-target-value-input="#profile-birthday-gregorian"
+                      data-jdp-target-value-type="gregorian"
+                      data-latin-digits="true"
+                      x-model="birthdayShamsiDraft"
+                      @change="syncBirthdayFromPicker($event)"
                     >
+                    <input id="profile-birthday-gregorian" type="hidden" :value="birthdayDraft">
                     <button type="button" class="profile-birthday-save" @click="saveBirthday()">
                       <span x-show="!birthdaySaving">ثبت</span>
                       <span x-show="birthdaySaving">...</span>
@@ -3730,6 +3741,7 @@
   </div>
 
   <script defer src="assets/vendor/alpine/alpine.min.js"></script>
+  <script src="assets/vendor/jalalidatepicker/jalalidatepicker.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/persianDigits.js"></script>
   <script src="assets/js/app.js"></script>

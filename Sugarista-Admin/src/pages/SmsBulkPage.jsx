@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
+import { ShamsiDateTimePicker } from '../components/ShamsiDatePicker.jsx'
 import {
   SMS_KIND_LABELS,
   campaignStatusLabel,
@@ -238,11 +239,11 @@ export function SmsBulkPage() {
               </select>
             </label>
             <label>
-              ارسال زمان‌بندی‌شده (اختیاری)
-              <input
-                type="datetime-local"
+              ارسال زمان‌بندی‌شده (شمسی — اختیاری)
+              <ShamsiDateTimePicker
                 value={scheduledAt}
-                onChange={(event) => setScheduledAt(event.target.value)}
+                onChange={setScheduledAt}
+                placeholder="انتخاب تاریخ و ساعت شمسی"
               />
             </label>
           </div>

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Maintenance;
@@ -9,23 +10,27 @@ namespace Sugarista.Application.Maintenance;
 /// Sends maintenance service reminders (SMS + email) to the dynamic recipient
 /// list of each schedule. Shared between the background ticker and the «ارسال
 /// آزمایشی» admin command so the wording and gating stay in one place.
+/// Automatic SMS reminders are strictly gated by <see cref="ISmsAutomationGuard"/>.
 /// </summary>
 public class MaintenanceReminderDispatcher
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender _smsSender;
     private readonly IMaintenanceEmailSender _emailSender;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly ILogger<MaintenanceReminderDispatcher> _logger;
 
     public MaintenanceReminderDispatcher(
         IApplicationDbContext dbContext,
         IMaintenanceSmsSender smsSender,
         IMaintenanceEmailSender emailSender,
+        ISmsAutomationGuard automationGuard,
         ILogger<MaintenanceReminderDispatcher> logger)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
         _emailSender = emailSender;
+        _automationGuard = automationGuard;
         _logger = logger;
     }
 
@@ -55,20 +60,20 @@ public class MaintenanceReminderDispatcher
             .OrderBy(schedule => schedule.NextDueDate)
             .ToListAsync(cancellationToken);
 
+        var smsAutoAllowed = _automationGuard.IsAllowed(SmsAutomationKey.EquipmentMaintenance);
         var sent = 0;
 
         foreach (var schedule in dueSchedules)
         {
             try
             {
-                var recipients = ResolveRecipients(schedule, defaultRecipients);
+                var recipients = ResolveRecipients(schedule, defaultRecipients)
+                    .Where(r => r.Channel != MaintenanceChannel.Sms || smsAutoAllowed)
+                    .ToList();
                 if (recipients.Count == 0)
                 {
-                    // Nothing to send to: keep the schedule due so it fires as soon
-                    // as the site admin configures a default or a per-schedule target.
-                    _logger.LogWarning(
-                        "Maintenance schedule {ScheduleId} is due but has no recipients (per-schedule or default).",
-                        schedule.Id);
+                    // Either no targets exist or automatic SMS is disabled/quiet-hours:
+                    // keep schedule due without advancing it until allowed.
                     continue;
                 }
 
@@ -184,7 +189,11 @@ public class MaintenanceReminderDispatcher
             {
                 if (recipient.Channel == MaintenanceChannel.Sms)
                 {
-                    await _smsSender.SendAsync(recipient.Target, smsMessage, cancellationToken);
+                    await _smsSender.SendAsync(
+                        recipient.Target,
+                        smsMessage,
+                        SmsAutomationSources.EquipmentMaintenance,
+                        cancellationToken);
                 }
                 else
                 {

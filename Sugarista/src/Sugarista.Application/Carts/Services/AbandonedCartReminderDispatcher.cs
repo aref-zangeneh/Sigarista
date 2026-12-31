@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Carts.Services;
@@ -10,8 +11,8 @@ namespace Sugarista.Application.Carts.Services;
 /// Sends the abandoned-cart reminder (SMS and/or email) to carts that stayed
 /// without a paid order for longer than the admin-configured window. Every
 /// reminder carries a single-use percentage code that expires after the
-/// configured number of hours. All thresholds, channels, discount and message
-/// wording live in <see cref="SiteSettings"/> so the admin fully controls it.
+/// configured number of hours. SMS sending is strictly gated by
+/// <see cref="ISmsAutomationGuard"/> (OFF by default).
 /// </summary>
 public class AbandonedCartReminderDispatcher
 {
@@ -26,17 +27,20 @@ public class AbandonedCartReminderDispatcher
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender _smsSender;
     private readonly IMaintenanceEmailSender _emailSender;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly ILogger<AbandonedCartReminderDispatcher> _logger;
 
     public AbandonedCartReminderDispatcher(
         IApplicationDbContext dbContext,
         IMaintenanceSmsSender smsSender,
         IMaintenanceEmailSender emailSender,
+        ISmsAutomationGuard automationGuard,
         ILogger<AbandonedCartReminderDispatcher> logger)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
         _emailSender = emailSender;
+        _automationGuard = automationGuard;
         _logger = logger;
     }
 
@@ -51,7 +55,7 @@ public class AbandonedCartReminderDispatcher
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (settings is null || !settings.AbandonedCartReminderEnabled)
+        if (settings is null)
         {
             return 0;
         }
@@ -63,8 +67,8 @@ public class AbandonedCartReminderDispatcher
             return 0;
         }
 
-        var smsEnabled = settings.AbandonedCartSmsEnabled;
-        var emailEnabled = settings.AbandonedCartEmailEnabled;
+        var smsEnabled = _automationGuard.IsAllowed(SmsAutomationKey.AbandonedCart);
+        var emailEnabled = settings.AbandonedCartReminderEnabled && settings.AbandonedCartEmailEnabled;
         if (!smsEnabled && !emailEnabled)
         {
             return 0;
@@ -120,7 +124,11 @@ public class AbandonedCartReminderDispatcher
                 {
                     try
                     {
-                        await _smsSender.SendAsync(cart.PhoneNumber, message, cancellationToken);
+                        await _smsSender.SendAsync(
+                            cart.PhoneNumber,
+                            message,
+                            SmsAutomationSources.AbandonedCart,
+                            cancellationToken);
                         channels.Add("sms");
                     }
                     catch (Exception exception)

@@ -180,6 +180,7 @@ document.addEventListener("alpine:init", () => {
     checkoutWallet: null,
     checkoutWalletLoading: false,
     birthdayDraft: "",
+    birthdayShamsiDraft: "",
     birthdaySaving: false,
     orderHistoryOpen: false,
     orderHistoryLoading: false,
@@ -352,6 +353,7 @@ document.addEventListener("alpine:init", () => {
     searchUserTyping: false,
     async init() {
       window.SugaristaDigits?.installThemePersianDigits();
+      this.initShamsiDatePickers();
       this.syncMenuTooltips();
       this.loadThemePref();
       this.applyTheme();
@@ -1700,9 +1702,85 @@ document.addEventListener("alpine:init", () => {
       }
       await this.requestCustomerOtp(digits, false);
     },
+    initShamsiDatePickers() {
+      if (window.__sugaristaJdpStarted || !window.jalaliDatepicker) {
+        return;
+      }
+      window.jalaliDatepicker.startWatch({
+        date: true,
+        time: false,
+        targetValueInput: "attr",
+        targetValueType: "attr",
+        minDate: "attr",
+        maxDate: "attr",
+        persianDigits: true,
+        zIndex: 4500,
+        autoReadOnlyInput: true,
+        showTodayBtn: true,
+        showEmptyBtn: true,
+        showCloseBtn: true,
+        hideAfterChange: true,
+        separatorChars: {
+          date: "/",
+          between: " ",
+          time: ":",
+          targetDate: "-",
+          targetBetween: "T",
+          targetTime: ":"
+        }
+      });
+      window.__sugaristaJdpStarted = true;
+    },
+    parseIsoDateLocal(isoDate) {
+      if (!isoDate) return null;
+      const match = String(isoDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!match) return null;
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0);
+      return Number.isNaN(date.getTime()) ? null : date;
+    },
+    gregorianIsoToShamsiAscii(isoDate) {
+      const date = this.parseIsoDateLocal(isoDate);
+      if (!date) return "";
+      try {
+        const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(date);
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+        if (!map.year || !map.month || !map.day) return "";
+        return `${String(map.year).padStart(4, "0")}/${String(map.month).padStart(2, "0")}/${String(map.day).padStart(2, "0")}`;
+      } catch {
+        return "";
+      }
+    },
+    formatShamsiDate(isoDate) {
+      const ascii = this.gregorianIsoToShamsiAscii(isoDate);
+      if (!ascii) return isoDate || "";
+      const persian = "۰۱۲۳۴۵۶۷۸۹";
+      return ascii.replace(/\d/g, (d) => persian[Number(d)]);
+    },
+    syncBirthdayFromPicker(event) {
+      const visibleVal = event?.target?.value ?? this.birthdayShamsiDraft ?? "";
+      this.birthdayShamsiDraft = visibleVal;
+      queueMicrotask(() => {
+        const hiddenEl = document.getElementById("profile-birthday-gregorian");
+        const gregorianVal = hiddenEl?.value?.trim() || "";
+        if (!visibleVal.trim()) {
+          this.birthdayDraft = "";
+        } else if (/^\d{4}-\d{2}-\d{2}/.test(gregorianVal)) {
+          this.birthdayDraft = gregorianVal.slice(0, 10);
+        }
+      });
+    },
     // ثبت/تغییر تاریخ تولد (خود-سرویس، فقط شمارهٔ موبایل). ادمین می‌تواند
     // این حق را از تنظیمات قفل کند؛ آنگاه پیام خطای «قفل توسط مدیریت» می‌آید.
     async saveBirthday() {
+      const hiddenGregorian = document.getElementById("profile-birthday-gregorian")?.value?.trim() || "";
+      if (!this.birthdayDraft && /^\d{4}-\d{2}-\d{2}/.test(hiddenGregorian)) {
+        this.birthdayDraft = hiddenGregorian.slice(0, 10);
+      }
       if (!this.profilePhone || !this.birthdayDraft) {
         return;
       }
@@ -1817,6 +1895,7 @@ document.addEventListener("alpine:init", () => {
         this.profileLoading = false;
       // وقتی پروفایل تازه می‌آید، تاریخ تولد ثبت‌شده را در ادیتور پیش‌فرض بگذار.
       this.birthdayDraft = this.profile?.birthday?.dateOfBirth || "";
+      this.birthdayShamsiDraft = this.gregorianIsoToShamsiAscii(this.birthdayDraft);
       }
     },
     forgetProfile() {

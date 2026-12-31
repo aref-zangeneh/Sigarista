@@ -10,7 +10,7 @@ import { GeminiSettingsPanel } from '../components/GeminiSettingsPanel.jsx'
 import { AdminBankCardsPanel } from '../components/AdminBankCardsPanel.jsx'
 import { SeasonalThemePanel } from '../components/SeasonalThemePanel.jsx'
 import { NumericInput } from '../components/NumericInput.jsx'
-import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
+import { ShamsiDatePicker, ShamsiTimePicker } from '../components/ShamsiDatePicker'
 import { uploadImage, validateImageFile } from '../utils/imageUpload'
 import {
   ALERT_SOUND_INTERVAL_PRESETS,
@@ -1016,12 +1016,12 @@ export function SiteSettingsPage() {
                                   onChange={(isoDate) => setStart(isoDate, startTime)}
                                 />
                               </div>
-                              <input
-                                type="time"
+                              <ShamsiTimePicker
                                 style={{ width: 112, flex: '0 0 auto' }}
                                 value={startDate ? (startTime || '00:00') : ''}
                                 disabled={!startDate}
-                                onChange={(e) => setStart(startDate, e.target.value)}
+                                placeholder="ساعت"
+                                onChange={(val) => setStart(startDate, val)}
                               />
                               {startDate && (
                                 <button
@@ -1046,12 +1046,12 @@ export function SiteSettingsPage() {
                                   onChange={(isoDate) => setEnd(isoDate, endTime)}
                                 />
                               </div>
-                              <input
-                                type="time"
+                              <ShamsiTimePicker
                                 style={{ width: 112, flex: '0 0 auto' }}
                                 value={endDate ? (endTime || '23:59') : ''}
                                 disabled={!endDate}
-                                onChange={(e) => setEnd(endDate, e.target.value)}
+                                placeholder="ساعت"
+                                onChange={(val) => setEnd(endDate, val)}
                               />
                               {endDate && (
                                 <button

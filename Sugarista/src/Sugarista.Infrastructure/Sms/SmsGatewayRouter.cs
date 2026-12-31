@@ -128,7 +128,7 @@ public sealed class SmsGatewayRouter(
         if (await UseGatewayAsync(cancellationToken))
         {
             var body = $"سلام {customerName} عزیز، زمان دریافت سفارش {trackingCode} به {deliveryTimeLabel} تغییر کرد.";
-            await smsGateway.SendSystemAsync(phoneNumber, body, "pickup-changed", cancellationToken);
+            await smsGateway.SendSystemAsync(phoneNumber, body, SmsAutomationSources.PickupReschedule, cancellationToken);
             return;
         }
 
@@ -143,11 +143,22 @@ public sealed class SmsGatewayRouter(
             phoneNumber, trackingCode, customerName, deliveryTimeLabel, cancellationToken);
     }
 
-    public async Task SendAsync(string phoneNumber, string message, CancellationToken cancellationToken = default)
+    public Task SendAsync(string phoneNumber, string message, CancellationToken cancellationToken = default) =>
+        SendAsync(phoneNumber, message, SmsAutomationSources.EquipmentMaintenance, cancellationToken);
+
+    public async Task SendAsync(
+        string phoneNumber,
+        string message,
+        string sourceAction,
+        CancellationToken cancellationToken = default)
     {
+        var action = string.IsNullOrWhiteSpace(sourceAction)
+            ? SmsAutomationSources.EquipmentMaintenance
+            : sourceAction.Trim();
+
         if (await UseGatewayAsync(cancellationToken))
         {
-            await smsGateway.SendSystemAsync(phoneNumber, message, "maintenance-reminder", cancellationToken);
+            await smsGateway.SendSystemAsync(phoneNumber, message, action, cancellationToken);
             return;
         }
 

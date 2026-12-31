@@ -29,15 +29,18 @@ public class PostOrderCashbackSmsDispatcher
 
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender _smsSender;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly ILogger<PostOrderCashbackSmsDispatcher> _logger;
 
     public PostOrderCashbackSmsDispatcher(
         IApplicationDbContext dbContext,
         IMaintenanceSmsSender smsSender,
+        ISmsAutomationGuard automationGuard,
         ILogger<PostOrderCashbackSmsDispatcher> logger)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
+        _automationGuard = automationGuard;
         _logger = logger;
     }
 
@@ -45,30 +48,31 @@ public class PostOrderCashbackSmsDispatcher
         bool ignoreQuietHours = false,
         CancellationToken cancellationToken = default)
     {
+        var decision = _automationGuard.Evaluate(SmsAutomationKey.PostOrderCashback, ignoreQuietHours);
+        if (!decision.Allowed)
+        {
+            return new PostOrderCashbackSmsDispatchResultDto(
+                0,
+                0,
+                decision.BlockedByQuietHours,
+                decision.Reason ?? "ارسال خودکار پیامک کش‌بک غیرفعال است.");
+        }
+
         var settings = await _dbContext.SiteSettings
             .AsNoTracking()
             .OrderBy(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (settings is null || !settings.WalletEnabled || !settings.WalletCashbackSmsEnabled)
+        if (settings is null || !settings.WalletEnabled)
         {
             return new PostOrderCashbackSmsDispatchResultDto(
                 0,
                 0,
                 false,
-                "ارسال خودکار پیامک کش‌بک غیرفعال است.");
+                "کیف پول مشتریان غیرفعال است.");
         }
 
         var now = DateTimeOffset.UtcNow;
-        var tehranHour = now.ToOffset(TehranOffset).Hour;
-        if (!ignoreQuietHours && (tehranHour < 9 || tehranHour >= 22))
-        {
-            return new PostOrderCashbackSmsDispatchResultDto(
-                0,
-                0,
-                true,
-                "در ساعات استراحت (۲۲ تا ۹ صبح) ارسال خودکار به صبح موکول می‌شود.");
-        }
 
         var delayHours = Math.Clamp(settings.WalletCashbackSmsDelayHours, 1, 720);
         var minOrderAmount = Math.Max(0m, settings.WalletCashbackSmsMinOrderAmount);
@@ -169,7 +173,11 @@ public class PostOrderCashbackSmsDispatcher
 
             try
             {
-                await _smsSender.SendAsync(phone, message, cancellationToken);
+                await _smsSender.SendAsync(
+                    phone,
+                    message,
+                    SmsAutomationSources.PostOrderCashback,
+                    cancellationToken);
                 order.MarkCashbackSmsSent();
                 sentCount++;
             }

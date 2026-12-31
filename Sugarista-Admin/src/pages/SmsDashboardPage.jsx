@@ -3,6 +3,7 @@ import { apiRequest, getReadableError } from '../utils/adminApi'
 import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { SmsOtpMonitorCard } from '../components/SmsOtpMonitorCard.jsx'
+import { ShamsiDateTimePicker } from '../components/ShamsiDatePicker.jsx'
 import {
   SMS_KIND_LABELS,
   formatToman,
@@ -108,12 +109,20 @@ export function SmsDashboardPage() {
           {range === 'custom' ? (
             <>
               <label>
-                از تاریخ
-                <input type="datetime-local" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} />
+                از تاریخ و ساعت (شمسی)
+                <ShamsiDateTimePicker
+                  value={customFrom}
+                  onChange={setCustomFrom}
+                  placeholder="از تاریخ و ساعت"
+                />
               </label>
               <label>
-                تا تاریخ
-                <input type="datetime-local" value={customTo} onChange={(event) => setCustomTo(event.target.value)} />
+                تا تاریخ و ساعت (شمسی)
+                <ShamsiDateTimePicker
+                  value={customTo}
+                  onChange={setCustomTo}
+                  placeholder="تا تاریخ و ساعت"
+                />
               </label>
             </>
           ) : null}

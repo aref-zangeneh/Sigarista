@@ -4,6 +4,7 @@ import { useAdmin } from '../context/AdminContext'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import { formatPrice } from '../utils/posCart'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
+import { ShamsiDatePicker } from '../components/ShamsiDatePicker.jsx'
 
 const CHANNEL_LABELS = {
   pos: 'صندوق فروش',
@@ -629,17 +630,15 @@ export function CustomersPage() {
           {/* ── تاریخ تولد ── */}
           <div className="panel-head wallet-panel-head">
             <div>
-              <h4>تاریخ تولد (میلادی)</h4>
+              <h4>تاریخ تولد (شمسی)</h4>
               <p>پایهٔ تخفیف تولد؛ بعد از ذخیره، هدیهٔ تولد در بازهٔ تعیین‌شدهٔ تنظیمات فعال می‌شود.</p>
             </div>
           </div>
           <div className="birthday-edit-row">
-            <input
-              className="ltr-input"
-              dir="ltr"
-              type="date"
+            <ShamsiDatePicker
               value={birthdayValue}
-              onChange={(event) => setBirthdayValue(event.target.value)}
+              onChange={setBirthdayValue}
+              placeholder="انتخاب تاریخ تولد (شمسی)"
             />
             <button type="button" disabled={birthdaySaving || !birthdayValue} onClick={submitBirthday}>
               {birthdaySaving ? 'در حال ذخیره...' : 'ذخیرهٔ تاریخ تولد'}

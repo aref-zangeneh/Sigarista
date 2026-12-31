@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
 
@@ -35,6 +36,7 @@ public class RescheduleCustomerOrderCommandHandler
     private readonly PickupSlotService _pickupSlotService;
     private readonly IPickupSlotReservationService _reservationService;
     private readonly ISmsService _smsService;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly ILogger<RescheduleCustomerOrderCommandHandler> _logger;
 
     public RescheduleCustomerOrderCommandHandler(
@@ -43,6 +45,7 @@ public class RescheduleCustomerOrderCommandHandler
         PickupSlotService pickupSlotService,
         IPickupSlotReservationService reservationService,
         ISmsService smsService,
+        ISmsAutomationGuard automationGuard,
         ILogger<RescheduleCustomerOrderCommandHandler> logger)
     {
         _dbContext = dbContext;
@@ -50,6 +53,7 @@ public class RescheduleCustomerOrderCommandHandler
         _pickupSlotService = pickupSlotService;
         _reservationService = reservationService;
         _smsService = smsService;
+        _automationGuard = automationGuard;
         _logger = logger;
     }
 
@@ -122,21 +126,24 @@ public class RescheduleCustomerOrderCommandHandler
 
         var local = PickupScheduleCalculator.GetCafeLocalDateTime(request.DeliveryAt, timeZone);
         var label = FormatPersianDateTime(local);
-        try
+        if (_automationGuard.IsAllowed(SmsAutomationKey.PickupReschedule))
         {
-            await _smsService.SendPickupScheduleChangedAsync(
-                order.CustomerPhone,
-                order.TrackingCode,
-                order.CustomerName,
-                label,
-                cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(
-                exception,
-                "Failed to send pickup reschedule SMS for order {OrderId}",
-                order.Id);
+            try
+            {
+                await _smsService.SendPickupScheduleChangedAsync(
+                    order.CustomerPhone,
+                    order.TrackingCode,
+                    order.CustomerName,
+                    label,
+                    cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Failed to send pickup reschedule SMS for order {OrderId}",
+                    order.Id);
+            }
         }
 
         return new CustomerOrderActionResultDto(

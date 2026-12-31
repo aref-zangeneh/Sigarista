@@ -3,7 +3,7 @@ import { useAdmin } from '../context/AdminContext'
 import { hasPermission } from '../utils/adminPermissions'
 import { gregorianIsoToShamsiLabel } from '../utils/shamsiDate'
 import { formatDateTime, toPersianNumber } from '../utils/adminFormatters'
-import { ShamsiDatePicker } from '../components/ShamsiDatePicker'
+import { ShamsiDatePicker, ShamsiTimePicker } from '../components/ShamsiDatePicker'
 import { useEscapeKey } from '../hooks/useEscapeKey'
 import './HrPage.css'
 
@@ -1569,25 +1569,25 @@ export function HrPage() {
                       />
                     </td>
                     <td>
-                      <input
-                        type="time"
+                      <ShamsiTimePicker
                         value={row.openTime}
                         disabled={!row.isOpen}
-                        onChange={(event) => setOpenHoursDraft((draft) => {
+                        placeholder="شروع"
+                        onChange={(val) => setOpenHoursDraft((draft) => {
                           const next = [...draft]
-                          next[index] = { ...row, openTime: event.target.value }
+                          next[index] = { ...row, openTime: val }
                           return next
                         })}
                       />
                     </td>
                     <td>
-                      <input
-                        type="time"
+                      <ShamsiTimePicker
                         value={row.closeTime}
                         disabled={!row.isOpen}
-                        onChange={(event) => setOpenHoursDraft((draft) => {
+                        placeholder="پایان"
+                        onChange={(val) => setOpenHoursDraft((draft) => {
                           const next = [...draft]
-                          next[index] = { ...row, closeTime: event.target.value }
+                          next[index] = { ...row, closeTime: val }
                           return next
                         })}
                       />
@@ -1634,18 +1634,18 @@ export function HrPage() {
                 </label>
                 <label>
                   <span>از ساعت *</span>
-                  <input
-                    type="time"
+                  <ShamsiTimePicker
                     value={shiftForm.startTime}
-                    onChange={(event) => setShiftForm((form) => ({ ...form, startTime: event.target.value }))}
+                    placeholder="از ساعت"
+                    onChange={(val) => setShiftForm((form) => ({ ...form, startTime: val }))}
                   />
                 </label>
                 <label>
                   <span>تا ساعت *</span>
-                  <input
-                    type="time"
+                  <ShamsiTimePicker
                     value={shiftForm.endTime}
-                    onChange={(event) => setShiftForm((form) => ({ ...form, endTime: event.target.value }))}
+                    placeholder="تا ساعت"
+                    onChange={(val) => setShiftForm((form) => ({ ...form, endTime: val }))}
                   />
                 </label>
                 <div className="hr-form-actions">
@@ -1858,21 +1858,19 @@ export function HrPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                     <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                       <span>ساعت ورود (تهران)</span>
-                      <input
-                        type="time"
-                        className="ltr-input"
+                      <ShamsiTimePicker
                         required
                         value={editingPunch.punchInTime}
-                        onChange={(e) => setEditingPunch((p) => ({ ...p, punchInTime: e.target.value }))}
+                        placeholder="ساعت ورود"
+                        onChange={(val) => setEditingPunch((p) => ({ ...p, punchInTime: val }))}
                       />
                     </label>
                     <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                       <span>ساعت خروج (خالی = شیفت باز)</span>
-                      <input
-                        type="time"
-                        className="ltr-input"
+                      <ShamsiTimePicker
                         value={editingPunch.punchOutTime}
-                        onChange={(e) => setEditingPunch((p) => ({ ...p, punchOutTime: e.target.value }))}
+                        placeholder="ساعت خروج"
+                        onChange={(val) => setEditingPunch((p) => ({ ...p, punchOutTime: val }))}
                       />
                     </label>
                   </div>

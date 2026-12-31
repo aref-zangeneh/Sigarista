@@ -58,15 +58,7 @@ import { TooltipsPage } from './pages/TooltipsPage'
 import { SpecialRoutesPage } from './pages/SpecialRoutesPage'
 import { SystemLogsPage } from './pages/SystemLogsPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
-import { SmsDashboardPage } from './pages/SmsDashboardPage'
-import { SmsSendPage } from './pages/SmsSendPage'
-import { SmsBulkPage } from './pages/SmsBulkPage'
-import { SmsContactsPage } from './pages/SmsContactsPage'
-import { SmsContactGroupsPage } from './pages/SmsContactGroupsPage'
-import { SmsTemplatesPage } from './pages/SmsTemplatesPage'
-import { SmsHistoryPage } from './pages/SmsHistoryPage'
-import { SmsProvidersPage } from './pages/SmsProvidersPage'
-import { SmsSettingsPage } from './pages/SmsSettingsPage'
+import { SmsCenterPage } from './pages/SmsCenterPage.jsx'
 import { OrderListPage } from './pages/OrderListPage.jsx'
 import { IncidentsPage } from './pages/IncidentsPage.jsx'
 import { CustomerDemandsPage } from './pages/CustomerDemandsPage.jsx'
@@ -138,15 +130,16 @@ const pageComponents = {
   tooltips: TooltipsPage,
   'special-routes': SpecialRoutesPage,
   'system-logs': SystemLogsPage,
-  'sms-dashboard': SmsDashboardPage,
-  'sms-send': SmsSendPage,
-  'sms-bulk': SmsBulkPage,
-  'sms-contacts': SmsContactsPage,
-  'sms-groups': SmsContactGroupsPage,
-  'sms-templates': SmsTemplatesPage,
-  'sms-history': SmsHistoryPage,
-  'sms-providers': SmsProvidersPage,
-  'sms-settings': SmsSettingsPage,
+  'sms-center': () => <SmsCenterPage initialTab="dashboard" />,
+  'sms-dashboard': () => <SmsCenterPage initialTab="dashboard" />,
+  'sms-send': () => <SmsCenterPage initialTab="send" />,
+  'sms-bulk': () => <SmsCenterPage initialTab="bulk" />,
+  'sms-contacts': () => <SmsCenterPage initialTab="contacts" initialContactsSubTab="contacts" />,
+  'sms-groups': () => <SmsCenterPage initialTab="contacts" initialContactsSubTab="groups" />,
+  'sms-templates': () => <SmsCenterPage initialTab="templates" />,
+  'sms-history': () => <SmsCenterPage initialTab="history" />,
+  'sms-providers': () => <SmsCenterPage initialTab="providers" />,
+  'sms-settings': () => <SmsCenterPage initialTab="settings" />,
   'admin-users': AdminUsersPage,
   'activity-log': ActivityLogPage,
   'ai-assistant': AiAssistantPage,

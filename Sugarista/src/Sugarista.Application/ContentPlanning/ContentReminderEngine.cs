@@ -25,25 +25,33 @@ public sealed class ContentReminderEngine
 {
     private readonly IApplicationDbContext _db;
     private readonly ISmsGateway _smsGateway;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly IDateTime _dateTime;
     private readonly ILogger<ContentReminderEngine> _logger;
 
     public ContentReminderEngine(
         IApplicationDbContext db,
         ISmsGateway smsGateway,
+        ISmsAutomationGuard automationGuard,
         IDateTime dateTime,
         ILogger<ContentReminderEngine> logger)
     {
         _db = db;
         _smsGateway = smsGateway;
+        _automationGuard = automationGuard;
         _dateTime = dateTime;
         _logger = logger;
     }
 
     public async Task<ContentReminderTickSummary> RunTickAsync(CancellationToken ct = default)
     {
+        if (!_automationGuard.IsAllowed(SmsAutomationKey.ContentCalendarReminders, utcNow: _dateTime.UtcNow))
+        {
+            return new ContentReminderTickSummary(0, 0, 0, 0, 0, 0);
+        }
+
         var setting = await _db.ContentModuleSettings.AsNoTracking().FirstOrDefaultAsync(ct);
-        if (setting is null || !setting.IsEnabled || !setting.SmsRemindersEnabled)
+        if (setting is null || !setting.IsEnabled)
         {
             return new ContentReminderTickSummary(0, 0, 0, 0, 0, 0);
         }
@@ -446,7 +454,7 @@ public sealed class ContentReminderEngine
                         Body: item.RenderedMessage,
                         Kind: SmsMessageKind.Service,
                         SenderLine: null,
-                        RequestedBy: "content-calendar-worker"),
+                        RequestedBy: SmsAutomationSources.ContentCalendarReminders),
                     ct);
 
                 item.LockedUntilUtc = null;

@@ -88,8 +88,9 @@ export function MenuItemsFilterPanel({
   loading = false,
   chips = [],
   onRemoveFilter,
+  toolbarExtra = null,
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
 
   const update = (key, value) => {
     onChange({ ...filters, [key]: value })
@@ -102,42 +103,65 @@ export function MenuItemsFilterPanel({
 
   return (
     <section className={`mi-filter-panel ${open ? 'is-open' : ''}`} aria-label="فیلتر آیتم‌های منو">
-      <div className="mi-filter-head">
-        <button
-          type="button"
-          className="mi-filter-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <span className="mi-filter-title-wrap">
-            <span className="mi-filter-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                <path d="M3 5h14M6 10h8M8.5 15h3" />
-              </svg>
-            </span>
-            <span className="mi-filter-title">فیلتر پیشرفته</span>
+      <div className="mi-filter-bar">
+        <div className="mi-filter-bar-start">
+          <button
+            type="button"
+            className={`mi-filter-trigger ${open ? 'is-open' : ''} ${activeCount > 0 ? 'has-active' : ''}`}
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+          >
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d="M3 5h14M6 10h8M8.5 15h3" />
+            </svg>
+            <span>فیلتر پیشرفته</span>
             {activeCount > 0 ? (
-              <span className="mi-filter-active-count">{activeCount} فیلتر فعال</span>
-            ) : (
-              <span className="mi-filter-muted">همهٔ ویژگی‌های آیتم قابل فیلتر است</span>
-            )}
-          </span>
-          <span className="mi-filter-meta">
-            {typeof resultCount === 'number' ? (
-              <span className="mi-filter-result">{loading ? 'در حال به‌روزرسانی…' : `${new Intl.NumberFormat('fa-IR').format(resultCount)} نتیجه`}</span>
+              <span className="mi-filter-badge">{new Intl.NumberFormat('fa-IR').format(activeCount)}</span>
             ) : null}
-            <span className={`mi-filter-chevron ${open ? 'is-open' : ''}`} aria-hidden="true">
-              <svg viewBox="0 0 16 16" width="14" height="14">
-                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-          </span>
-        </button>
-        {activeCount > 0 ? (
-          <button type="button" className="mi-filter-reset" onClick={onReset}>
-            پاک کردن همه
+            <svg className={`mi-filter-chevron ${open ? 'is-open' : ''}`} viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
-        ) : null}
+
+          <select
+            className="mi-quick-select"
+            aria-label="فیلتر سریع دسته‌بندی"
+            value={filters.categoryId}
+            onChange={(event) => update('categoryId', event.target.value)}
+          >
+            <option value="">همهٔ دسته‌بندی‌ها</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label ?? category.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="mi-quick-select"
+            aria-label="فیلتر سریع وضعیت"
+            value={filters.status}
+            onChange={(event) => update('status', event.target.value)}
+          >
+            <option value="">همهٔ وضعیت‌ها</option>
+            <option value="public">نمایش در منو و POS</option>
+            <option value="pos-only">فقط در POS</option>
+            <option value="inactive">مخفی / غیرفعال</option>
+          </select>
+
+          {activeCount > 0 ? (
+            <button type="button" className="mi-filter-reset" onClick={onReset}>
+              پاک کردن ({new Intl.NumberFormat('fa-IR').format(activeCount)})
+            </button>
+          ) : null}
+        </div>
+
+        <div className="mi-filter-bar-end">
+          {typeof resultCount === 'number' ? (
+            <span className="mi-filter-result">{loading ? 'در حال بروزرسانی…' : `${new Intl.NumberFormat('fa-IR').format(resultCount)} مورد`}</span>
+          ) : null}
+          {toolbarExtra}
+        </div>
       </div>
 
       {chips.length > 0 ? (

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Customers.Services;
@@ -16,15 +17,18 @@ public class CustomerWinBackDispatcher
 
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender _smsSender;
+    private readonly ISmsAutomationGuard _automationGuard;
     private readonly ILogger<CustomerWinBackDispatcher> _logger;
 
     public CustomerWinBackDispatcher(
         IApplicationDbContext dbContext,
         IMaintenanceSmsSender smsSender,
+        ISmsAutomationGuard automationGuard,
         ILogger<CustomerWinBackDispatcher> logger)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
+        _automationGuard = automationGuard;
         _logger = logger;
     }
 
@@ -35,6 +39,11 @@ public class CustomerWinBackDispatcher
     /// </summary>
     public async Task<int> DispatchDueWinBacksAsync(CancellationToken cancellationToken = default)
     {
+        if (!_automationGuard.IsAllowed(SmsAutomationKey.CustomerWinBack))
+        {
+            return 0;
+        }
+
         var settings = await _dbContext.SiteSettings
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
@@ -108,7 +117,11 @@ public class CustomerWinBackDispatcher
 
             try
             {
-                await _smsSender.SendAsync(customer.PhoneNumber, message, cancellationToken);
+                await _smsSender.SendAsync(
+                    customer.PhoneNumber,
+                    message,
+                    SmsAutomationSources.CustomerWinBack,
+                    cancellationToken);
             }
             catch (Exception exception)
             {

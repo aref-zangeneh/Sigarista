@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sugarista.Application.Common.Interfaces;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Entities;
 
 namespace Sugarista.Application.Hr.Services;
@@ -57,13 +58,16 @@ public sealed class BaristaKpiCalculationService
 
     private readonly IApplicationDbContext _dbContext;
     private readonly IMaintenanceSmsSender? _smsSender;
+    private readonly ISmsAutomationGuard? _automationGuard;
 
     public BaristaKpiCalculationService(
         IApplicationDbContext dbContext,
-        IMaintenanceSmsSender? smsSender = null)
+        IMaintenanceSmsSender? smsSender = null,
+        ISmsAutomationGuard? automationGuard = null)
     {
         _dbContext = dbContext;
         _smsSender = smsSender;
+        _automationGuard = automationGuard;
     }
 
     public async Task<KpiSettings> GetOrCreateSettingsAsync(CancellationToken ct = default)
@@ -374,8 +378,9 @@ public sealed class BaristaKpiCalculationService
             "ثبت خودکار تأخیر در ورود",
             reason,
             StaffNotificationKind.KpiPenalty,
-            trySms: settings.NotifyBaristaBySms,
-            ct);
+            trySms: _automationGuard?.IsAllowed(SmsAutomationKey.BaristaKpiAutoLate) == true,
+            ct,
+            SmsAutomationSources.BaristaKpiAutoLate);
     }
 
     public async Task NotifyEmployeeAsync(
@@ -384,7 +389,8 @@ public sealed class BaristaKpiCalculationService
         string message,
         StaffNotificationKind kind,
         bool trySms,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? smsSourceAction = null)
     {
         var smsSent = false;
         if (trySms && _smsSender is not null && !string.IsNullOrWhiteSpace(employee.PhoneNumber))
@@ -394,6 +400,7 @@ public sealed class BaristaKpiCalculationService
                 await _smsSender.SendAsync(
                     employee.PhoneNumber,
                     $"شوگریستا | {title}\n{message}",
+                    smsSourceAction ?? SmsAutomationSources.BaristaKpiManualLog,
                     ct);
                 smsSent = true;
             }

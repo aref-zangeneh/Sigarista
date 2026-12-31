@@ -152,7 +152,7 @@ export function SmsOtpMonitorCard({ token, session }) {
           </div>
 
           {r.warnings?.length ? (
-            <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: 12, color: '#b91c1c' }}>
+            <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: 12, color: 'var(--bad)' }}>
               {r.warnings.map((w) => (
                 <li key={w}>{w}</li>
               ))}
@@ -251,7 +251,7 @@ export function SmsOtpMonitorCard({ token, session }) {
             {testResult.testCode ? <> — کد ارسالی: <strong dir="ltr">{toPersianNumberString(testResult.testCode)}</strong></> : null}
             {testResult.providerMessageId ? <> — شناسه Provider: <code dir="ltr">{testResult.providerMessageId}</code></> : null}
           </div>
-          {testResult.error ? <div style={{ color: '#b91c1c', marginTop: 4 }}>خطا: {testResult.error}</div> : null}
+          {testResult.error ? <div style={{ color: 'var(--bad)', marginTop: 4 }}>خطا: {testResult.error}</div> : null}
         </div>
       ) : null}
 
@@ -274,7 +274,7 @@ export function SmsOtpMonitorCard({ token, session }) {
               <td>
                 <span className={toneClass(row.status)}>{SMS_STATUS_LABELS[row.status] ?? row.status}</span>
                 {row.errorMessage ? (
-                  <div style={{ fontSize: 11, color: '#b91c1c', marginTop: 3 }}>{row.errorMessage}</div>
+                  <div style={{ fontSize: 11, color: 'var(--bad)', marginTop: 3 }}>{row.errorMessage}</div>
                 ) : null}
               </td>
               <td>

@@ -60,6 +60,7 @@ public class UpdateSmsSettingsCommandHandler(
             }
         }
 
+        var existing = settingsStore.Get();
         var settings = new SmsGlobalSettings(
             request.MaxRecipientsPerSend,
             request.BatchSize,
@@ -69,7 +70,8 @@ public class UpdateSmsSettingsCommandHandler(
             request.BulkEnabled,
             request.FailoverEnabled,
             request.FailoverProviderId,
-            request.HistoryRetentionDays);
+            request.HistoryRetentionDays,
+            existing.EffectiveAutomations);
 
         settingsStore.Save(settings);
         auditLog.Write(

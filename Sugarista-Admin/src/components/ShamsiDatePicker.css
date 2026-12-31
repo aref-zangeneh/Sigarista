@@ -2,50 +2,154 @@
   display: grid;
   gap: 6px;
   width: 100%;
+  min-width: 0;
 }
 
 .shamsi-date-input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 42px;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--panel);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .shamsi-date-input:focus {
-  outline: 2px solid rgba(170, 49, 113, 0.25);
-  border-color: rgba(170, 49, 113, 0.45);
+  outline: none;
+  border-color: var(--accent, #aa3171);
+  box-shadow: 0 0 0 3px var(--brand-accent-soft, rgba(170, 49, 113, 0.16));
 }
 
-.jdp-container {
-  direction: rtl;
-  font-family: inherit;
-  z-index: 4000 !important;
+.shamsi-date-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.jdp-overlay {
+.shamsi-time-input {
+  min-width: 78px;
+  padding-inline: 8px;
+}
+
+/* ── Jalali Date & Time Picker Popup (Custom Elements, Light & Dark) ── */
+jdp-overlay {
   z-index: 3999 !important;
 }
 
-.jdp-day.selected span {
-  background: var(--accent) !important;
+jdp-container {
+  --jdp-color-0: var(--panel, #ffffff);
+  --jdp-color-1: var(--surface-soft, #f4f5f7);
+  --jdp-color-2: var(--border, #e2e8f0);
+  --jdp-color-3: var(--border-strong, #cbd5e1);
+  --jdp-color-4: var(--muted, #64748b);
+  --jdp-color-5: var(--heading, #1e293b);
+  --jdp-primary: var(--accent, #aa3171);
+  --jdp-red: var(--bad, #dc2626);
+  direction: rtl;
+  font-family: inherit !important;
+  z-index: 4000 !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.28), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  padding: 0.6rem 0.2rem !important;
 }
 
-.jdp-day:not(.disabled-day):hover span {
-  background: rgba(170, 49, 113, 0.18) !important;
+jdp-container .jdp-year select,
+jdp-container .jdp-month select,
+jdp-container .jdp-time select {
+  font-family: inherit !important;
+  color: var(--heading, #1e293b);
+  background: var(--surface-soft, #f4f5f7);
+  border-radius: 8px !important;
 }
 
-.jdp-btn-today,
-.jdp-btn-empty,
-.jdp-btn-close {
-  font-family: inherit;
+jdp-container .jdp-day.selected {
+  background-color: var(--accent, #aa3171) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
 }
 
-.jdp-year select,
-.jdp-month select {
-  font-family: inherit;
+jdp-container .jdp-day:not(.disabled-day):hover {
+  background: var(--brand-accent-soft, rgba(170, 49, 113, 0.14)) !important;
+  color: var(--accent, #aa3171) !important;
+  border-radius: 8px !important;
+}
+
+jdp-container .jdp-day.today {
+  border-color: var(--accent, #aa3171) !important;
+  border-radius: 8px !important;
+}
+
+jdp-container .jdp-time-container {
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.35rem 0.25rem !important;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+
+jdp-container .jdp-time-container.jdp-only-time {
+  margin-top: 0;
+  border-top: 0;
+  padding: 0.5rem 0.45rem !important;
+}
+
+jdp-container .jdp-time-container .jdp-time select {
+  border: 1px solid var(--border, #e2e8f0) !important;
+  font-weight: 700 !important;
+}
+
+jdp-container .jdp-footer {
+  gap: 0.4rem;
+}
+
+jdp-container .jdp-btn-today,
+jdp-container .jdp-btn-empty,
+jdp-container .jdp-btn-close {
+  font-family: inherit !important;
+  border-radius: 8px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  padding: 0.35em 0.75em !important;
+}
+
+jdp-container .jdp-btn-empty,
+jdp-container .jdp-btn-close {
+  background: var(--surface-soft, #f1f5f9) !important;
+  color: var(--heading, #1e293b) !important;
+  border: 1px solid var(--border, #e2e8f0);
+}
+
+jdp-container .jdp-btn-today {
+  background: var(--accent, #aa3171) !important;
+  color: #ffffff !important;
+}
+
+[data-theme='dark'] jdp-container {
+  --jdp-color-0: #181a24;
+  --jdp-color-1: #232736;
+  --jdp-color-2: #2e3447;
+  --jdp-color-3: #475069;
+  --jdp-color-4: #94a3b8;
+  --jdp-color-5: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.65) !important;
+}
+
+[data-theme='dark'] jdp-container .jdp-btn-empty,
+[data-theme='dark'] jdp-container .jdp-btn-close {
+  background: #232736 !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='dark'] jdp-container .jdp-year select,
+[data-theme='dark'] jdp-container .jdp-month select,
+[data-theme='dark'] jdp-container .jdp-time select {
+  background: #232736 !important;
+  color: #f1f5f9 !important;
 }

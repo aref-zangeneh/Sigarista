@@ -38,7 +38,12 @@ public record GetSmsMessagesQuery(
     DateTimeOffset? From,
     DateTimeOffset? To,
     int Page = 1,
-    int PageSize = 20) : IRequest<SmsPagedResult<SmsMessageDto>>;
+    int PageSize = 20,
+    string? SendType = null,
+    string? Source = null,
+    string? Search = null,
+    bool? HasError = null,
+    bool? OnlyAutomatic = null) : IRequest<SmsPagedResult<SmsMessageDto>>;
 
 public class GetSmsMessagesQueryHandler(IApplicationDbContext dbContext)
     : IRequestHandler<GetSmsMessagesQuery, SmsPagedResult<SmsMessageDto>>
@@ -147,6 +152,74 @@ public class GetSmsMessagesQueryHandler(IApplicationDbContext dbContext)
         if (request.To is { } to)
         {
             query = query.Where(message => message.RequestedAt <= to);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.SendType)
+            && Enum.TryParse<SmsSendType>(request.SendType, ignoreCase: true, out var sendType))
+        {
+            query = query.Where(message => message.SendType == sendType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Source))
+        {
+            var src = request.Source.Trim();
+            if (src.EndsWith('*'))
+            {
+                var prefix = src.TrimEnd('*');
+                query = query.Where(message => message.RequestedBy != null && message.RequestedBy.StartsWith(prefix));
+            }
+            else if (string.Equals(src, "auto:all", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(message =>
+                    (message.SendType == SmsSendType.System && message.Kind != SmsMessageKind.Otp)
+                    || (message.RequestedBy != null && (message.RequestedBy.StartsWith("auto:") || message.RequestedBy == "content-calendar-worker")));
+            }
+            else if (string.Equals(src, "manual", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(message => message.SendType == SmsSendType.Single || message.SendType == SmsSendType.Bulk);
+            }
+            else
+            {
+                query = query.Where(message => message.RequestedBy == src);
+            }
+        }
+
+        if (request.OnlyAutomatic == true)
+        {
+            query = query.Where(message =>
+                (message.SendType == SmsSendType.System && message.Kind != SmsMessageKind.Otp)
+                || (message.RequestedBy != null && (message.RequestedBy.StartsWith("auto:") || message.RequestedBy == "content-calendar-worker")));
+        }
+        else if (request.OnlyAutomatic == false)
+        {
+            query = query.Where(message =>
+                message.SendType != SmsSendType.System || message.Kind == SmsMessageKind.Otp);
+        }
+
+        if (request.HasError == true)
+        {
+            query = query.Where(message =>
+                message.Status == SmsSendStatus.Failed
+                || message.Status == SmsSendStatus.Rejected
+                || message.Status == SmsSendStatus.Unknown
+                || (message.ErrorMessage != null && message.ErrorMessage != string.Empty));
+        }
+        else if (request.HasError == false)
+        {
+            query = query.Where(message =>
+                message.Status == SmsSendStatus.Sent
+                || message.Status == SmsSendStatus.Delivered
+                || message.Status == SmsSendStatus.Accepted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLower();
+            query = query.Where(message =>
+                message.Body.ToLower().Contains(term)
+                || message.Mobile.ToLower().Contains(term)
+                || (message.RequestedBy != null && message.RequestedBy.ToLower().Contains(term))
+                || (message.ErrorMessage != null && message.ErrorMessage.ToLower().Contains(term)));
         }
 
         return query;

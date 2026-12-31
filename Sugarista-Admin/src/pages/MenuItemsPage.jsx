@@ -473,51 +473,63 @@ export function MenuItemsPage() {
 
   return (
       <section className="mi-page menu-minimal-scope">
-        <div className="mi-tabs-bar" role="tablist" aria-label="بخش‌های مدیریت آیتم‌های منو">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'list'}
-            className={`mi-tab-btn ${activeTab === 'list' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('list')}
-          >
-            📋 لیست آیتم‌های منو
-            {menuItemOptions?.length ? (
-              <span className="mi-tab-count">{toPersianNumber(menuItemOptions.length)}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'editor'}
-            className={`mi-tab-btn ${activeTab === 'editor' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('editor')}
-          >
-            {menuItemForm.id
-              ? `✏️ ویرایش: ${menuItemForm.persianName || 'آیتم انتخاب‌شده'}`
-              : '➕ ساخت آیتم جدید'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'pricing'}
-            className={`mi-tab-btn ${activeTab === 'pricing' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('pricing')}
-          >
-            💰 قیمت‌گذاری سریع
-            {pricingItems?.length ? (
-              <span className="mi-tab-count">{toPersianNumber(pricingItems.length)}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'extras'}
-            className={`mi-tab-btn ${activeTab === 'extras' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('extras')}
-          >
-            ⚙️ بسته‌بندی، پکیج‌ها و آپشن‌ها
-          </button>
+        <div className="mi-top-header">
+          <div className="mi-tabs-bar" role="tablist" aria-label="بخش‌های مدیریت آیتم‌های منو">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'list'}
+              className={`mi-tab-btn ${activeTab === 'list' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('list')}
+            >
+              لیست آیتم‌ها
+              {menuItemOptions?.length ? (
+                <span className="mi-tab-count">{toPersianNumber(menuItemOptions.length)}</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'editor'}
+              className={`mi-tab-btn ${activeTab === 'editor' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('editor')}
+            >
+              {menuItemForm.id
+                ? `ویرایش: ${menuItemForm.persianName || 'آیتم'}`
+                : 'ساخت آیتم'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'pricing'}
+              className={`mi-tab-btn ${activeTab === 'pricing' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('pricing')}
+            >
+              قیمت‌گذاری سریع
+              {pricingItems?.length ? (
+                <span className="mi-tab-count">{toPersianNumber(pricingItems.length)}</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'extras'}
+              className={`mi-tab-btn ${activeTab === 'extras' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('extras')}
+            >
+              باندل و آپشن‌ها
+            </button>
+          </div>
+
+          {activeTab === 'list' && canCreate ? (
+            <button
+              type="button"
+              className="primary-button mi-new-btn"
+              onClick={handleStartNewItem}
+            >
+              + آیتم جدید
+            </button>
+          ) : null}
         </div>
 
         {activeTab === 'editor' ? (
@@ -1347,49 +1359,7 @@ export function MenuItemsPage() {
         ) : null}
 
         {activeTab === 'list' ? (
-        <section className="panel mi-list-panel">
-          <div className="panel-head">
-            <div>
-              <h3>آیتم‌های موجود منو</h3>
-              <p>لیست کامل محصولات منو با جستجو، فیلتر و صفحه‌بندی مستقیم از سرور</p>
-            </div>
-            <div className="mi-head-actions">
-              {canCreate ? (
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={handleStartNewItem}
-                >
-                  + افزودن آیتم جدید
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <div className={`mi-public-visibility-bar ${hideUnavailableInPublicMenu ? 'is-active' : ''}`}>
-            <div className="mi-public-visibility-copy">
-              <strong>مخفی‌کردن خودکار آیتم‌های ناموجود در منوی مشتری</strong>
-              <span>
-                {hideUnavailableInPublicMenu
-                  ? 'روشن — آیتم‌های ناموجود یا غیرقابل سفارش در منوی دیجیتال مشتری نمایش داده نمی‌شوند (در POS و پنل مدیریت بدون تغییر باقی می‌مانند).'
-                  : 'خاموش — آیتم‌های ناموجود در منوی دیجیتال مشتری نمایش داده می‌شوند.'}
-              </span>
-            </div>
-            <label className="mi-public-visibility-switch">
-              <input
-                type="checkbox"
-                checked={hideUnavailableInPublicMenu}
-                disabled={!canTogglePublicUnavailable || hideUnavailableSaving}
-                onChange={(event) => handleToggleHideUnavailableInPublicMenu(event.target.checked)}
-              />
-              <span className="mi-public-visibility-status">
-                {hideUnavailableSaving
-                  ? 'در حال ذخیره...'
-                  : hideUnavailableInPublicMenu
-                    ? 'فعال (فقط منوی مشتری)'
-                    : 'غیرفعال'}
-              </span>
-            </label>
-          </div>
+        <section className="panel mi-list-panel mi-dense-list">
           <MenuItemsFilterPanel
             filters={menuItemFilters}
             onChange={setMenuItemFilters}
@@ -1399,12 +1369,31 @@ export function MenuItemsPage() {
             activeCount={activeMenuItemFilterCount}
             chips={menuItemFilterChips}
             onRemoveFilter={removeMenuItemFilter}
+            toolbarExtra={
+              <label
+                className={`mi-visibility-pill ${hideUnavailableInPublicMenu ? 'is-active' : ''}`}
+                title="در صورت فعال‌سازی، آیتم‌های ناموجود یا غیرقابل سفارش فقط در منوی دیجیتال مشتری مخفی می‌شوند (در POS و پنل مدیریت بدون تغییر می‌مانند)."
+              >
+                <input
+                  type="checkbox"
+                  checked={hideUnavailableInPublicMenu}
+                  disabled={!canTogglePublicUnavailable || hideUnavailableSaving}
+                  onChange={(event) => handleToggleHideUnavailableInPublicMenu(event.target.checked)}
+                />
+                <span>
+                  {hideUnavailableSaving
+                    ? 'ذخیره…'
+                    : 'مخفی‌سازی ناموجودها در منوی مشتری'}
+                </span>
+              </label>
+            }
           />
           <PaginatedAdminTable
             apiPath="/admin/menu-items"
             token={session.token}
             columns={menuItemColumns}
             enabled
+            compact
             reloadToken={tableReloadToken}
             searchPlaceholder="جستجو در نام، توضیح، دسته یا نشان..."
             extraParams={menuItemsQueryParams}

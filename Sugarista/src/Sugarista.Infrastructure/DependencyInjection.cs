@@ -194,6 +194,7 @@ public static class DependencyInjection
             .SetApplicationName("Sugarista");
         services.AddSingleton<ISmsCredentialProtector, SmsCredentialProtector>();
         services.AddSingleton<ISmsSettingsStore, AppSetupSmsSettingsStore>();
+        services.AddSingleton<ISmsAutomationGuard, SmsAutomationGuard>();
         services.AddScoped<ISmsProviderResolver, SmsProviderResolver>();
         services.AddScoped<ISmsProviderGatewayFactory, SmsProviderGatewayFactory>();
         services.AddScoped<ISmsGateway, SmsGateway>();

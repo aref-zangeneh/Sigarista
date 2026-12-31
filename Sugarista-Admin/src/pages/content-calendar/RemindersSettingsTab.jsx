@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ShamsiTimePicker } from '../../components/ShamsiDatePicker.jsx'
 import { PRIORITY_LABELS, REMINDER_STATUS_LABELS, SMS_VARIABLES } from './contentCalendarUtils.js'
 
 export function DashboardTab({ session, apiRequest, getReadableError, onNavigateTab }) {
@@ -325,7 +326,12 @@ export function RemindersTab({ session, apiRequest, getReadableError, bootstrap 
               <div className="cc-grid-2">
                 <div style={{ display: 'flex', gap: '0.45rem' }}>
                   <input className="cc-input" type="number" min="0" max="180" style={{ width: '110px' }} value={ruleForm.daysBefore} onChange={(e) => setRuleForm({ ...ruleForm, daysBefore: e.target.value })} title="چند روز قبل" />
-                  <input className="cc-input" type="time" dir="ltr" data-latin-digits="true" value={ruleForm.sendTimeLocal} onChange={(e) => setRuleForm({ ...ruleForm, sendTimeLocal: e.target.value })} />
+                  <ShamsiTimePicker
+                    style={{ width: '108px', flex: '0 0 auto' }}
+                    value={ruleForm.sendTimeLocal}
+                    placeholder="ساعت"
+                    onChange={(val) => setRuleForm({ ...ruleForm, sendTimeLocal: val })}
+                  />
                   <select className="cc-select" style={{ flex: 1 }} value={ruleForm.templateId} onChange={(e) => setRuleForm({ ...ruleForm, templateId: e.target.value })}>
                     <option value="">قالب پیش‌فرض</option>
                     {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -667,7 +673,11 @@ export function SettingsTab({ session, apiRequest, getReadableError, bootstrap, 
           </div>
           <div className="cc-field">
             <label>ساعت پیش‌فرض ارسال پیامک</label>
-            <input className="cc-input" type="time" dir="ltr" data-latin-digits="true" value={form.defaultSendTime || '10:00'} onChange={(e) => setForm({ ...form, defaultSendTime: e.target.value })} />
+            <ShamsiTimePicker
+              value={form.defaultSendTime || '10:00'}
+              placeholder="ساعت ارسال"
+              onChange={(val) => setForm({ ...form, defaultSendTime: val })}
+            />
           </div>
           <div className="cc-field">
             <label>روزهای یادآوری پیش‌فرض (JSON)</label>

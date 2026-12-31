@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ShamsiDatePicker } from './ShamsiDatePicker'
+import { ShamsiDatePicker, ShamsiTimePicker } from './ShamsiDatePicker'
 import { hasPermission, PERMISSIONS } from '../utils/adminPermissions'
 import './SeasonalThemePanel.css'
 
@@ -331,13 +331,10 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
                       placeholder="تاریخ شروع"
                       onChange={(iso) => setStartDate(iso || '')}
                     />
-                    <input
-                      type="time"
-                      className="ltr-input"
-                      dir="ltr"
-                      data-latin-digits="true"
+                    <ShamsiTimePicker
                       value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
+                      placeholder="ساعت"
+                      onChange={setStartTime}
                     />
                   </div>
                 </div>
@@ -353,13 +350,10 @@ export function SeasonalThemePanel({ session, apiRequest, getReadableError }) {
                       placeholder="تاریخ پایان"
                       onChange={(iso) => setEndDate(iso || '')}
                     />
-                    <input
-                      type="time"
-                      className="ltr-input"
-                      dir="ltr"
-                      data-latin-digits="true"
+                    <ShamsiTimePicker
                       value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
+                      placeholder="ساعت"
+                      onChange={setEndTime}
                     />
                   </div>
                 </div>

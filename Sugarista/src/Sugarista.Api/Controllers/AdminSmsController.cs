@@ -121,10 +121,17 @@ public class AdminSmsController : ApiControllerBase
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? sendType = null,
+        [FromQuery] string? source = null,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? hasError = null,
+        [FromQuery] bool? onlyAutomatic = null,
         CancellationToken cancellationToken = default)
     {
         return Ok(await Mediator.Send(
-            new GetSmsMessagesQuery(mobile, providerId, status, campaignId, kind, from, to, page, pageSize),
+            new GetSmsMessagesQuery(
+                mobile, providerId, status, campaignId, kind, from, to, page, pageSize,
+                sendType, source, search, hasError, onlyAutomatic),
             cancellationToken));
     }
 
@@ -154,19 +161,27 @@ public class AdminSmsController : ApiControllerBase
         [FromQuery] string? kind = null,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] string? sendType = null,
+        [FromQuery] string? source = null,
+        [FromQuery] string? search = null,
+        [FromQuery] bool? hasError = null,
+        [FromQuery] bool? onlyAutomatic = null,
         CancellationToken cancellationToken = default)
     {
         // Export reads the same filters through the paged query (large page).
         var result = await Mediator.Send(
-            new GetSmsMessagesQuery(mobile, providerId, status, campaignId, kind, from, to, 1, 200),
+            new GetSmsMessagesQuery(
+                mobile, providerId, status, campaignId, kind, from, to, 1, 200,
+                sendType, source, search, hasError, onlyAutomatic),
             cancellationToken);
 
         var lines = new List<string>
         {
-            "id,mobile,status,kind,sendType,provider,cost,requestedAt,sentAt,error"
+            "id,mobile,status,kind,sendType,source,provider,cost,requestedAt,sentAt,error"
         };
         lines.AddRange(result.Items.Select(message =>
             $"{message.Id},{message.Mobile},{message.Status},{message.Kind},{message.SendType}," +
+            $"\"{(message.RequestedBy ?? string.Empty).Replace('"', '\'')}\"," +
             $"{message.ProviderName},{message.Cost},{message.RequestedAt:O},{message.SentAt:O}," +
             $"\"{(message.ErrorMessage ?? string.Empty).Replace('"', '\'')}\""));
 
@@ -435,6 +450,30 @@ public class AdminSmsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await Mediator.Send(new CheckSmsProviderCreditCommand(id), cancellationToken));
+    }
+
+    // ── Automations (Central Automatic SMS Control Center) ──
+    [HttpGet("automations")]
+    [RequirePermission(AdminPermissions.Sms.ManageSettings)]
+    public async Task<ActionResult<SmsAutomationsOverviewDto>> GetAutomations(CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(new GetSmsAutomationsQuery(), cancellationToken));
+    }
+
+    [HttpPut("automations")]
+    [RequirePermission(AdminPermissions.Sms.ManageSettings)]
+    public async Task<ActionResult<SmsAutomationsOverviewDto>> UpdateAutomations(
+        [FromBody] UpdateSmsAutomationsCommand command,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(command, cancellationToken));
+    }
+
+    [HttpPost("automations/disable-all")]
+    [RequirePermission(AdminPermissions.Sms.ManageSettings)]
+    public async Task<ActionResult<SmsAutomationsOverviewDto>> DisableAllAutomations(CancellationToken cancellationToken)
+    {
+        return Ok(await Mediator.Send(new DisableAllSmsAutomationsCommand(), cancellationToken));
     }
 
     // ── Settings ──

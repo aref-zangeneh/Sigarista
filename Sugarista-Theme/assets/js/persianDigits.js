@@ -300,6 +300,7 @@
       return;
     }
     if (
+      element.hasAttribute("data-jdp") ||
       element.getAttribute("data-latin-digits") === "true" ||
       (element instanceof HTMLInputElement && EXCLUDED_INPUT_TYPES.has(element.type)) ||
       element.closest('[data-latin-digits="true"], [data-persian-digits="off"], .keep-latin-digits')
@@ -402,6 +403,7 @@
           return;
         }
         if (
+          target.hasAttribute("data-jdp") ||
           target.getAttribute("data-latin-digits") === "true" ||
           target.closest('[data-latin-digits="true"]')
         ) {

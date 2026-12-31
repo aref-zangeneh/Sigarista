@@ -420,6 +420,12 @@ const ROUTE_ICONS = {
       <path d="M7 9l3 3-3 3M13 15h4" />
     </>,
   ),
+  'sms-center': icon(
+    <>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M8 9h8M8 13h5" />
+    </>,
+  ),
   'sms-dashboard': icon(
     <>
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -542,6 +548,7 @@ const ROUTE_ICON_COLORS = {
   'my-hr': '#0ea5e9',
   'staff-tasks': '#14b8a6',
   // مدیریت پیامک
+  'sms-center': '#06b6d4',
   'sms-dashboard': '#06b6d4',
   'sms-send': '#10b981',
   'sms-bulk': '#f97316',
@@ -572,7 +579,7 @@ const NAV_GROUPS = [
   { title: 'انبار', routes: ['warehouses', 'warehouse-vouchers', 'inventory', 'moq-alerts', 'inventory-purchases', 'suppliers', 'assets', 'maintenance'] },
   { title: 'فروش و مالی', routes: ['record-sale', 'accounting', 'payment-methods', 'exports', 'affiliates'] },
   { title: 'منابع انسانی', routes: ['hr', 'barista-kpi', 'my-portal', 'staff-tasks'] },
-  { title: 'مدیریت پیامک', routes: ['sms-dashboard', 'sms-send', 'sms-bulk', 'sms-contacts', 'sms-groups', 'sms-templates', 'sms-history', 'sms-providers', 'sms-settings'] },
+  { title: 'مدیریت پیامک', routes: ['sms-center'] },
   { title: 'سیستم', routes: ['monitoring', 'backups', 'site-settings', 'landing', 'special-routes', 'admin-users', 'activity-log'] },
 ]
 
@@ -692,7 +699,9 @@ export function AdminLayout() {
   }
 
   const groupedIds = new Set(NAV_GROUPS.flatMap((group) => group.routes))
-  const extraRoutes = visibleRoutes.filter((route) => !groupedIds.has(route.id))
+  const extraRoutes = visibleRoutes.filter(
+    (route) => !groupedIds.has(route.id) && !route.hiddenFromSidebar,
+  )
 
   useEffect(() => {
     setMobileNavOpen(false)
@@ -738,9 +747,10 @@ export function AdminLayout() {
         key={route.id}
         to={`/${route.path}`}
         style={{ '--nav-icon-color': accent }}
-        className={({ isActive }) =>
-          isActive ? 'nav-link nav-link--active' : 'nav-link'
-        }
+        className={({ isActive }) => {
+          const isSmsAlias = route.id === 'sms-center' && Boolean(currentRoute?.id?.startsWith('sms-'))
+          return isActive || isSmsAlias ? 'nav-link nav-link--active' : 'nav-link'
+        }}
         onClick={() => setMobileNavOpen(false)}
       >
         <span className="nav-link-icon-badge" aria-hidden="true">
@@ -842,7 +852,11 @@ export function AdminLayout() {
             if (items.length === 0) return null
 
             const isOpen = Boolean(term) || openGroups.has(group.title)
-            const hasActiveChild = items.some((route) => route.id === currentRoute?.id)
+            const hasActiveChild = items.some(
+              (route) =>
+                route.id === currentRoute?.id ||
+                (route.id === 'sms-center' && Boolean(currentRoute?.id?.startsWith('sms-'))),
+            )
             const groupBadgeCount =
               (group.routes.includes('orders') ? orderAlerts?.pendingKitchenCount || 0 : 0) +
               (group.routes.includes('moq-alerts') ? moqAlertCount || 0 : 0)

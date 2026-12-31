@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Sugarista.Api.Authorization;
 using Sugarista.Application.Common.Interfaces;
 using Sugarista.Application.Customers.Services;
+using Sugarista.Application.Sms;
 using Sugarista.Domain.Constants;
 using Sugarista.Domain.Entities;
 using Sugarista.Domain.Exceptions;
@@ -257,7 +258,7 @@ public class AdminCustomerDemandsController : ApiControllerBase
         {
             try
             {
-                await _smsSender.SendAsync(phone, smsBody, cancellationToken);
+                await _smsSender.SendAsync(phone, smsBody, SmsAutomationSources.CustomerDemandNotify, cancellationToken);
                 sentCount++;
             }
             catch
